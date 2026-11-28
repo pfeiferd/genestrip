@@ -343,22 +343,52 @@ public abstract class AbstractFastqReader {
     }
 
     /**
+     * Returns the size of a line without a trailing carriage return, so that files with Windows line
+     * ends (CRLF) give the same reads as files with LF.
+     */
+    private static int stripCR(byte[] line, int size) {
+        return size > 0 && line[size - 1] == '\r' ? size - 1 : size;
+    }
+
+    /**
+     * Turns the result {@code end} of {@link BufferedLineReader#nextLine(byte[], int)} into the end of
+     * the line without its '\n': {@code start - 1} at the end of the input, {@code target.length} if the
+     * line did not fit. The last line of an input need not end with '\n'; it then keeps all its bytes.
+     */
+    static int lineSize(byte[] target, int start, int end) {
+        if (end > start && end <= target.length && target[end - 1] != '\n') {
+            return end;
+        }
+        return end - 1;
+    }
+
+    private int nextLine(byte[] target, int start) throws IOException {
+        return lineSize(target, start, bufferedLineReaderFastQ.nextLine(target, start));
+    }
+
+    /**
      * Parses the input as FASTQ, dispatching one {@link ReadEntry} per read.
      *
      * @throws IOException if the input cannot be read.
      */
     protected void doReadFastq() throws IOException {
         ReadEntry readStruct = nextFreeReadStruct();
-        for (readStruct.readDescriptorSize = bufferedLineReaderFastQ.nextLine(readStruct.readDescriptor)
-                - 1; readStruct.readDescriptorSize >= 0; readStruct.readDescriptorSize = bufferedLineReaderFastQ
-                .nextLine(readStruct.readDescriptor) - 1) {
+        for (readStruct.readDescriptorSize = nextLine(readStruct.readDescriptor, 0); readStruct.readDescriptorSize >= 0;
+             readStruct.readDescriptorSize = nextLine(readStruct.readDescriptor, 0)) {
+            readStruct.readDescriptorSize = stripCR(readStruct.readDescriptor, readStruct.readDescriptorSize);
+            // Blank lines (e.g. at the end of the input) are not reads.
+            if (readStruct.readDescriptorSize == 0) {
+                continue;
+            }
             readStruct.readDescriptor[readStruct.readDescriptorSize] = 0;
-            readStruct.readSize = bufferedLineReaderFastQ.nextLine(readStruct.read) - 1;
+            readStruct.readSize = nextLine(readStruct.read, 0);
             if (readStruct.readSize == readStruct.read.length) {
                 readStruct.growReadBuffer(bufferedLineReaderFastQ);
             }
+            boolean crlf = readStruct.readSize > 0 && readStruct.read[readStruct.readSize - 1] == '\r';
+            readStruct.readSize = stripCR(readStruct.read, readStruct.readSize);
 
-            int newSize = bufferedLineReaderFastQ.nextLine(readStruct.read, readStruct.readSize) - 1;
+            int newSize = nextLine(readStruct.read, readStruct.readSize);
             // If there is no '+' then the line still belongs to the read.
             // At the end of the input, nextLine adds nothing and newSize falls below readSize; the byte
             // at readSize is then left over from an earlier read and must not be tested.
@@ -370,7 +400,8 @@ public abstract class AbstractFastqReader {
                 if (newSize == readStruct.read.length) {
                     readStruct.growReadBuffer(bufferedLineReaderFastQ);
                 }
-                newSize = bufferedLineReaderFastQ.nextLine(readStruct.read, readStruct.readSize) - 1;
+                readStruct.readSize = stripCR(readStruct.read, readStruct.readSize);
+                newSize = nextLine(readStruct.read, readStruct.readSize);
             }
             readStruct.read[readStruct.readSize] = 0;
             // This means the buffer (i.e. readStruct.read) was full but we found the '+',
@@ -383,26 +414,33 @@ public abstract class AbstractFastqReader {
 
             // We got passed the '+' line...
             if (readStruct.readProbs != null) {
-                int readProbsSize = bufferedLineReaderFastQ.nextLine(readStruct.readProbs) - 1;
+                int readProbsSize = stripCR(readStruct.readProbs, nextLine(readStruct.readProbs, 0));
                 while (readProbsSize < readStruct.readSize) {
                     int oldSize = readProbsSize;
-                    readProbsSize = bufferedLineReaderFastQ.nextLine(readStruct.readProbs, readProbsSize) - 1;
+                    readProbsSize = nextLine(readStruct.readProbs, readProbsSize);
                     // The means we reached EOF:
                     if (readProbsSize == oldSize - 1) {
                         break;
                     }
+                    readProbsSize = stripCR(readStruct.readProbs, readProbsSize);
                 }
                 readStruct.readProbsSize = readProbsSize;
                 readStruct.readProbs[readProbsSize] = 0;
             } else {
-                int readProbsSize = bufferedLineReaderFastQ.skipLine() - 1;
+                // skipLine does not see the bytes, so a CRLF sequence line stands for CRLF quality lines.
+                int lineEnd = crlf ? 2 : 1;
+                int readProbsSize = bufferedLineReaderFastQ.skipLine() - lineEnd;
                 while (readProbsSize < readStruct.readSize) {
-                    int oldSize = readProbsSize;
-                    readProbsSize = readProbsSize + bufferedLineReaderFastQ.skipLine() - 1;
+                    int skipped = bufferedLineReaderFastQ.skipLine();
                     // The means we reached EOF:
-                    if (readProbsSize == oldSize - 1) {
+                    if (skipped == 0) {
+                        // The last line had no line end, but one was taken off for it.
+                        if (readProbsSize + lineEnd >= readStruct.readSize) {
+                            readProbsSize = Math.min(readProbsSize + lineEnd, readStruct.readSize);
+                        }
                         break;
                     }
+                    readProbsSize += skipped - lineEnd;
                 }
                 readStruct.readProbsSize = readProbsSize;
             }
@@ -448,22 +486,24 @@ public abstract class AbstractFastqReader {
      */
     protected void doReadFasta() throws IOException {
         ReadEntry readStruct = nextFreeReadStruct();
-        for (readStruct.readDescriptorSize = bufferedLineReaderFastQ.nextLine(readStruct.readDescriptor)
-                - 1; readStruct != null && readStruct.readDescriptorSize >= 0; ) {
+        for (readStruct.readDescriptorSize = nextLine(readStruct.readDescriptor, 0);
+             readStruct != null && readStruct.readDescriptorSize >= 0; ) {
+            readStruct.readDescriptorSize = stripCR(readStruct.readDescriptor, readStruct.readDescriptorSize);
             readStruct.readDescriptor[readStruct.readDescriptorSize] = 0;
             readStruct.readDescriptor[0] = '@';
 
             // ByteArrayUtil.println(readStruct.readDescriptor, System.out);
 
             readStruct.readSize = 0;
-            int newSize = bufferedLineReaderFastQ.nextLine(readStruct.read, readStruct.readSize) - 1;
+            int newSize = nextLine(readStruct.read, readStruct.readSize);
             // If there is no '>' then the line still belongs to the read.
             while (readStruct.read[readStruct.readSize] != '>' && newSize > readStruct.readSize - 1) {
                 readStruct.readSize = newSize;
                 if (newSize == readStruct.read.length) {
                     readStruct.growReadBuffer(bufferedLineReaderFastQ);
                 }
-                newSize = bufferedLineReaderFastQ.nextLine(readStruct.read, readStruct.readSize) - 1;
+                readStruct.readSize = stripCR(readStruct.read, readStruct.readSize);
+                newSize = nextLine(readStruct.read, readStruct.readSize);
             }
 
             ReadEntry readStruct2 = null;
@@ -473,7 +513,7 @@ public abstract class AbstractFastqReader {
                 int len = newSize - readStruct.readSize;
                 System.arraycopy(readStruct.read, readStruct.readSize, readStruct2.readDescriptor, 0, len);
                 if (newSize == readStruct.read.length) {
-                    readStruct2.readDescriptorSize = bufferedLineReaderFastQ.nextLine(readStruct2.readDescriptor, len);
+                    readStruct2.readDescriptorSize = nextLine(readStruct2.readDescriptor, len);
                 } else {
                     readStruct2.readDescriptorSize = len;
                 }
@@ -675,7 +715,9 @@ public abstract class AbstractFastqReader {
             while (readSize == read.length) {
                 byte[] newBuffer = new byte[read.length * 2];
                 System.arraycopy(read, 0, newBuffer, 0, read.length);
-                readSize = lineReader.nextLine(newBuffer, read.length) - 1;
+                int end = lineReader.nextLine(newBuffer, read.length);
+                // Nothing more at the end of the input: the line filled the old buffer exactly.
+                readSize = end == read.length ? end : lineSize(newBuffer, read.length, end);
                 read = newBuffer;
             }
             if (readProbs != null) {

@@ -25,6 +25,7 @@
 package org.metagene.genestrip.fastq;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -32,6 +33,9 @@ import static org.junit.Assert.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.junit.Test;
 import org.metagene.genestrip.DefaultExecutionContext;
@@ -100,6 +104,74 @@ public class FastqReaderTest {
 				assertTrue(e.getMessage(), e.getMessage().contains("'+' line"));
 			}
 		}
+	}
+
+	// Files with Windows line ends (CRLF) must give the same reads as with LF: no '\r' in headers,
+	// reads or qualities, and the same read lengths.
+	@Test
+	public void testCRLF() throws IOException {
+		ClassLoader classLoader = getClass().getClassLoader();
+		String fastq = new String(classLoader.getResourceAsStream("fastq/SimpleTest.fastq").readAllBytes(),
+				StandardCharsets.UTF_8);
+		String fasta = ">a\nCGAT\nTTGG\n>b\nAAC\n>c\nGGGTTTCCCAAA\n";
+		for (int bufferSize : new int[] { 4, 4096 }) {
+			for (boolean withProbs : new boolean[] { true, false }) {
+				List<String> lf = readAll(fastq, bufferSize, withProbs, false);
+				assertEquals(2, lf.size());
+				assertEquals(lf, readAll(fastq.replace("\n", "\r\n"), bufferSize, withProbs, false));
+			}
+			List<String> lf = readAll(fasta, bufferSize, false, true);
+			assertEquals(3, lf.size());
+			assertEquals(lf, readAll(fasta.replace("\n", "\r\n"), bufferSize, false, true));
+		}
+	}
+
+	// Without a final line end, the last line keeps all its bytes; blank lines after the last record are
+	// not reads.
+	@Test
+	public void testInputEnd() throws IOException {
+		ClassLoader classLoader = getClass().getClassLoader();
+		String fastq = new String(classLoader.getResourceAsStream("fastq/SimpleTest.fastq").readAllBytes(),
+				StandardCharsets.UTF_8);
+		assertTrue(fastq.endsWith("\n"));
+		String fasta = ">a\nCGAT\nTTGG\n>b\nAAC\n>c\nGGGTTTCCCAAA\n";
+		for (String lineEnd : new String[] { "\n", "\r\n" }) {
+			String fq = fastq.replace("\n", lineEnd);
+			String fa = fasta.replace("\n", lineEnd);
+			for (int bufferSize : new int[] { 4, 4096 }) {
+				for (boolean withProbs : new boolean[] { true, false }) {
+					List<String> expected = readAll(fq, bufferSize, withProbs, false);
+					String cut = fq.substring(0, fq.length() - lineEnd.length());
+					assertEquals(expected, readAll(cut, bufferSize, withProbs, false));
+					assertEquals(expected, readAll(fq + lineEnd + lineEnd, bufferSize, withProbs, false));
+				}
+				List<String> expected = readAll(fa, bufferSize, false, true);
+				assertEquals(expected, readAll(fa.substring(0, fa.length() - lineEnd.length()), bufferSize, false, true));
+			}
+		}
+		// The last read fills the buffer exactly and the input ends right after it.
+		assertEquals(Arrays.asList("@S|CGATCGAT|8||8"), readAll("@S\nCGATCGAT\n+\nIIIIIIII", 8, false, false));
+		assertEquals(Arrays.asList("@a|CGATCGAT|8||-1"), readAll(">a\nCGATCGAT", 8, false, true));
+	}
+
+	private List<String> readAll(String input, int bufferSize, boolean withProbs, boolean fasta)
+			throws IOException {
+		List<String> entries = new ArrayList<>();
+		AbstractFastqReader fastqReader = new AbstractFastqReader(2, bufferSize, 0,
+				new DefaultExecutionContext(null, 0, 1), withProbs) {
+			@Override
+			protected void nextEntry(ReadEntry readStruct, ConsumerRunnable consumer) {
+				entries.add(ByteArrayUtil.toString(readStruct.readDescriptor) + "|"
+						+ ByteArrayUtil.toString(readStruct.read) + "|" + readStruct.readSize + "|"
+						+ (readStruct.readProbs == null ? "" : ByteArrayUtil.toString(readStruct.readProbs)) + "|"
+						+ readStruct.readProbsSize);
+			}
+		};
+		fastqReader.readFastq(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), fasta);
+		for (String entry : entries) {
+			assertFalse(entry, entry.contains("\r"));
+		}
+		return entries;
 	}
 
 	protected String probs(String s, boolean withProbs) {

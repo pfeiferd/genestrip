@@ -103,6 +103,8 @@ public abstract class AbstractLoggingFastqStreamer extends AbstractFastqReader {
         coveredFilesSize = 0;
         coveredCounter = 0;
         totalReads = 0;
+        totalKMers = 0;
+        totalBPs = 0;
 
         for (StreamingResource fastq : fastqs) {
             currentFastq = fastq;

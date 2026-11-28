@@ -25,6 +25,8 @@
 package org.metagene.genestrip.match;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -34,6 +36,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.metagene.genestrip.DefaultExecutionContext;
 import org.metagene.genestrip.ExecutionContext;
+import org.metagene.genestrip.io.StreamingFileResource;
+import org.metagene.genestrip.io.StreamingResourceListStream;
 import org.metagene.genestrip.match.FastqKMerMatcher.MatcherReadEntry;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
@@ -392,6 +396,59 @@ public class FastqKMerMatcherTest {
 		fillInRead("CTTT", entry);
 		matcher.matchRead(entry, 0);
 		assertEquals("2", entry.classNode.getTaxId());
+	}
+
+	// The matcher is reused for every key of a fastq map, so the totals of one run must not carry
+	// over into the next: the total row's "reads bps" and "avg. read length" once did.
+	@Test
+	public void testAverageReadLengthOverRuns() throws IOException {
+		ClassLoader classLoader = getClass().getClassLoader();
+		File treePath = new File(classLoader.getResource("taxtree").getFile());
+		TaxTree tree = new TaxTree(treePath, false);
+		for (String tax : TAXIDS) {
+			tree.getNodeByTaxId(tax).markRequired();
+		}
+		SmallTaxTree smallTree = tree.toSmallTaxTree();
+
+		long ccKmer = CGAT.kMerToLong(new byte[] { 'C', 'C' }, 0, 2, null);
+		KMerStore<String> store = newStore(StoreType.RADIX, 2, new long[] { ccKmer }, Arrays.asList(TAXIDS));
+		store.putLong(ccKmer, TAXIDS[0]);
+		Database db = new Database(store, smallTree, null);
+		db.initStoreIndices();
+
+		ExecutionContext bundle = new DefaultExecutionContext(null, 0, 1000);
+		FastqKMerMatcher matcher = createMatcher2(db.convertKMerStore(), bundle, smallTree, 0);
+
+		// Two reads of length 4 that hit, one of length 8 that does not.
+		MatchingResult first = matcher.runMatcher(fastq("CCCC", "CCCC", "AAAAAAAA"), null, null);
+		assertEquals(3, first.getGlobalStats().getReads());
+		assertEquals(16, first.getGlobalStats().getReadsBPs());
+		assertEquals(16 / 3.0, first.getGlobalStats().getAverageReadLength(), 1e-9);
+		assertEquals(2, first.getTaxid2Stats().get("1").getReads());
+		assertEquals(4, first.getTaxid2Stats().get("1").getAverageReadLength(), 1e-9);
+
+		// Three reads of length 6 that hit.
+		MatchingResult second = matcher.runMatcher(fastq("CCCCCC", "CCCCCC", "CCCCCC"), null, null);
+		assertEquals(3, second.getGlobalStats().getReads());
+		assertEquals(18, second.getGlobalStats().getReadsBPs());
+		assertEquals(15, second.getGlobalStats().getKMers());
+		assertEquals(6, second.getGlobalStats().getAverageReadLength(), 1e-9);
+		assertEquals(3, second.getTaxid2Stats().get("1").getReads());
+		assertEquals(6, second.getTaxid2Stats().get("1").getAverageReadLength(), 1e-9);
+	}
+
+	private StreamingResourceListStream fastq(String... reads) throws IOException {
+		File file = File.createTempFile("avgreadlength", ".fastq");
+		file.deleteOnExit();
+		try (PrintStream out = new PrintStream(file)) {
+			for (int i = 0; i < reads.length; i++) {
+				out.println("@r" + i);
+				out.println(reads[i]);
+				out.println("+");
+				out.println(reads[i].replaceAll(".", "I"));
+			}
+		}
+		return new StreamingResourceListStream(new StreamingFileResource(file, true));
 	}
 
 	private FastqKMerMatcher createMatcher2(KMerStore<SmallTaxIdNode> kmerStore, ExecutionContext bundle, SmallTaxTree tree,
