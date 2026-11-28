@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -332,6 +333,15 @@ public abstract class AbstractFastqReader {
         done();
     }
 
+    // The input ended before the '+' line of a read, as it does when a file that is not fastq is
+    // read as fastq - for instance a mapping file given via -f instead of -m.
+    private IOException missingPlusLine(ReadEntry readStruct) {
+        int size = Math.max(0, Math.min(readStruct.readDescriptorSize, 100));
+        String header = new String(readStruct.readDescriptor, 0, size, StandardCharsets.UTF_8);
+        return new IOException("Not a fastq file or truncated: the input ended without the '+' line of read "
+                + (reads + 1) + " (header line '" + header + "'). A mapping file of fastq files is given via -m, not -f.");
+    }
+
     /**
      * Parses the input as FASTQ, dispatching one {@link ReadEntry} per read.
      *
@@ -350,7 +360,12 @@ public abstract class AbstractFastqReader {
 
             int newSize = bufferedLineReaderFastQ.nextLine(readStruct.read, readStruct.readSize) - 1;
             // If there is no '+' then the line still belongs to the read.
-            while (readStruct.read[readStruct.readSize] != '+') {
+            // At the end of the input, nextLine adds nothing and newSize falls below readSize; the byte
+            // at readSize is then left over from an earlier read and must not be tested.
+            while (newSize < readStruct.readSize || readStruct.read[readStruct.readSize] != '+') {
+                if (newSize < readStruct.readSize) {
+                    throw missingPlusLine(readStruct);
+                }
                 readStruct.readSize = newSize;
                 if (newSize == readStruct.read.length) {
                     readStruct.growReadBuffer(bufferedLineReaderFastQ);

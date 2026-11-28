@@ -26,8 +26,12 @@ package org.metagene.genestrip.fastq;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.Test;
 import org.metagene.genestrip.DefaultExecutionContext;
@@ -76,6 +80,26 @@ public class FastqReaderTest {
 		ClassLoader classLoader = getClass().getClassLoader();
 		fastqReader.readFastq(classLoader.getResourceAsStream("fastq/SimpleTest.fastq"), false);
 		assertEquals(2, calls[0]);
+	}
+
+	// A mapping file read as fastq (-f instead of -m) has no '+' lines: the reader must say so instead of
+	// failing with an index out of bounds.
+	@Test
+	public void testNotAFastqFile() {
+		for (boolean withProbs : new boolean[] { true, false }) {
+			String text = "# comment\nzecken_barcode01 Zecken/barcode01/*.fastq.gz\nzecken_barcode02 Zecken/barcode02/*.fastq.gz\n";
+			for (String input : new String[] { text, "@S\nCGAT\n" }) {
+				AbstractFastqReader fastqReader = new AbstractFastqReader(2, 4096, 0,
+						new DefaultExecutionContext(null, 0, 1), withProbs) {
+					@Override
+					protected void nextEntry(ReadEntry readStruct, ConsumerRunnable consumer) {
+					}
+				};
+				IOException e = assertThrows(IOException.class, () -> fastqReader
+						.readFastq(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), false));
+				assertTrue(e.getMessage(), e.getMessage().contains("'+' line"));
+			}
+		}
 	}
 
 	protected String probs(String s, boolean withProbs) {
