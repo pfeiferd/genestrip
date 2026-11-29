@@ -31,6 +31,8 @@ GSV.viewer = (function() {
 	var tabs = [];
 	var current = -1;
 	var dragTab = null;
+	// The title of the page as given in its HTML; the shown file is put in front of it.
+	var baseTitle = "Genestrip Viewer";
 	var data = null;
 	var tree = null;
 	var treeSortKey = null;
@@ -437,7 +439,7 @@ GSV.viewer = (function() {
 		document.documentElement.classList.toggle("dark", state.dark);
 		// The icon shows the mode a click switches to.
 		$("nightmode").innerHTML = GSV.icon(state.dark ? "sun" : "moon", "feather");
-		document.title = (fileName !== null ? fileName + " – " : "") + "Genestrip Viewer";
+		document.title = (fileName !== null ? fileName + " – " : "") + baseTitle;
 		renderTabs();
 		buildColorOptions();
 	}
@@ -897,7 +899,15 @@ GSV.viewer = (function() {
 		};
 	}
 
+	function setLanguage(lan) {
+		if (GSV.i18n[lan]) {
+			state.lan = lan;
+			update();
+		}
+	}
+
 	function init() {
+		baseTitle = document.title || baseTitle;
 		var icons = document.querySelectorAll(".ficon");
 		for (var i = 0; i < icons.length; i++) {
 			icons[i].outerHTML = GSV.icon(icons[i].getAttribute("data-icon"), icons[i].getAttribute("data-cls") || "featherc");
@@ -905,6 +915,10 @@ GSV.viewer = (function() {
 		loadSettings();
 		setupEvents();
 		update();
+		// A page embedding the viewer, such as gweb's, loads its files from here.
+		if (typeof GSV.afterInit === "function") {
+			GSV.afterInit(GSV.viewer);
+		}
 	}
 
 	if (typeof document !== "undefined") {
@@ -913,6 +927,7 @@ GSV.viewer = (function() {
 		document.addEventListener("DOMContentLoaded", init);
 	}
 
-	return { init: init, loadText: loadText, state: state, MAX_ROWS: MAX_ROWS,
+	return { init: init, loadText: loadText, setLanguage: setLanguage, showMessage: showMessage, t: t,
+		state: state, MAX_ROWS: MAX_ROWS,
 		tabCount: function() { return tabs.length; }, currentTab: function() { return current; } };
 })();
