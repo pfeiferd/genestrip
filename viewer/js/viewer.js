@@ -466,7 +466,8 @@ GSV.viewer = (function() {
 		});
 		table.tBodies[0].innerHTML = html;
 		var dataRows = data.rows.length - shown.extras;
-		$("rowinfo").textContent = dataRows + " " + t("rows") + ", " + (total - shown.extras) + " " + t("shown");
+		$("rowinfo").textContent = dataRows + " " + t("rows") + ", " + (total - shown.extras) + " " + t("shown") + ", "
+			+ t("columnsof").replace("{shown}", columns.length).replace("{all}", data.columns.length);
 		showMessage(total === shown.extras && f !== "" ? t("nomatch") : null);
 	}
 

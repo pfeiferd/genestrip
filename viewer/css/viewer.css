@@ -323,6 +323,11 @@ mark {
 	color: var(--info);
 }
 
+/* Rows and columns of the shown file: on a line of its own, under its tab and above the table. */
+#rowinfo {
+	margin: 4px;
+}
+
 .dropzone {
 	outline: 3px dashed var(--accent);
 	outline-offset: -6px;
