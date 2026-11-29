@@ -33,6 +33,7 @@ import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
+import org.metagene.genestrip.match.CountsPerTaxid;
 import org.metagene.genestrip.match.FastqKMerMatcher;
 import org.metagene.genestrip.match.HitCountingFastqKMerMatcher;
 import org.metagene.genestrip.match.MatchingResult;
@@ -187,6 +188,11 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 				protected String getProgressBarTaskName() {
 					return getKey().getName();
 				}
+
+				@Override
+				protected CountsPerTaxid createCountsPerTaxid(int level, String taxid, int maxReadSizeBytes) {
+					return MatchResultGoal.this.createCountsPerTaxid(level, taxid, maxReadSizeBytes);
+				}
 			};
 		}
 		return new FastqKMerMatcher(store, initialReadSize, maxQueueSize, bundle, withProbs, taxTree, maxPaths,
@@ -205,7 +211,25 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 			protected String getProgressBarTaskName() {
 				return getKey().getName();
 			}
+
+			@Override
+			protected CountsPerTaxid createCountsPerTaxid(int level, String taxid, int maxReadSizeBytes) {
+				return MatchResultGoal.this.createCountsPerTaxid(level, taxid, maxReadSizeBytes);
+			}
 		};
+	}
+
+	/**
+	 * Creates the counts of a tax id; both matchers of {@link #createMatcher} create their counts here.
+	 * A subclass can return a subclass of {@link CountsPerTaxid} that counts more.
+	 *
+	 * @param level            the depth of the tax id in the taxonomy tree
+	 * @param taxid            the tax id
+	 * @param maxReadSizeBytes the maximum read descriptor size in bytes
+	 * @return the counts
+	 */
+	protected CountsPerTaxid createCountsPerTaxid(int level, String taxid, int maxReadSizeBytes) {
+		return new CountsPerTaxid(level, taxid, maxReadSizeBytes);
 	}
 
 	/**

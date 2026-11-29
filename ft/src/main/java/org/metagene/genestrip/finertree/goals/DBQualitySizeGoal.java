@@ -113,7 +113,7 @@ public class DBQualitySizeGoal<P extends FTProject> extends AbstractDBQualityGoa
             // forms no pair.
             prepare();
             readFastas();
-            for (MyFastaReader reader : readers) {
+            for (MyFastaReader reader : getReaders()) {
                 // The readers are done, so the pairs still buffered from their last (partial) batch are
                 // recorded here, single-threaded, before the sketches are merged.
                 reader.flushBatch();

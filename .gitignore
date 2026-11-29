@@ -1,3 +1,23 @@
-/target/
+# Build output of every module (base, core, ft, gdist, viewer)
+target/
+.flattened-pom.xml
+*.versionsBackup
+
+# IDE
+.idea/
+*.iml
+
+# Downloaded data and the built jar
 /data/common/
 /lib/
+
+# What the goals write into the projects; only the projects' configuration and the sample fastq of
+# human_virus are versioned.
+/data/projects/*/csv/
+/data/projects/*/db/
+/data/projects/*/log/
+/data/projects/*/krakenout/
+/data/projects/*/tex/
+/data/projects/*/fasta/
+/data/projects/*/fastq/*
+!/data/projects/human_virus/fastq/sample.fastq.gz

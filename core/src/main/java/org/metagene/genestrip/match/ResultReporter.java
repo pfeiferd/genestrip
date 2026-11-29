@@ -223,6 +223,7 @@ public class ResultReporter {
                 out.print(';');
             }
         }
+        printHeaderEnd(out);
         out.println();
 
         List<CountsPerTaxid> values = new ArrayList<>(res.getTaxid2Stats().values());
@@ -272,8 +273,29 @@ public class ResultReporter {
                     }
                 }
             }
+            printRowEnd(counts, out);
             out.println();
         }
+    }
+
+    /**
+     * Called at the end of the header line of {@link #printMatchResult}, so that a subclass can add
+     * columns. Each column is to end with {@code ';'}. Prints nothing by default.
+     *
+     * @param out the stream the CSV rows are written to
+     */
+    protected void printHeaderEnd(PrintStream out) {
+    }
+
+    /**
+     * Called at the end of every row of {@link #printMatchResult}, with the counts of the row's tax id,
+     * so that a subclass can add the values of the columns of {@link #printHeaderEnd}. Prints nothing by
+     * default.
+     *
+     * @param counts the counts the row is about
+     * @param out    the stream the CSV rows are written to
+     */
+    protected void printRowEnd(CountsPerTaxid counts, PrintStream out) {
     }
 
     private static class MethodAndDescription implements Comparable<MethodAndDescription> {

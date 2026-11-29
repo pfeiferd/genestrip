@@ -82,12 +82,24 @@ public class MatchGoal<P extends GSProject> extends FileListGoal<P> {
 
     @Override
     protected void makeFile(File file) throws IOException {
-        MatchingResult result = matchResGoal.get().get(fileToKeyMap.get(file));
+        String key = fileToKeyMap.get(file);
+        MatchingResult result = matchResGoal.get().get(key);
         try (PrintStream out = new PrintStream(StreamProvider.getOutputStreamForFile(file), false, StandardCharsets.UTF_8)) {
-            if (reporter == null) {
-                reporter = new ResultReporter();
-            }
-            reporter.printMatchResult(result, out);
+            getReporter(key).printMatchResult(result, out);
         }
+    }
+
+    /**
+     * Returns the reporter that writes the CSV file of a fastq key. A subclass can return one that adds
+     * columns (see {@link ResultReporter#printRowEnd}).
+     *
+     * @param key the fastq key
+     * @return the reporter
+     */
+    protected ResultReporter getReporter(String key) {
+        if (reporter == null) {
+            reporter = new ResultReporter();
+        }
+        return reporter;
     }
 }

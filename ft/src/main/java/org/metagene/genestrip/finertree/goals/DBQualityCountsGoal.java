@@ -148,7 +148,7 @@ public class DBQualityCountsGoal<P extends FTProject> extends AbstractDBQualityG
             readFastas();
 
             long entries = 0;
-            for (MyFastaReader reader : readers) {
+            for (MyFastaReader reader : getReaders()) {
                 // The readers are done, so whatever the last (partial) batch still holds is looked up
                 // and counted here, single-threaded, before their tallies are merged.
                 reader.flushBatch();

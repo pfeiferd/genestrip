@@ -468,6 +468,16 @@ public class SmallTaxTree implements Serializable, Iterable<SmallTaxTree.SmallTa
 		 *
 		 * @return the depth of this node in the tree
 		 */
+		/**
+		 * Returns the depth of this node in the tree (the root has depth 0) as set by the last
+		 * assignment of positions; unlike {@link #getLevel()} it costs a field read.
+		 *
+		 * @return the depth of this node in the tree
+		 */
+		public int getDepth() {
+			return depth;
+		}
+
 		// Only need in dbinfo - so, may be inefficient instead of field wasting some memory.
 		public int getLevel() {
 			int level = 0;

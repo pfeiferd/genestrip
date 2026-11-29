@@ -10,6 +10,10 @@ exclude:
   - core
   - ft/pom.xml
   - ft/src
+  - gdist/pom.xml
+  - gdist/src
+  - gdist/target
+  - gdist/.flattened-pom.xml
   - bin
   - data
   - lib

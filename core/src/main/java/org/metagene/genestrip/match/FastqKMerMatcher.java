@@ -621,6 +621,8 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
      */
     protected boolean matchRead(final MatcherReadEntry entry, final MatcherConsumer consumer) {
         boolean found = false;
+        entry.deepestNode = null;
+        entry.deepestCounts = null;
         int prints = 0;
         int readTaxErrorCount = taxTree == null ? -1 : 0;
 
@@ -744,6 +746,12 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                     // block (and the tail), so this hot path no longer locks 'stats' per k-mer.
                     int vi = taxIdNode.getStoreIndex();
                     stats = getCountsPerTaxid(taxIdNode, vi);
+                    // The node is constant within a contig, so the deepest one is found at contig starts.
+                    if (entry.deepestNode == null || taxIdNode.getDepth() > entry.deepestNode.getDepth()) {
+                        entry.deepestNode = taxIdNode;
+                        entry.deepestPos = entry.indexPos[0];
+                        entry.deepestCounts = stats;
+                    }
                     // reads1KMer is counted once per (read, tax id); the guard row readNoPerCPerStat[index]
                     // is owned by this consumer thread alone, so the check is race-free and only the rare
                     // first hit of a tax id in a read needs the lock.
@@ -856,12 +864,25 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         if (stats == null) {
             synchronized (statsIndex) {
                 if (statsIndex[vi] == null) {
-                    statsIndex[vi] = new CountsPerTaxid(node.getLevel(), node.getTaxId(), initialReadSize);
+                    statsIndex[vi] = createCountsPerTaxid(node.getLevel(), node.getTaxId(), initialReadSize);
                 }
                 stats = statsIndex[vi];
             }
         }
         return stats;
+    }
+
+    /**
+     * Creates the counts of a tax id, the first time one of its k-mers is met. A subclass can return a
+     * subclass of {@link CountsPerTaxid} that counts more.
+     *
+     * @param level            the depth of the tax id in the taxonomy tree
+     * @param taxid            the tax id
+     * @param maxReadSizeBytes the maximum read descriptor size in bytes
+     * @return the counts
+     */
+    protected CountsPerTaxid createCountsPerTaxid(int level, String taxid, int maxReadSizeBytes) {
+        return new CountsPerTaxid(level, taxid, maxReadSizeBytes);
     }
 
     /**
@@ -949,6 +970,15 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         public long[] indexPos;
         /** The resolved classification node for this read, or {@code null} if unclassified. */
         public SmallTaxIdNode classNode;
+        /**
+         * The deepest tax node any of this read's k-mers is stored at, or {@code null} if none was
+         * found; for callbacks that want one k-mer standing for the read's most specific hit.
+         */
+        public SmallTaxIdNode deepestNode;
+        /** The store index of the first k-mer of the read stored at {@link #deepestNode}. */
+        public long deepestPos;
+        /** The counts of {@link #deepestNode}. */
+        public CountsPerTaxid deepestCounts;
 
         /**
          * Creates a read entry with buffers sized for the given number of candidate paths.

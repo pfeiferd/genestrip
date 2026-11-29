@@ -1,0 +1,353 @@
+/*
+ * 
+ * “Commons Clause” License Condition v1.0
+ * 
+ * The Software is provided to you by the Licensor under the License, 
+ * as defined below, subject to the following condition.
+ * 
+ * Without limiting other conditions in the License, the grant of rights under the License 
+ * will not include, and the License does not grant to you, the right to Sell the Software.
+ * 
+ * For purposes of the foregoing, “Sell” means practicing any or all of the rights granted 
+ * to you under the License to provide to third parties, for a fee or other consideration 
+ * (including without limitation fees for hosting or consulting/ support services related to 
+ * the Software), a product or service whose value derives, entirely or substantially, from the 
+ * functionality of the Software. Any license notice or attribution required by the License 
+ * must also include this Commons Clause License Condition notice.
+ * 
+ * Software: genestrip
+ * 
+ * License: Apache 2.0
+ * 
+ * Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de)
+ * 
+ */
+package org.metagene.genestrip.gdist;
+
+import org.metagene.genestrip.gdist.store.GDistPositions;
+import org.metagene.genestrip.gdist.store.GDistDBFile;
+import org.junit.Test;
+import org.metagene.genestrip.GSCommon;
+import org.metagene.genestrip.GSConfigKey;
+import org.metagene.genestrip.GSGoalKey;
+import org.metagene.genestrip.finertree.FTGoalKey;
+import org.metagene.genestrip.make.FileGoal;
+import org.metagene.genestrip.make.ObjectGoal;
+import org.metagene.genestrip.store.Database;
+import org.metagene.genestrip.store.KMerStore;
+import org.metagene.genestrip.tax.Rank;
+import org.metagene.genestrip.tax.SmallTaxTree;
+import org.metagene.genestrip.util.CGAT;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Builds a small database from made-up genomes and checks the positions of gdist and the histograms
+ * of a match against values computed here. Species A (E. coli) has a draft genome a1 of two contigs and
+ * a shorter finished one, a2; species B (S. enterica) has one genome. The made-up genomes share no k-mers.
+ */
+public class GDistEndToEndTest {
+    private static final int K = 31;
+    private static final int BINS = 10;
+    private static final String A1_C1 = "NZ_AAAA01000001.1";
+    private static final String A1_C2 = "NZ_AAAA01000002.1";
+    private static final String A2 = "NC_100001.1";
+    private static final String B1 = "NC_200001.1";
+    // Escherichia coli and Salmonella enterica.
+    private static final String A = "562";
+    private static final String B = "28901";
+
+    private final Random random = new Random(42);
+    private final String a1c1 = randomSequence(3000);
+    private final String a1c2 = randomSequence(2000);
+    private final String a2 = randomSequence(1500);
+    private final String b1 = randomSequence(2500);
+
+    private String randomSequence(int length) {
+        StringBuilder b = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            b.append("ACGT".charAt(random.nextInt(4)));
+        }
+        return b.toString();
+    }
+
+    private File setUp(String name, boolean genomeNodes) throws IOException {
+        File base = Files.createTempDirectory("gdist").toFile();
+        // The taxonomy and the RefSeq catalog the tests of core use, so that nothing is downloaded.
+        Files.createSymbolicLink(new File(base, "common").toPath(), new File(commonBaseDir(), "common").getCanonicalFile().toPath());
+        File project = new File(base, "projects/" + name);
+        File fasta = new File(project, "fasta");
+        fasta.mkdirs();
+        write(new File(project, "taxids.txt"), A + "\n" + B + "\n");
+        // Filled from the viral release, which is at hand and adds nothing under the two species, and
+        // from the additional fastas. With refseq.filldb=false every requested taxon would be fetched from
+        // Genbank instead.
+        write(new File(project, "categories.txt"), "viral\n");
+        write(new File(project, "config.properties"), "maxDust=-1\nkMerSize=" + K + "\n"
+                + (genomeNodes ? "genomeNodes=true\n" : "dataNodes=true\n") + "gd.bins=" + BINS + "\n");
+        write(new File(fasta, "a1.fa"), ">" + A1_C2 + " a1 contig 2\n" + a1c2 + "\n>" + A1_C1 + " a1 contig 1\n" + a1c1 + "\n");
+        write(new File(fasta, "a2.fa"), ">" + A2 + " a2\n" + a2 + "\n");
+        write(new File(fasta, "b1.fa"), ">" + B1 + " b1\n" + b1 + "\n");
+        write(new File(project, "additional.txt"), A + " a1.fa\n" + A + " a2.fa\n" + B + " b1.fa\n");
+        return base;
+    }
+
+    // The data directory of the Genestrip project, as in the tests of core.
+    private static File commonBaseDir() {
+        String dir = System.getProperty("maven.multiModuleProjectDirectory");
+        return new File(dir != null ? new File(dir) : new File("."), "data");
+    }
+
+    private static void write(File file, String content) throws IOException {
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static long kmer(String s, int start) {
+        byte[] b = s.getBytes(StandardCharsets.US_ASCII);
+        long straight = CGAT.kMerToLongStraight(b, start, K, null);
+        long reverse = CGAT.kMerToLongReverse(b, start, K, null);
+        return CGAT.standardKMer(straight, reverse);
+    }
+
+    // The part every k-mer of a contig should get, given the contig's offset and the genome's length.
+    private static void assertParts(KMerStore<SmallTaxTree.SmallTaxIdNode> store, GDistPositions positions,
+                                    String contig, long offset, long length, SmallTaxTree.SmallTaxIdNode leaf) {
+        long[] index = new long[1];
+        for (int i = 0; i + K <= contig.length(); i++) {
+            SmallTaxTree.SmallTaxIdNode stored = store.getLong(kmer(contig, i), index);
+            assertNotNull(stored);
+            assertEquals(leaf, stored);
+            assertEquals("k-mer " + i, GDistPositions.bin(offset + i, length, BINS) + 1, positions.get(index[0]));
+        }
+    }
+
+    private static void assertNoParts(KMerStore<SmallTaxTree.SmallTaxIdNode> store, GDistPositions positions,
+                                      String contig) {
+        long[] index = new long[1];
+        for (int i = 0; i + K <= contig.length(); i++) {
+            assertNotNull(store.getLong(kmer(contig, i), index));
+            assertEquals("k-mer " + i, GDistPositions.NONE, positions.get(index[0]));
+        }
+    }
+
+    private static SmallTaxTree.SmallTaxIdNode child(SmallTaxTree tree, String taxId, Rank rank, String name) {
+        SmallTaxTree.SmallTaxIdNode parent = tree.getNodeByTaxId(taxId);
+        for (SmallTaxTree.SmallTaxIdNode node : tree) {
+            if (node.getParent() == parent && node.getRankOrdinal() == rank.ordinal()
+                    && (name == null || node.getName().contains(name))) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    // Reads of 150 bases from contig 1 and 2 of a1, starting at the given offsets.
+    private File fastq(File base, int[] starts1, int[] starts2) throws IOException {
+        File file = new File(base, "reads.fastq");
+        try (PrintStream out = new PrintStream(file)) {
+            int n = 0;
+            for (int[] starts : new int[][] { starts1, starts2 }) {
+                String contig = starts == starts1 ? a1c1 : a1c2;
+                for (int s : starts) {
+                    String read = contig.substring(s, s + 150);
+                    out.println("@r" + n++);
+                    out.println(read);
+                    out.println("+");
+                    out.println(read.replaceAll(".", "I"));
+                }
+            }
+        }
+        return file;
+    }
+
+    @Test
+    public void testDataNodes() throws IOException {
+        File base = setUp("gdd", false);
+        int[] starts1 = { 0, 400, 2800 };
+        int[] starts2 = { 100, 1500 };
+        File reads = fastq(base, starts1, starts2);
+        GDistProject project = new GDistProject(new GSCommon(base), "gdd", null, new String[] { reads.getCanonicalPath() },
+                null, null, null, null, null, null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+
+        maker.getGoal(GDistGoalKey.GD_DB).make();
+        File dbFile = project.getDBFile();
+        assertTrue(GDistDBFile.hasPositions(dbFile));
+        GDistPositions positions = GDistDBFile.read(dbFile);
+        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
+        KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();
+        assertEquals(store.getEntries(), positions.getEntries());
+        assertEquals(BINS, positions.getBins());
+
+        SmallTaxTree tree = db.getTaxTree();
+        SmallTaxTree.SmallTaxIdNode dataA = child(tree, A, Rank.DATA, null);
+        SmallTaxTree.SmallTaxIdNode dataB = child(tree, B, Rank.DATA, null);
+        assertNotNull(dataA);
+        assertNotNull(dataB);
+        // a1 is the longest genome of A: its contigs in the order of their accessions, although contig 2
+        // comes first in its file.
+        long l1 = a1c1.length() - K + 1;
+        long length = l1 + a1c2.length() - K + 1;
+        assertParts(store, positions, a1c1, 0, length, dataA);
+        assertParts(store, positions, a1c2, l1, length, dataA);
+        // a2 is the shorter genome of A: no positions.
+        assertNoParts(store, positions, a2);
+        assertParts(store, positions, b1, 0, b1.length() - K + 1, dataB);
+
+        maker.getGoal(GDistGoalKey.GD_MATCH).make();
+        Map<String, String> distributions = distributions(base, "gdd", "gdmatch");
+        // Only the data node of A has reads.
+        assertEquals(distributions.toString(), 1, distributions.size());
+        long[] expected = new long[BINS];
+        for (int s : starts1) {
+            expected[GDistPositions.bin(s, length, BINS)]++;
+        }
+        for (int s : starts2) {
+            expected[GDistPositions.bin(l1 + s, length, BINS)]++;
+        }
+        StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < BINS; i++) {
+            b.append(i > 0 ? "," : "").append(expected[i]);
+        }
+        assertEquals(b.append(']').toString(), distributions.get(dataA.getTaxId()));
+
+        // Cleaning removes the entry, the database stays.
+        maker.getGoal(GDistGoalKey.GD_DB).clean();
+        assertTrue(dbFile.exists());
+        assertFalse(GDistDBFile.hasPositions(dbFile));
+        maker.dumpAll();
+    }
+
+    // The non-empty values of the distribution column of the CSV file a match goal wrote, by tax id.
+    private static Map<String, String> distributions(File base, String project, String goal) throws IOException {
+        File csv = null;
+        for (File f : new File(base, "projects/" + project + "/csv").listFiles()) {
+            if (f.getName().startsWith(project + "_" + goal + "_") && f.getName().endsWith(".csv")) {
+                csv = f;
+            }
+        }
+        assertNotNull("CSV file of " + goal, csv);
+        List<String> lines = Files.readAllLines(csv.toPath());
+        List<String> head = java.util.Arrays.asList(lines.get(0).split(";", -1));
+        int taxid = head.indexOf("taxid");
+        int column = head.indexOf("genome distribution");
+        assertEquals("last column", head.size() - 2, column);
+        Map<String, String> res = new java.util.HashMap<>();
+        for (String line : lines.subList(1, lines.size())) {
+            String[] cells = line.split(";", -1);
+            assertEquals(line, head.size(), cells.length);
+            if (!cells[column].isEmpty()) {
+                res.put(cells[taxid], cells[column]);
+            }
+        }
+        return res;
+    }
+
+    @Test
+    public void testFTTakesOverThePositions() throws IOException {
+        File base = setUp("gdf", false);
+        File reads = fastq(base, new int[] { 0, 400, 2800 }, new int[] { 100, 1500 });
+        GDistProject project = new GDistProject(new GSCommon(base), "gdf", null, new String[] { reads.getCanonicalPath() },
+                null, null, null, null, null, null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+
+        // Without gddb having run, the positions are computed on the database of Genestrip.
+        maker.getGoal(GDistGoalKey.GDFT_DB).make();
+        File dbFile = project.getDBFile();
+        File ftDBFile = ((FileGoal<GDistProject>) maker.getGoal(FTGoalKey.FTDB)).getFile();
+        assertFalse(GDistDBFile.hasPositions(dbFile));
+        assertTrue(GDistDBFile.hasPositions(ftDBFile));
+        GDistPositions computed = GDistDBFile.read(ftDBFile);
+
+        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
+        Database ftDB = ((ObjectGoal<Database, GDistProject>) maker.getGoal(FTGoalKey.LOAD_FTDB)).get();
+        KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();
+        KMerStore<SmallTaxTree.SmallTaxIdNode> ftStore = ftDB.convertKMerStore();
+        assertEquals(store.getEntries(), ftStore.getEntries());
+        // Every k-mer has the same store index in both databases.
+        long[] index = new long[1];
+        long[] ftIndex = new long[1];
+        for (String contig : new String[] { a1c1, a1c2, a2, b1 }) {
+            for (int i = 0; i + K <= contig.length(); i++) {
+                long kmer = kmer(contig, i);
+                assertNotNull(store.getLong(kmer, index));
+                assertNotNull(ftStore.getLong(kmer, ftIndex));
+                assertEquals(index[0], ftIndex[0]);
+            }
+        }
+        long l1 = a1c1.length() - K + 1;
+        long length = l1 + a1c2.length() - K + 1;
+        SmallTaxTree.SmallTaxIdNode dataA = child(ftDB.getTaxTree(), A, Rank.DATA, null);
+        assertParts(ftStore, computed, a1c1, 0, length, dataA);
+        assertParts(ftStore, computed, a1c2, l1, length, dataA);
+        assertNoParts(ftStore, computed, a2);
+
+        // Once gddb has run, gdftdb takes its positions over.
+        maker.getGoal(GDistGoalKey.GD_DB).make();
+        assertTrue(GDistDBFile.hasPositions(dbFile));
+        maker.getGoal(GDistGoalKey.GDFT_DB).clean();
+        assertTrue(ftDBFile.exists());
+        assertTrue(dbFile.exists());
+        assertFalse(GDistDBFile.hasPositions(ftDBFile));
+        maker.getGoal(GDistGoalKey.GDFT_DB).make();
+        GDistPositions taken = GDistDBFile.read(ftDBFile);
+        GDistPositions fromDB = GDistDBFile.read(dbFile);
+        assertEquals(fromDB.getEntries(), taken.getEntries());
+        for (long i = 0; i < taken.getEntries(); i++) {
+            assertEquals(fromDB.get(i), taken.get(i));
+            assertEquals(computed.get(i), taken.get(i));
+        }
+
+        // Matching with either database gives the same histogram.
+        maker.getGoal(GDistGoalKey.GD_MATCH).make();
+        maker.getGoal(GDistGoalKey.GDFT_MATCH).make();
+        Map<String, String> gd = distributions(base, "gdf", "gdmatch");
+        Map<String, String> gdft = distributions(base, "gdf", "gdftmatch");
+        assertEquals(1, gd.size());
+        assertEquals(gd, gdft);
+        maker.dumpAll();
+    }
+
+    @Test
+    public void testGenomeNodes() throws IOException {
+        File base = setUp("gdg", true);
+        GDistProject project = new GDistProject(new GSCommon(base), "gdg", null, null, null, null, null, null, null,
+                null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+        maker.getGoal(GDistGoalKey.GD_DB).make();
+        GDistPositions positions = GDistDBFile.read(project.getDBFile());
+        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
+        KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();
+        SmallTaxTree tree = db.getTaxTree();
+        // Every genome node defines positions of its own, the shorter genome of A as well.
+        long l1 = a1c1.length() - K + 1;
+        long length = l1 + a1c2.length() - K + 1;
+        SmallTaxTree.SmallTaxIdNode genomeA1 = store.getLong(kmer(a1c1, 0), null);
+        SmallTaxTree.SmallTaxIdNode genomeA2 = store.getLong(kmer(a2, 0), null);
+        assertEquals(Rank.GENOME.ordinal(), genomeA1.getRankOrdinal());
+        assertEquals(Rank.GENOME.ordinal(), genomeA2.getRankOrdinal());
+        assertTrue(genomeA1 != genomeA2);
+        assertParts(store, positions, a1c1, 0, length, genomeA1);
+        assertParts(store, positions, a1c2, l1, length, genomeA1);
+        assertParts(store, positions, a2, 0, a2.length() - K + 1, genomeA2);
+        assertNull(child(tree, A, Rank.DATA, null));
+        maker.dumpAll();
+    }
+}
