@@ -23,6 +23,8 @@
 **Genestrip**: Efficient read classification, filtering and *k*-mer counting for selected groups of species 
 ===============================================
 
+[**CSV viewer**](https://pfeiferd.github.io/genestrip/viewer/) · [**API documentation (javadoc)**](https://pfeiferd.github.io/genestrip/javadoc/)
+
 ## Introduction
 
 Metagenomic analysis has become an extremely import field in bioinformatics. To analyse large sets of reads, researchers use highly efficient software tools based on *k*-mer matching and counting such as [Kraken](https://github.com/DerrickWood/kraken), [Kraken 2](https://github.com/DerrickWood/kraken2) or [KrakenUniq](https://github.com/fbreitwieser/krakenuniq). With regard to pathogen detection [KrakenUniq](https://github.com/fbreitwieser/krakenuniq) is particularly suited because of its
@@ -215,6 +217,8 @@ pos;level;name;rank;taxid;reads;kmers from reads;kmers;unique kmers;contigs;aver
 ```
 [**This is a list of all CSV columns.**](CSVColumns.md)
 How the columns `shared fraction`, `missing kmers` and `evo distance` are estimated, and what they mean, is described in [`SharedFraction.md`](SharedFraction.md).
+
+The [**CSV viewer**](https://pfeiferd.github.io/genestrip/viewer/) shows such a file as a table or as a tree along the taxonomy, with search, sorting and coloring by a column. It runs entirely in the browser: the file is read locally and not uploaded. It is also in the folder [`viewer`](viewer), where `viewer/index.html` can be opened directly.
 
 ### Reliability of results
 

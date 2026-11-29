@@ -1,0 +1,392 @@
+/* Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) */
+/* The look of gweb (gweb-ui/src/main/webapp/ui.css), reduced to what the viewer uses. */
+
+/* The colors of gweb; the class "dark" on the html element switches to the night mode. */
+:root {
+	--bg: white;
+	--fg: black;
+	--title: #00664d;
+	--accent: #0084ff;
+	--accent-light: #b3daff;
+	--hover: rgb(255, 178, 178);
+	--field: #f2f2f2;
+	--border: #ddd;
+	--head: #ddd;
+	--stripe: #f2f2f2;
+	--line: gray;
+	--info: gray;
+	--mark: #ffe066;
+	--backdrop: rgba(0, 0, 0, 0.25);
+	color-scheme: light;
+}
+
+:root.dark {
+	--bg: #1b1d21;
+	--fg: #dcdcdc;
+	--title: #4fd1a5;
+	--accent: #3d9bff;
+	--accent-light: #1f4a73;
+	--hover: rgba(255, 120, 120, 0.35);
+	--field: #2a2d33;
+	--border: #3a3e45;
+	--head: #30343b;
+	--stripe: #23262b;
+	--line: #6b6f76;
+	--info: #9a9ea5;
+	--mark: #8a6d00;
+	--backdrop: rgba(0, 0, 0, 0.6);
+	color-scheme: dark;
+}
+
+* {
+	font-family: Verdana;
+	font-size: 11pt;
+}
+
+body {
+	background-color: var(--bg);
+	color: var(--fg);
+	margin: 0px;
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+	flex-wrap: nowrap;
+}
+
+.title {
+	font-weight: bold;
+	font-size: 13pt;
+	font-style: italic;
+	color: var(--title);
+}
+
+button {
+	background-color: var(--accent);
+	padding: 2px 4px 2px 4px;
+	border: 1px solid var(--border);
+	color: white;
+	text-align: center;
+	text-decoration: none;
+	display: inline-block;
+	cursor: default;
+	border-radius: 5px;
+	white-space: nowrap;
+}
+
+button:disabled {
+	background-color: var(--accent-light);
+	cursor: not-allowed;
+}
+
+button:enabled:hover {
+	color: var(--fg);
+	background-color: var(--hover);
+}
+
+.sbutton {
+	background-color: var(--bg);
+	color: var(--fg);
+}
+
+.sbutton:disabled {
+	background-color: var(--field);
+	color: var(--info);
+}
+
+.sbutton.active {
+	background-color: var(--accent);
+	color: white;
+}
+
+input[type=text] {
+	background-color: var(--field);
+	color: var(--fg);
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	padding: 2px 4px 2px 4px;
+	box-sizing: border-box;
+}
+
+input[type=text]:focus {
+	background-color: var(--accent-light);
+	outline: 0;
+}
+
+select {
+	background-color: var(--field);
+	color: var(--fg);
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	padding: 2px 4px 2px 4px;
+	box-sizing: border-box;
+}
+
+#lan {
+	padding-bottom: 2px;
+}
+
+.lan, .selectedlan {
+	display: inline-block;
+	white-space: nowrap;
+	cursor: default;
+}
+
+.selectedlan>span {
+	border: 2px solid var(--accent);
+	border-width: 0px 0px 2px 0px;
+}
+
+.lansep {
+	color: var(--info);
+	margin: 0px 2px 0px 2px;
+}
+
+#nightmode {
+	margin-left: 12px;
+}
+
+.lan:hover>span {
+	border: 2px solid rgba(255, 0, 0, 0.6);
+	border-width: 0px 0px 2px 0px;
+	cursor: default;
+}
+
+.lan:hover>.feather {
+	stroke: rgba(255, 0, 0, 0.6);
+}
+
+.selectedtab {
+	padding: 2px 4px 2px 4px;
+	margin: 0px 0px 2px 0px;
+	display: inline-block;
+	border-style: solid;
+	border-width: 1px 1px 0px 1px;
+	border-color: var(--line);
+	border-radius: 5px 5px 0px 0px;
+}
+
+.selectedtab>.tabname {
+	border: 2px solid var(--accent);
+	border-width: 0px 0px 2px 0px;
+}
+
+/* Tabs that are not selected, as in gweb. */
+.tab {
+	padding: 2px 5px 2px 5px;
+	margin: 0px 0px 2px 0px;
+	display: inline-block;
+	cursor: default;
+}
+
+.tab:hover>.tabname {
+	border: 2px solid rgba(255, 0, 0, 0.6);
+	border-width: 0px 0px 2px 0px;
+}
+
+.tab:hover>.feather {
+	stroke: rgba(255, 0, 0, 0.6);
+}
+
+.tabname {
+	white-space: nowrap;
+}
+
+.tabclose {
+	margin-left: 4px;
+}
+
+.tabclose:hover .featherc {
+	stroke: rgba(255, 0, 0, 0.8);
+}
+
+.selectedtab[draggable], .tab[draggable] {
+	cursor: grab;
+}
+
+.tabdragover {
+	box-shadow: inset 3px 0px 0px var(--accent);
+}
+
+.tabdragafter {
+	box-shadow: inset -3px 0px 0px var(--accent);
+}
+
+.hline {
+	display: block;
+	margin-top: 2px;
+	border-style: solid;
+	border-width: 0px 0px 1px 0px;
+	border-color: var(--line);
+}
+
+.content {
+	position: relative;
+	margin: 4px;
+}
+
+.toolgroup {
+	display: inline-block;
+	white-space: nowrap;
+	margin: 2px 12px 2px 0px;
+}
+
+.formtable {
+	position: relative;
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.formtable td {
+	border: 0px;
+}
+
+.datatable {
+	position: relative;
+	border-collapse: collapse;
+}
+
+.datatable thead {
+	position: sticky;
+	top: 0px;
+	z-index: 1;
+}
+
+.datatable thead tr th {
+	padding: 2px 4px 2px 4px;
+	background-color: var(--head);
+}
+
+.datatable td, .datatable th {
+	border: 1px solid var(--border);
+	padding: 2px 4px 2px 4px;
+	white-space: nowrap;
+}
+
+.datatable td.num {
+	text-align: right;
+}
+
+.datatable tr.tnormal:nth-child(even) {
+	background-color: var(--stripe);
+}
+
+.datatable tr.tnormal:hover {
+	color: var(--fg);
+	background-color: var(--hover) !important;
+}
+
+.datatable tr.total {
+	font-weight: bold;
+}
+
+th {
+	text-align: left;
+	font-weight: normal;
+}
+
+th.sortable:hover {
+	background-color: var(--hover) !important;
+}
+
+th.colorcol {
+	text-decoration: underline;
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 2px;
+}
+
+th.dragover {
+	box-shadow: inset 3px 0px 0px var(--accent);
+}
+
+th .sorticon {
+	display: inline-block;
+	width: 16px;
+}
+
+.toggle {
+	display: inline-block;
+	width: 16px;
+	cursor: default;
+}
+
+.toggle:hover .featherc {
+	stroke: rgba(255, 0, 0, 0.8);
+}
+
+mark {
+	background-color: var(--mark);
+	color: inherit;
+	padding: 0px;
+}
+
+.info {
+	color: var(--info);
+}
+
+.dropzone {
+	outline: 3px dashed var(--accent);
+	outline-offset: -6px;
+}
+
+.modal {
+	position: fixed;
+	z-index: 2;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	overflow: auto;
+	background-color: var(--backdrop);
+}
+
+.modal-content {
+	background-color: var(--bg);
+	margin: 5% auto;
+	padding: 8px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	width: 40%;
+	min-width: 360px;
+}
+
+.collist {
+	max-height: 60vh;
+	overflow-y: auto;
+	border: 1px solid var(--border);
+	margin: 4px 0px 8px 0px;
+}
+
+.collist div {
+	padding: 1px 4px 1px 4px;
+	white-space: nowrap;
+}
+
+.collist div:nth-child(even) {
+	background-color: var(--stripe);
+}
+
+.collist div:hover {
+	background-color: var(--hover);
+}
+
+.collist .sbutton {
+	padding: 0px 2px 0px 2px;
+}
+
+.feather, .featherc {
+	vertical-align: text-bottom;
+	width: 16px;
+	height: 16px;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	fill: none;
+}
+
+.feather {
+	stroke: var(--accent);
+}
+
+.featherc {
+	stroke: currentColor;
+}

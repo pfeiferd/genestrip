@@ -35,7 +35,8 @@ jobs:
       - uses: actions/configure-pages@v5
 
       # Renders README.md, Goals.md, ConfigParams.md, CSVColumns.md and ft/*.md
-      # the same way GitHub Pages does today; _config.yml keeps the sources out.
+      # the same way GitHub Pages does today and copies the CSV viewer (viewer/,
+      # no front matter) as is; _config.yml keeps the sources out.
       - name: Render the markdown documentation
         uses: actions/jekyll-build-pages@v1
         with:

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) -->
+<!-- Shows the CSV files of Genestrip's match and ftmatch goals. Runs entirely in the browser: open this file directly, no server needed. -->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Genestrip Viewer</title>
+<link rel="stylesheet" type="text/css" href="css/viewer.css">
+<script src="js/i18n.js"></script>
+<script src="js/csv.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/viewer.js"></script>
+</head>
+<body>
+	<div style="margin: 8px 8px 0 8px;">
+		<table class="formtable">
+			<tbody>
+				<tr>
+					<td style="width: 40px; height: 40px;"><img width="35" height="35" src="logo.svg"
+						style="vertical-align: text-bottom;" /></td>
+					<td><span class="title">Genestrip Viewer</span></td>
+					<td style="text-align: right; vertical-align: bottom;">
+						<div id="lan" style="display: inline;">
+							<div id="delan" class="lan" data-i18n-title="de"><span>DE</span></div><span
+								class="lansep">/</span><div id="enlan" class="lan" data-i18n-title="en"><span>EN</span></div>
+							<div id="nightmode" class="lan" data-i18n-title="nightmode"></div>
+						</div>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+	<div style="margin: 4px 8px 0 8px;">
+		<div id="tabs">
+			<div id="tabbar"></div>
+			<div class="hline"></div>
+		</div>
+		<input type="file" id="fileinput" accept=".csv,.txt,text/csv" multiple style="display: none;">
+		<div class="content">
+			<div class="toolgroup">
+				<button type="button" class="sbutton" id="viewtable">
+					<span class="ficon" data-icon="table"></span> <span data-i18n="table"></span>
+				</button>
+				<button type="button" class="sbutton" id="viewtree">
+					<span class="ficon" data-icon="tree"></span> <span data-i18n="tree"></span>
+				</button>
+				<span id="treebuttons">
+					<button type="button" class="sbutton" id="expandall" data-i18n-title="expandall">
+						<span class="ficon" data-icon="plus"></span>
+					</button>
+					<button type="button" class="sbutton" id="collapseall" data-i18n-title="collapseall">
+						<span class="ficon" data-icon="minus"></span>
+					</button>
+					<label data-i18n-title="subtreesorttitle"><input type="checkbox" id="subtreesort" checked> <span
+						data-i18n="subtreesort"></span></label>
+				</span>
+			</div>
+			<div class="toolgroup">
+				<span data-i18n="search"></span>
+				<input type="text" id="searchfield" data-i18n-title="searchtitle" autocomplete="off" style="width: 14em;">
+				<button type="button" class="sbutton" id="clearsearch" data-i18n-title="clearsearch">
+					<span class="ficon" data-icon="x"></span>
+				</button>
+			</div>
+			<div class="toolgroup">
+				<span data-i18n="colorby"></span>
+				<select id="colorby" autocomplete="off"></select>
+				<label><input type="checkbox" id="logscale"> <span data-i18n="log"></span></label>
+				<span id="colorrange" class="info"></span>
+			</div>
+			<div class="toolgroup">
+				<button type="button" class="sbutton" id="columnsbutton">
+					<span class="ficon" data-icon="columns"></span> <span data-i18n="columns"></span>
+				</button>
+				<button type="button" class="sbutton" id="resetsettings" data-i18n-title="resetsettings">
+					<span class="ficon" data-icon="reset"></span>
+				</button>
+			</div>
+			<div class="toolgroup info">
+				<span id="rowinfo"></span>
+			</div>
+		</div>
+		<div id="message" class="info" style="display: none; margin: 4px;"></div>
+	</div>
+	<div id="tablediv" style="position: relative; flex-grow: 1; overflow: auto; margin: 0 12px 8px 12px;">
+		<table class="datatable" id="datatable">
+			<thead></thead>
+			<tbody></tbody>
+		</table>
+		<div id="showalldiv" style="display: none; margin: 8px 0 8px 0;">
+			<button type="button" class="sbutton" id="showall"></button>
+		</div>
+	</div>
+	<div id="modalcolumns" class="modal" style="display: none;">
+		<div class="modal-content">
+			<div><b data-i18n="colsdialog"></b></div>
+			<div class="info" data-i18n="colshint"></div>
+			<div class="collist" id="collist"></div>
+			<div style="text-align: right;">
+				<button type="button" class="sbutton" id="colsall"><span data-i18n="all"></span></button>
+				<button type="button" class="sbutton" id="colsdefault"><span data-i18n="defaults"></span></button>
+				<button type="button" id="colsok"><span data-i18n="ok"></span> <span class="ficon" data-icon="check"></span></button>
+			</div>
+		</div>
+	</div>
+</body>
+</html>

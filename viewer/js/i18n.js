@@ -1,0 +1,113 @@
+/* Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) */
+
+var GSV = typeof GSV === "undefined" ? {} : GSV;
+
+GSV.i18n = {
+	de: {
+		de: "Deutsch",
+		en: "English",
+		nightmode: "Nachtmodus ein/aus",
+		open: "CSV-Datei öffnen",
+		nofile: "Keine Datei geladen",
+		nofilehint: "Öffnen Sie eine oder mehrere CSV-Dateien von match oder ftmatch mit + oder ziehen Sie sie in dieses Fenster.",
+		closetab: "Tab schließen",
+		table: "Tabelle",
+		tree: "Taxonomie",
+		search: "Suchen:",
+		searchtitle: "Organismenname oder Tax Id",
+		clearsearch: "Suche löschen",
+		colorby: "Färben nach:",
+		nocol: "Keine Färbung",
+		log: "logarithmisch",
+		columns: "Spalten",
+		expandall: "Alle aufklappen",
+		collapseall: "Alle zuklappen",
+		subtreesort: "nach Teilbaum sortieren",
+		subtreesorttitle: "Geschwister nach dem größten Wert in ihrem Teilbaum sortieren (aufsteigend: nach dem kleinsten), statt nach dem eigenen Wert",
+		rows: "Zeilen",
+		shown: "angezeigt",
+		showall: "Alle {n} Zeilen anzeigen",
+		colsdialog: "Spalten ein- und ausblenden, anordnen",
+		colshint: "Spalten lassen sich auch im Tabellenkopf mit der Maus verschieben.",
+		up: "Nach oben",
+		down: "Nach unten",
+		all: "Alle",
+		defaults: "Standard",
+		ok: "OK",
+		sorthint: "Klicken: sortieren, ziehen: verschieben",
+		storedcookie: "Einstellungen im Cookie gespeichert",
+		storedstorage: "Einstellungen im lokalen Speicher des Browsers gespeichert (der Browser nimmt für lokale Dateien keine Cookies an)",
+		storednone: "Einstellungen können nicht gespeichert werden",
+		resetsettings: "Einstellungen zurücksetzen",
+		empty: "Die Datei ist leer.",
+		noheader: "Die Datei hat keine Kopfzeile mit durch ';' getrennten Spalten.",
+		readerror: "Die Datei konnte nicht gelesen werden.",
+		notree: "Die Datei hat weder die Spalte 'taxid' noch 'level', daher gibt es keine Taxonomie-Ansicht.",
+		nomatch: "Keine Treffer."
+	},
+	en: {
+		de: "Deutsch",
+		en: "English",
+		nightmode: "Night mode on/off",
+		open: "Open CSV file",
+		nofile: "No file loaded",
+		nofilehint: "Open one or more CSV files of match or ftmatch with +, or drop them into this window.",
+		closetab: "Close tab",
+		table: "Table",
+		tree: "Taxonomy",
+		search: "Search:",
+		searchtitle: "Organism name or tax id",
+		clearsearch: "Clear search",
+		colorby: "Color by:",
+		nocol: "No coloring",
+		log: "logarithmic",
+		columns: "Columns",
+		expandall: "Expand all",
+		collapseall: "Collapse all",
+		subtreesort: "sort by subtree",
+		subtreesorttitle: "Sort siblings by the largest value in their subtrees (ascending: the smallest) instead of their own value",
+		rows: "rows",
+		shown: "shown",
+		showall: "Show all {n} rows",
+		colsdialog: "Show, hide and arrange columns",
+		colshint: "Columns can also be moved with the mouse in the table header.",
+		up: "Up",
+		down: "Down",
+		all: "All",
+		defaults: "Default",
+		ok: "OK",
+		sorthint: "Click: sort, drag: move",
+		storedcookie: "Settings kept in a cookie",
+		storedstorage: "Settings kept in the browser's local storage (the browser takes no cookies for local files)",
+		storednone: "Settings cannot be kept",
+		resetsettings: "Reset settings",
+		empty: "The file is empty.",
+		noheader: "The file has no header line with columns separated by ';'.",
+		readerror: "The file could not be read.",
+		notree: "The file has neither the column 'taxid' nor 'level', so there is no taxonomy view.",
+		nomatch: "No matches."
+	}
+};
+
+// Icons of Feather (https://feathericons.com, MIT license), inlined because pages opened as a local
+// file cannot use an external SVG sprite.
+GSV.icons = {
+	file: '<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/>',
+	table: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="3" x2="12" y2="21"/>',
+	tree: '<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+	x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+	columns: '<path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7m0-18H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7m0-18v18"/>',
+	plus: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+	minus: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="8" y1="12" x2="16" y2="12"/>',
+	down: '<polyline points="6 9 12 15 18 9"/>',
+	up: '<polyline points="18 15 12 9 6 15"/>',
+	right: '<polyline points="9 18 15 12 9 6"/>',
+	check: '<polyline points="20 6 9 17 4 12"/>',
+	moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+	sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+	reset: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>'
+};
+
+GSV.icon = function(name, cls) {
+	return '<svg class="' + (cls || "featherc") + '" viewBox="0 0 24 24">' + GSV.icons[name] + '</svg>';
+};
