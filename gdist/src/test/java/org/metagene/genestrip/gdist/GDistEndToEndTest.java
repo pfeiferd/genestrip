@@ -201,13 +201,14 @@ public class GDistEndToEndTest {
         assertNotNull(dataB);
         // a1 is the longest genome of A: its contigs in the order of their accessions, although contig 2
         // comes first in its file.
-        long l1 = a1c1.length() - K + 1;
-        long length = l1 + a1c2.length() - K + 1;
+        // Positions and lengths in bases.
+        long l1 = a1c1.length();
+        long length = l1 + a1c2.length();
         assertParts(store, positions, a1c1, 0, length, dataA);
         assertParts(store, positions, a1c2, l1, length, dataA);
         // a2 is the shorter genome of A: no positions.
         assertNoParts(store, positions, a2);
-        assertParts(store, positions, b1, 0, b1.length() - K + 1, dataB);
+        assertParts(store, positions, b1, 0, b1.length(), dataB);
 
         maker.getGoal(GDistGoalKey.GD_MATCH).make();
         Map<String, String> distributions = distributions(base, "gdd", "gdmatch");
@@ -291,8 +292,9 @@ public class GDistEndToEndTest {
                 assertEquals(index[0], ftIndex[0]);
             }
         }
-        long l1 = a1c1.length() - K + 1;
-        long length = l1 + a1c2.length() - K + 1;
+        // Positions and lengths in bases.
+        long l1 = a1c1.length();
+        long length = l1 + a1c2.length();
         SmallTaxTree.SmallTaxIdNode dataA = child(ftDB.getTaxTree(), A, Rank.DATA, null);
         assertParts(ftStore, computed, a1c1, 0, length, dataA);
         assertParts(ftStore, computed, a1c2, l1, length, dataA);
@@ -337,8 +339,9 @@ public class GDistEndToEndTest {
         KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();
         SmallTaxTree tree = db.getTaxTree();
         // Every genome node defines positions of its own, the shorter genome of A as well.
-        long l1 = a1c1.length() - K + 1;
-        long length = l1 + a1c2.length() - K + 1;
+        // Positions and lengths in bases.
+        long l1 = a1c1.length();
+        long length = l1 + a1c2.length();
         SmallTaxTree.SmallTaxIdNode genomeA1 = store.getLong(kmer(a1c1, 0), null);
         SmallTaxTree.SmallTaxIdNode genomeA2 = store.getLong(kmer(a2, 0), null);
         assertEquals(Rank.GENOME.ordinal(), genomeA1.getRankOrdinal());
@@ -346,7 +349,7 @@ public class GDistEndToEndTest {
         assertTrue(genomeA1 != genomeA2);
         assertParts(store, positions, a1c1, 0, length, genomeA1);
         assertParts(store, positions, a1c2, l1, length, genomeA1);
-        assertParts(store, positions, a2, 0, a2.length() - K + 1, genomeA2);
+        assertParts(store, positions, a2, 0, a2.length(), genomeA2);
         assertNull(child(tree, A, Rank.DATA, null));
         maker.dumpAll();
     }

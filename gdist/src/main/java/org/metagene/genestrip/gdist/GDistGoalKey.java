@@ -35,10 +35,10 @@ import org.metagene.genestrip.make.MDDescription;
  */
 public enum GDistGoalKey implements GoalKey {
     /** Reads the genomes once and lays out, per genome that defines positions, where its contigs start. */
-    @MDDescription("Read the genomes of the database's data and genome nodes once, count their *k*-mers per contig and lay out where each contig starts in its genome: the contigs of a genome in the order of their accessions. For a data node only its longest genome is laid out.")
+    @MDDescription("Read the genomes of the database's data and genome nodes once, count their bases per contig and lay out where each contig starts in its genome: the contigs of a genome in the order of their accessions. For a data node only its longest genome is laid out. No *k*-mers are formed in this pass.")
     GD_LAYOUT("gdlayout"),
     /** Determines, per stored k-mer of a data or genome node, its part of the genome. */
-    @MDDescription("Read the genomes a second time and record, for every *k*-mer stored at a data or genome node, the part of the genome (out of `gd.bins`) it lies in.")
+    @MDDescription("Read the genomes a second time and record, for every *k*-mer stored at a data or genome node, the part of the genome (out of `gd.bins`) its first base lies in. Only the genomes laid out by `gdlayout` form *k*-mers.")
     GD_POSITIONS("gdpositions"),
     /** Adds the positions to the database file. */
     @MDDescription("Add the positions of `gdpositions` to the database file as the entry `gdist.ser`. The database is not built anew; an existing database gets the entry added.")

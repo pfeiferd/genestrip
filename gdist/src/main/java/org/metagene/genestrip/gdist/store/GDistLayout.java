@@ -28,7 +28,7 @@ import java.util.Map;
 
 /**
  * Where the contigs of the genomes that define positions start: per contig, by its accession, the
- * node its k-mers belong to, its offset in its genome and the genome's length, both counted in k-mers.
+ * node its k-mers belong to, its offset in its genome and the genome's length, both counted in bases.
  * The contigs of a genome follow each other in the order of their accessions, so the layout does not
  * depend on the order in which the fasta files were read. A contig that is not in it does not define
  * positions.
@@ -38,17 +38,17 @@ public class GDistLayout {
     public static final class Place {
         /** The position of the data or genome node of the contig in the database's tree. */
         public final int leafPos;
-        /** The offset of the contig's first k-mer in its genome. */
+        /** The offset of the contig's first base in its genome. */
         public final long offset;
-        /** The number of k-mers of the genome. */
+        /** The number of bases of the genome. */
         public final long length;
 
         /**
          * Creates the place of a contig.
          *
          * @param leafPos the position of the contig's node in the database's tree
-         * @param offset  the offset of the contig's first k-mer in its genome
-         * @param length  the number of k-mers of the genome
+         * @param offset  the offset of the contig's first base in its genome
+         * @param length  the number of bases of the genome
          */
         public Place(int leafPos, long offset, long length) {
             this.leafPos = leafPos;

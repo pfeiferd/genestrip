@@ -123,6 +123,14 @@ public abstract class AbstractGDistGoal<T, P extends FTProject> extends Abstract
          */
         protected abstract void contigStarted();
 
+        /**
+         * Skips the rest of the current contig: its bases are read but no k-mers formed. Which genomes
+         * are admitted is decided before, at the contig's header, so this changes nothing there.
+         */
+        protected final void skipContig() {
+            includeContig = false;
+        }
+
         @Override
         protected abstract boolean handleStore(long kmer);
     }

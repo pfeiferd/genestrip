@@ -49,9 +49,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The first pass of gdist: counts the k-mers of every contig of a data or genome node and lays out,
- * per genome that defines positions, where its contigs start. A genome node's genome is laid out; of
- * a data node's genomes only the longest, the k-mers of the others get no position.
+ * The first pass of gdist: counts the bases of every contig of a data or genome node and lays out, per
+ * genome that defines positions, where its contigs start. A genome node's genome is laid out; of a data
+ * node's genomes only the longest, the k-mers of the others get no position.
+ * <p>
+ * Only the lengths of the sequence lines are added up: no k-mer is formed in this pass.
  * <p>
  * The contigs of an assembly are spread over the release files and so over the reading threads, which
  * is why the offsets are not taken in reading order but in the order of the accessions.
@@ -75,7 +77,7 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
         final String accession;
         final int leafPos;
         final String genomeKey;
-        long kmers;
+        long bases;
 
         Contig(String accession, int leafPos, String genomeKey) {
             this.accession = accession;
@@ -98,7 +100,7 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
 
         void add(Contig contig) {
             contigs.add(contig);
-            length += contig.kmers;
+            length += contig.bases;
         }
 
         // The longer genome first; on a tie the smaller key, so that the choice does not depend on
@@ -133,7 +135,7 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
             for (GenomeStoreReader reader : readers) {
                 // A contig met twice, in two files, counts once.
                 for (Map.Entry<String, Contig> e : ((CountingReader) reader).contigs.entrySet()) {
-                    contigs.merge(e.getKey(), e.getValue(), (a, b) -> a.kmers >= b.kmers ? a : b);
+                    contigs.merge(e.getKey(), e.getValue(), (a, b) -> a.bases >= b.bases ? a : b);
                 }
             }
             set(layout(contigs.values()));
@@ -170,7 +172,7 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
             long offset = 0;
             for (Contig contig : genome.contigs) {
                 places.put(contig.accession, new GDistLayout.Place(genome.leafPos, offset, genome.length));
-                offset += contig.kmers;
+                offset += contig.bases;
             }
         }
         return new GDistLayout(places, count);
@@ -196,16 +198,27 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
             if (contigLeaf != null && !contigs.containsKey(accession)) {
                 current = new Contig(accession, contigLeaf.getPosition(), genomeKey);
                 contigs.put(accession, current);
+            } else {
+                // No data or genome node, or counted before: its k-mers are not needed.
+                skipContig();
             }
         }
 
-        // Every k-mer the reader hands over counts, whether the store holds it or not: the second pass
-        // numbers the same k-mers.
+        // The bases of a line are added up as they are, without the line end; no k-mers are formed.
+        @Override
+        protected void dataLine() {
+            if (current != null) {
+                int end = size;
+                while (end > 0 && (target[end - 1] == '\n' || target[end - 1] == '\r')) {
+                    end--;
+                }
+                current.bases += end;
+            }
+        }
+
+        // Not called, as dataLine() forms no k-mers.
         @Override
         protected boolean handleStore(long kmer) {
-            if (current != null) {
-                current.kmers++;
-            }
             return false;
         }
     }

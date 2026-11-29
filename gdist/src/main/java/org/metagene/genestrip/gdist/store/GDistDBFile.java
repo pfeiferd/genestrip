@@ -27,22 +27,31 @@ package org.metagene.genestrip.gdist.store;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
-import java.util.zip.ZipOutputStream;
+import java.util.zip.ZipFile;
 
 /**
  * Reads and writes the positions of gdist as the entry {@link #ENTRY} of a database file. The other
- * entries are copied unchanged, so the database keeps its MD5 and loads as before; Genestrip skips
- * entries it does not know.
+ * entries stay as they are, so the database keeps its MD5 and loads as before; Genestrip skips entries
+ * it does not know.
+ * <p>
+ * A database file is large, its entry {@code db.ser} tens of gigabytes for big databases. Reading goes
+ * through {@link ZipFile}, which finds an entry by the zip's central directory instead of inflating
+ * every entry before it. Writing goes through the zip file system of the JDK, which copies the entries
+ * it leaves alone as they are, compressed, instead of inflating and deflating them again, and keeps the
+ * new entry in a temporary file rather than in memory.
  */
 public final class GDistDBFile {
     /** The name of the entry holding the positions. */
@@ -62,14 +71,9 @@ public final class GDistDBFile {
         if (!dbFile.exists()) {
             return false;
         }
-        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(dbFile)))) {
-            for (ZipEntry e = zis.getNextEntry(); e != null; e = zis.getNextEntry()) {
-                if (ENTRY.equals(e.getName())) {
-                    return true;
-                }
-            }
+        try (ZipFile zip = new ZipFile(dbFile)) {
+            return zip.getEntry(ENTRY) != null;
         }
-        return false;
     }
 
     /**
@@ -80,58 +84,42 @@ public final class GDistDBFile {
      * @throws IOException if the file cannot be read
      */
     public static GDistPositions read(File dbFile) throws IOException {
-        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(dbFile)))) {
-            for (ZipEntry e = zis.getNextEntry(); e != null; e = zis.getNextEntry()) {
-                if (ENTRY.equals(e.getName())) {
-                    try {
-                        return (GDistPositions) new ObjectInputStream(zis).readObject();
-                    } catch (ClassNotFoundException ex) {
-                        throw new IOException(ex);
-                    }
-                }
+        try (ZipFile zip = new ZipFile(dbFile)) {
+            ZipEntry entry = zip.getEntry(ENTRY);
+            if (entry == null) {
+                return null;
+            }
+            try (InputStream in = new BufferedInputStream(zip.getInputStream(entry), 1 << 16)) {
+                return (GDistPositions) new ObjectInputStream(in).readObject();
+            } catch (ClassNotFoundException e) {
+                throw new IOException(e);
             }
         }
-        return null;
     }
 
     /**
-     * Writes the positions into the database file, replacing earlier ones. The file is written anew
-     * next to the old one and only then moved over it, so a failure leaves the old file intact.
+     * Writes the positions into the database file, replacing earlier ones. The zip file system writes
+     * the new file next to the old one and only then moves it over it, so a failure leaves the old file
+     * intact.
      *
      * @param dbFile    the database file
      * @param positions the positions, or {@code null} to remove them
      * @throws IOException if the file cannot be read or written
      */
     public static void write(File dbFile, GDistPositions positions) throws IOException {
-        File tmp = new File(dbFile.getParentFile(), dbFile.getName() + ".gdist.tmp");
-        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(dbFile)));
-             ZipOutputStream zos = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)))) {
-            byte[] buffer = new byte[1 << 16];
-            for (ZipEntry e = zis.getNextEntry(); e != null; e = zis.getNextEntry()) {
-                if (ENTRY.equals(e.getName())) {
-                    continue;
-                }
-                zos.putNextEntry(new ZipEntry(e.getName()));
-                copy(zis, zos, buffer);
-                zos.closeEntry();
-            }
+        Map<String, Object> env = new HashMap<>();
+        // The positions take a byte per stored k-mer: not to be held in memory a second time.
+        env.put("useTempFile", Boolean.TRUE);
+        URI uri = URI.create("jar:" + dbFile.toURI());
+        try (FileSystem zip = FileSystems.newFileSystem(uri, env)) {
+            Path entry = zip.getPath(ENTRY);
+            Files.deleteIfExists(entry);
             if (positions != null) {
-                zos.putNextEntry(new ZipEntry(ENTRY));
-                ObjectOutputStream oos = new ObjectOutputStream(zos);
-                oos.writeObject(positions);
-                oos.flush();
-                zos.closeEntry();
+                try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(entry), 1 << 16);
+                     ObjectOutputStream oos = new ObjectOutputStream(out)) {
+                    oos.writeObject(positions);
+                }
             }
-        } catch (IOException | RuntimeException e) {
-            tmp.delete();
-            throw e;
-        }
-        Files.move(tmp.toPath(), dbFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-    }
-
-    private static void copy(InputStream in, ZipOutputStream out, byte[] buffer) throws IOException {
-        for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
-            out.write(buffer, 0, n);
         }
     }
 }
