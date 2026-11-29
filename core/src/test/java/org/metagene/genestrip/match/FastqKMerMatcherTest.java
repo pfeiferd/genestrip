@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
@@ -46,6 +47,7 @@ import org.metagene.genestrip.store.RadixKMerStore;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 import org.metagene.genestrip.tax.TaxTree;
+import org.metagene.genestrip.util.ByteArrayUtil;
 import org.metagene.genestrip.util.CGAT;
 
 
@@ -402,22 +404,9 @@ public class FastqKMerMatcherTest {
 	// over into the next: the total row's "reads bps" and "avg. read length" once did.
 	@Test
 	public void testAverageReadLengthOverRuns() throws IOException {
-		ClassLoader classLoader = getClass().getClassLoader();
-		File treePath = new File(classLoader.getResource("taxtree").getFile());
-		TaxTree tree = new TaxTree(treePath, false);
-		for (String tax : TAXIDS) {
-			tree.getNodeByTaxId(tax).markRequired();
-		}
-		SmallTaxTree smallTree = tree.toSmallTaxTree();
-
-		long ccKmer = CGAT.kMerToLong(new byte[] { 'C', 'C' }, 0, 2, null);
-		KMerStore<String> store = newStore(StoreType.RADIX, 2, new long[] { ccKmer }, Arrays.asList(TAXIDS));
-		store.putLong(ccKmer, TAXIDS[0]);
-		Database db = new Database(store, smallTree, null);
-		db.initStoreIndices();
-
-		ExecutionContext bundle = new DefaultExecutionContext(null, 0, 1000);
-		FastqKMerMatcher matcher = createMatcher2(db.convertKMerStore(), bundle, smallTree, 0);
+		Database db = newCCDatabase();
+		FastqKMerMatcher matcher = createMatcher2(db.convertKMerStore(), new DefaultExecutionContext(null, 0, 1000),
+				db.getTaxTree(), 0);
 
 		// Two reads of length 4 that hit, one of length 8 that does not.
 		MatchingResult first = matcher.runMatcher(fastq("CCCC", "CCCC", "AAAAAAAA"), null, null);
@@ -437,12 +426,102 @@ public class FastqKMerMatcherTest {
 		assertEquals(6, second.getTaxid2Stats().get("1").getAverageReadLength(), 1e-9);
 	}
 
+	// The derived columns against values computed by hand, with k = 2 and CC as the only k-mer (of tax
+	// id 1) in the database.
+	@Test
+	public void testDerivedValues() throws IOException {
+		Database db = newCCDatabase();
+		// -1: no read is dropped for its errors.
+		FastqKMerMatcher matcher = createMatcher2(db.convertKMerStore(), new DefaultExecutionContext(null, 0, 1000),
+				db.getTaxTree(), -1);
+
+		// A k-mer with an N is not in the database: CCNCC has four k-mers, two of them with the N, and
+		// CCNNNNNNCC has nine, seven of them with an N.
+		for (String[] c : new String[][] { { "CCNCC", "2", "4" }, { "CCNNNNNNCC", "7", "9" } }) {
+			CountsPerTaxid counts = match(matcher, db, c[0]).get("1");
+			double error = Double.parseDouble(c[1]) / Double.parseDouble(c[2]);
+			assertEquals(1, counts.getReads());
+			assertEquals(error, counts.getMeanError(), 1e-12);
+			assertEquals(error, counts.getMeanClassError(), 1e-12);
+			assertEquals(error, counts.getAccMeanError(), 1e-12);
+			// Undefined for a single read.
+			assertTrue(Double.isNaN(counts.getErrorStdDev()));
+			assertEquals(2, counts.getContigs());
+		}
+
+		// Errors 1/2, 1/3 and 1/4, contigs of 1, 2 and 3 k-mers.
+		CountsPerTaxid counts = match(matcher, db, "CCA", "CCCA", "CCCCA").get("1");
+		double[] errors = { 1 / 2.0, 1 / 3.0, 1 / 4.0 };
+		double mean = (errors[0] + errors[1] + errors[2]) / 3;
+		double sd = Math.sqrt((Math.pow(errors[0] - mean, 2) + Math.pow(errors[1] - mean, 2)
+				+ Math.pow(errors[2] - mean, 2)) / 2);
+		assertEquals(3, counts.getReads());
+		assertEquals(mean, counts.getMeanError(), 1e-12);
+		assertEquals(sd, counts.getErrorStdDev(), 1e-12);
+		assertEquals(mean, counts.getMeanClassError(), 1e-12);
+		assertEquals(sd, counts.getClassErrorStdDev(), 1e-12);
+		assertEquals(mean, counts.getAccMeanError(), 1e-12);
+		assertEquals(sd, counts.getAccErrorStdDev(), 1e-12);
+		assertEquals(sd, counts.getAccClassStdErrorDev(), 1e-12);
+		assertEquals(3, counts.getContigs());
+		assertEquals(6, counts.getKMers());
+		assertEquals(2, counts.getAverageContigLen(), 1e-12);
+		assertEquals(1, counts.getContigLenStdDev(), 1e-12);
+		assertEquals(3, counts.getMaxContigLen());
+		assertEquals("r2", ByteArrayUtil.toString(counts.getMaxContigDescriptor()));
+		assertEquals(4, counts.getAverageReadLength(), 1e-12);
+		assertEquals(1, counts.getDbKMers());
+		assertEquals(1, counts.getUniqueKMers());
+		assertEquals(1, counts.getCoverage(), 1e-12);
+		assertEquals(1, counts.getExpectedUniqueKMers(), 1e-12);
+		assertEquals(1, counts.getKMerConsistency(), 1e-12);
+		assertEquals(6, counts.getNormalizedFor(CountsPerTaxid.ValueType.KMERS), 1e-12);
+
+		// Equal values: rounding must not turn a standard deviation of zero into NaN.
+		String[] same = new String[7];
+		Arrays.fill(same, "CCAAAAAAAA");
+		counts = match(matcher, db, same).get("1");
+		assertEquals(8 / 9.0, counts.getMeanError(), 1e-12);
+		assertEquals(0, counts.getErrorStdDev(), 0);
+		assertEquals(0, counts.getClassErrorStdDev(), 0);
+		assertEquals(0, counts.getAccErrorStdDev(), 0);
+		assertEquals(0, counts.getAccClassStdErrorDev(), 0);
+		assertEquals(0, counts.getContigLenStdDev(), 0);
+
+		assertTrue(Double.isNaN(CountsPerTaxid.stdDev(0.01, 0.1 + 1e-17, 1)));
+		assertTrue(Double.isNaN(CountsPerTaxid.stdDev(0, 0, 0)));
+	}
+
+	private Map<String, CountsPerTaxid> match(FastqKMerMatcher matcher, Database db, String... reads)
+			throws IOException {
+		MatchingResult result = matcher.runMatcher(fastq(reads), null, null);
+		result.completeResults(db);
+		return result.getTaxid2Stats();
+	}
+
+	// A database of k = 2 with CC as the only k-mer, stored for tax id 1.
+	private Database newCCDatabase() {
+		ClassLoader classLoader = getClass().getClassLoader();
+		File treePath = new File(classLoader.getResource("taxtree").getFile());
+		TaxTree tree = new TaxTree(treePath, false);
+		for (String tax : TAXIDS) {
+			tree.getNodeByTaxId(tax).markRequired();
+		}
+		SmallTaxTree smallTree = tree.toSmallTaxTree();
+		long ccKmer = CGAT.kMerToLong(new byte[] { 'C', 'C' }, 0, 2, null);
+		KMerStore<String> store = newStore(StoreType.RADIX, 2, new long[] { ccKmer }, Arrays.asList(TAXIDS));
+		store.putLong(ccKmer, TAXIDS[0]);
+		Database db = new Database(store, smallTree, null);
+		db.initStoreIndices();
+		return db;
+	}
+
 	private StreamingResourceListStream fastq(String... reads) throws IOException {
 		File file = File.createTempFile("avgreadlength", ".fastq");
 		file.deleteOnExit();
 		try (PrintStream out = new PrintStream(file)) {
 			for (int i = 0; i < reads.length; i++) {
-				out.println("@r" + i);
+				out.println("@r" + i + " desc");
 				out.println(reads[i]);
 				out.println("+");
 				out.println(reads[i].replaceAll(".", "I"));

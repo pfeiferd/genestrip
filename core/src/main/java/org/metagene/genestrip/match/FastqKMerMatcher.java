@@ -687,9 +687,11 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
             // work (the tax-path merge and the stats/reads1KMer resolution) once per contig rather than
             // per k-mer.
             final boolean newContig = taxIdNode != lastTaxid;
+            // An invalid k-mer stands for all the k-mers skipped with it: those that contain the bad base.
+            final int kmersHere = taxIdNode == INVALID_NODE ? (i >= max ? max - oldIndex : i - oldIndex + 1) : 1;
             if (readTaxErrorCount != -1) {
                 if (taxIdNode == null || taxIdNode == INVALID_NODE) {
-                    readTaxErrorCount++;
+                    readTaxErrorCount += kmersHere;
                     if (maxReadTaxErrorCount >= 0) {
                         if ((maxReadTaxErrorCount >= 1 && readTaxErrorCount > maxReadTaxErrorCount)
                                 || (readTaxErrorCount > maxReadTaxErrorCountTimesMax)) {
@@ -731,12 +733,7 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                     contigLen = 0;
                 }
             }
-            if (taxIdNode == INVALID_NODE) {
-                contigLen += i >= max ? max - oldIndex : i - oldIndex + 1;
-            }
-            else {
-                contigLen++;
-            }
+            contigLen += kmersHere;
             lastTaxid = taxIdNode;
             if (taxIdNode != null && taxIdNode != INVALID_NODE) {
                 found = true;

@@ -455,7 +455,7 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
      */
     @MDCDescription(pos = 23, name = "kmer error std. dev.", desc = "The standard deviation of the `mean error`.")
     public double getErrorStdDev() {
-        return Math.sqrt((errorSquaredSum  - errorSum * errorSum / reads) / (reads - 1));
+        return stdDev(errorSquaredSum, errorSum, reads);
     }
 
     /**
@@ -475,7 +475,7 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
      */
     @MDCDescription(pos = 25, name = "class error std. dev.", desc = "The standard deviation of the `mean class error`.")
     public double getClassErrorStdDev() {
-        return Math.sqrt((classErrorSquaredSum  - classErrorSum * classErrorSum / reads) / (reads - 1));
+        return stdDev(classErrorSquaredSum, classErrorSum, reads);
     }
 
     /**
@@ -485,7 +485,7 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
      */
     @MDCDescription(pos = 26, name = "contig len std. dev.", desc = "The standard deviation of the `contig length`.")
     public double getContigLenStdDev() {
-        return Math.sqrt((contigLenSquaredSum  - ((double) kmers * kmers) / contigs) / (contigs - 1));
+        return stdDev(contigLenSquaredSum, kmers, contigs);
     }
 
     /**
@@ -659,7 +659,7 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
     public double getAccErrorStdDev() {
         AccValues accValues = getAccValuesFor(ValueType.READS);
         long reads = accValues == null ? 0 : accValues.getAccumulated();
-        return Math.sqrt((accErrorSquaredSum  - (accErrorSum * accErrorSum) / reads) / (reads - 1));
+        return stdDev(accErrorSquaredSum, accErrorSum, reads);
     }
 
     /**
@@ -682,7 +682,19 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
     public double getAccClassStdErrorDev() {
         AccValues accValues = getAccValuesFor(ValueType.READS);
         long reads = accValues == null ? 0 : accValues.getAccumulated();
-        return Math.sqrt((accClassErrorSquaredSum  - (accClassErrorSum * accClassErrorSum) / reads) / (reads - 1));
+        return stdDev(accClassErrorSquaredSum, accClassErrorSum, reads);
+    }
+
+    /**
+     * The sample standard deviation from the sum and the sum of squares of {@code n} values. Rounding can
+     * make the variance slightly negative when all values are (nearly) equal; it is then zero. For
+     * {@code n < 2} the result is NaN.
+     */
+    static double stdDev(double squaredSum, double sum, long n) {
+        if (n < 2) {
+            return Double.NaN;
+        }
+        return Math.sqrt(Math.max(0, (squaredSum - sum * sum / n) / (n - 1)));
     }
 
     void completeValues(int pos, long dbKMers, SmallTaxTree.SmallTaxIdNode node) {
