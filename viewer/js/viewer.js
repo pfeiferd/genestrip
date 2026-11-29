@@ -12,7 +12,9 @@ GSV.viewer = (function() {
 		"unique kmers", "max contig length", "avg. read length", "db coverage", "unique kmers / exp.", "db kmers",
 		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance",
 		// dbinfo files
-		"stored kmers", "requested", "distance", "distance portion"];
+		"stored kmers", "requested", "distance", "distance portion",
+		// gdmatch
+		"genome distribution"];
 	var INDENT = 16;
 
 	var state = {
@@ -29,6 +31,8 @@ GSV.viewer = (function() {
 		expanded: true,
 		// The search applies to all tabs, like the other controls.
 		search: "",
+		// The parts the histograms are shown in, 0 for as they are.
+		histoBins: 0,
 		dark: false
 	};
 	// The open files, one per tab. The fields of the current tab are held in the variables below while
@@ -79,6 +83,7 @@ GSV.viewer = (function() {
 		state.subsearch = s.subsearch !== false;
 		state.expanded = s.expanded !== false;
 		state.search = typeof s.search === "string" ? s.search : "";
+		state.histoBins = typeof s.histoBins === "number" && s.histoBins >= 0 ? s.histoBins : 0;
 		state.dark = isDark(s);
 	}
 
@@ -102,6 +107,7 @@ GSV.viewer = (function() {
 			subsearch: state.subsearch,
 			expanded: state.expanded,
 			search: state.search,
+			histoBins: state.histoBins,
 			dark: state.dark
 		});
 		$("resetsettings").title = t("resetsettings") + " (" + t(storedIn === "cookie" ? "storedcookie"
@@ -122,6 +128,7 @@ GSV.viewer = (function() {
 		state.expanded = true;
 		state.search = "";
 		$("searchfield").value = "";
+		state.histoBins = 0;
 		state.lan = lan;
 		if (data) {
 			arrangeColumns();
@@ -413,6 +420,11 @@ GSV.viewer = (function() {
 		var html = '<tr class="' + (isExtra(row) ? "total" : "tnormal") + '"' + style + ">";
 		columns.forEach(function(c) {
 			var value = row.values[c.index];
+			if (c.histogram) {
+				html += value === null ? "<td></td>" : '<td class="histo" data-row="' + row.index + '" data-col="' + c.index
+					+ '">' + GSV.histogram.small(GSV.histogram.coarsen(value, state.histoBins)) + "</td>";
+				return;
+			}
 			var text = GSV.csv.format(value, c);
 			var title = value !== null && String(value) !== text ? ' title="' + esc(value) + '"' : "";
 			html += "<td" + (c.numeric ? ' class="num"' : "") + title + ">";
@@ -611,7 +623,43 @@ GSV.viewer = (function() {
 		return { gap: best.tabs[best.tabs.length - 1].index + 1, after: true };
 	}
 
+	// The parts on offer: the common divisors of the lengths of all histograms of the open tabs.
+	function updateHistoOptions() {
+		var length = 0;
+		var lengths = {};
+		tabs.forEach(function(tab) {
+			tab.data.columns.forEach(function(c) {
+				if (c.histogram && c.bins > 0) {
+					length = GSV.histogram.gcd(length, c.bins);
+					lengths[c.bins] = true;
+				}
+			});
+		});
+		$("histogroup").style.display = length > 0 ? "" : "none";
+		if (length === 0) {
+			return;
+		}
+		// Coarsening to the length itself only changes something if a longer histogram is open too.
+		var sameLength = Object.keys(lengths).length === 1;
+		var html = '<option value="0">' + esc(t("fullres")) + "</option>";
+		GSV.histogram.divisors(length).forEach(function(d) {
+			if (!(sameLength && d === length)) {
+				html += '<option value="' + d + '">' + esc(t("parts").replace("{n}", d)) + "</option>";
+			}
+		});
+		var select = $("histobins");
+		select.innerHTML = html;
+		select.value = String(state.histoBins);
+		if (select.value !== String(state.histoBins)) {
+			// Not on offer for the histograms open now (another length came in): shown as they are, as
+			// the choice says.
+			state.histoBins = 0;
+			select.value = "0";
+		}
+	}
+
 	function updateToolbar() {
+		updateHistoOptions();
 		var treeView = isTreeView();
 		$("viewtable").className = "sbutton" + (treeView ? "" : " active");
 		$("viewtree").className = "sbutton" + (treeView ? " active" : "");
@@ -877,6 +925,52 @@ GSV.viewer = (function() {
 			state.log = this.checked;
 			update();
 		};
+		$("histobins").onchange = function() {
+			state.histoBins = Number(this.value);
+			update();
+		};
+		var body = $("datatable").tBodies[0];
+		var popup = $("histopopup");
+		body.addEventListener("mouseover", function(e) {
+			var cell = e.target.closest("td.histo");
+			if (!cell || !data) {
+				return;
+			}
+			var row = data.rows[Number(cell.getAttribute("data-row"))];
+			var histogram = GSV.histogram.coarsen(row.values[Number(cell.getAttribute("data-col"))], state.histoBins);
+			var nameCol = columnIndex("name");
+			var name = nameCol >= 0 && row.values[nameCol] !== null ? row.values[nameCol] : "";
+			popup.innerHTML = GSV.histogram.large(histogram, esc(name) + " – " + GSV.csv.sum(histogram) + " " + esc(t("reads")),
+				esc(t("part")));
+			popup.style.display = "block";
+			placePopup(e);
+		});
+		body.addEventListener("mousemove", function(e) {
+			if (popup.style.display === "block") {
+				placePopup(e);
+			}
+		});
+		body.addEventListener("mouseout", function(e) {
+			var cell = e.target.closest("td.histo");
+			if (cell && !cell.contains(e.relatedTarget)) {
+				popup.style.display = "none";
+			}
+		});
+		// Next to the pointer, but within the window.
+		function placePopup(e) {
+			var w = popup.offsetWidth || 540;
+			var h = popup.offsetHeight || 270;
+			var x = e.clientX + 16;
+			var y = e.clientY + 16;
+			if (x + w > window.innerWidth) {
+				x = Math.max(0, e.clientX - w - 16);
+			}
+			if (y + h > window.innerHeight) {
+				y = Math.max(0, e.clientY - h - 16);
+			}
+			popup.style.left = x + "px";
+			popup.style.top = y + "px";
+		}
 		$("subsearch").onchange = function() {
 			state.subsearch = this.checked;
 			showAll = false;

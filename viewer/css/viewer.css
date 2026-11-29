@@ -399,3 +399,48 @@ mark {
 .featherc {
 	stroke: currentColor;
 }
+
+/* Histograms of gdmatch: a small one per cell, a large one on mouse-over. */
+.datatable td.histo {
+	padding: 1px 4px 1px 4px;
+	cursor: default;
+}
+
+.histosmall {
+	display: block;
+	width: 120px;
+	height: 18px;
+}
+
+.histosmall path {
+	fill: var(--accent);
+}
+
+#histopopup {
+	position: fixed;
+	z-index: 3;
+	background-color: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	padding: 6px;
+	box-shadow: 0px 2px 8px var(--backdrop);
+	pointer-events: none;
+}
+
+.histotitle {
+	margin-bottom: 4px;
+}
+
+.histolarge rect {
+	fill: var(--accent);
+}
+
+.histoaxis {
+	stroke: var(--line);
+	stroke-width: 1;
+}
+
+.histolabel {
+	fill: var(--info);
+	font-size: 9pt;
+}

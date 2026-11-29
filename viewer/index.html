@@ -8,6 +8,7 @@
 <link rel="stylesheet" type="text/css" href="css/viewer.css">
 <script src="js/i18n.js"></script>
 <script src="js/csv.js"></script>
+<script src="js/histogram.js"></script>
 <script src="js/tree.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/viewer.js"></script>
@@ -63,6 +64,10 @@
 				<label><input type="checkbox" id="logscale"> <span data-i18n="log"></span></label>
 				<span id="colorrange" class="info"></span>
 			</div>
+			<div class="toolgroup" id="histogroup" style="display: none;">
+				<span data-i18n="histogram"></span>
+				<select id="histobins" autocomplete="off" data-i18n-title="histotitle"></select>
+			</div>
 			<div class="toolgroup">
 				<button type="button" class="sbutton" id="columnsbutton">
 					<span class="ficon" data-icon="columns"></span> <span data-i18n="columns"></span>
@@ -89,6 +94,7 @@
 			<button type="button" class="sbutton" id="showall"></button>
 		</div>
 	</div>
+	<div id="histopopup" style="display: none;"></div>
 	<div id="modalcolumns" class="modal" style="display: none;">
 		<div class="modal-content">
 			<div><b data-i18n="colsdialog"></b></div>
