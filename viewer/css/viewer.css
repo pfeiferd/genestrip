@@ -369,6 +369,10 @@ mark {
 	background-color: var(--hover);
 }
 
+.collist div.absent {
+	color: var(--info);
+}
+
 .collist .sbutton {
 	padding: 0px 2px 0px 2px;
 }

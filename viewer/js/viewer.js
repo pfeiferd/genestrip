@@ -12,7 +12,9 @@ GSV.viewer = (function() {
 	// The columns shown when there are no settings yet; all others are hidden.
 	var DEFAULT_COLUMNS = ["pos", "name", "rank", "taxid", "reads", "acc. reads", "kmers from reads", "kmers",
 		"unique kmers", "max contig length", "avg. read length", "db coverage", "unique kmers / exp.", "db kmers",
-		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance"];
+		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance",
+		// dbinfo files
+		"stored kmers", "requested", "distance", "distance portion"];
 	var INDENT = 16;
 
 	var state = {
@@ -24,6 +26,7 @@ GSV.viewer = (function() {
 		colorBy: "",
 		log: false,
 		subtree: true,
+		subsearch: true,
 		dark: false
 	};
 	// The open files, one per tab. The fields of the current tab are held in the variables below while
@@ -71,6 +74,7 @@ GSV.viewer = (function() {
 		state.colorBy = typeof s.colorBy === "string" ? s.colorBy : "";
 		state.log = !!s.log;
 		state.subtree = s.subtree !== false;
+		state.subsearch = s.subsearch !== false;
 		state.dark = isDark(s);
 	}
 
@@ -91,6 +95,7 @@ GSV.viewer = (function() {
 			colorBy: state.colorBy,
 			log: state.log,
 			subtree: state.subtree,
+			subsearch: state.subsearch,
 			dark: state.dark
 		});
 		$("resetsettings").title = t("resetsettings") + " (" + t(storedIn === "cookie" ? "storedcookie"
@@ -107,6 +112,7 @@ GSV.viewer = (function() {
 		state.colorBy = "";
 		state.log = false;
 		state.subtree = true;
+		state.subsearch = true;
 		state.lan = lan;
 		if (data) {
 			arrangeColumns();
@@ -158,8 +164,7 @@ GSV.viewer = (function() {
 	/* Rows */
 
 	function isExtra(row) {
-		var taxidCol = columnIndex("taxid");
-		return taxidCol >= 0 && row.values[taxidCol] === null;
+		return GSV.tree.isTotal(data.columns, row);
 	}
 
 	function rowComparator() {
@@ -201,13 +206,31 @@ GSV.viewer = (function() {
 		}
 		var nameCol = columnIndex("name");
 		var taxidCol = columnIndex("taxid");
-		return function(row) {
+		var matches = function(row) {
 			var name = nameCol >= 0 ? row.values[nameCol] : null;
 			if (name !== null && String(name).toLowerCase().indexOf(f) >= 0) {
 				return true;
 			}
 			var taxid = taxidCol >= 0 ? row.values[taxidCol] : null;
 			return taxid !== null && String(taxid) === f;
+		};
+		if (!state.subsearch || !tree) {
+			return matches;
+		}
+		// With the switch, the nodes below a match are shown as well.
+		var shown = {};
+		function mark(list, below) {
+			list.forEach(function(node) {
+				var hit = below || matches(node.row);
+				if (hit) {
+					shown[node.row.index] = true;
+				}
+				mark(node.children, hit);
+			});
+		}
+		mark(tree.roots, false);
+		return function(row) {
+			return shown[row.index] === true;
 		};
 	}
 
@@ -319,6 +342,7 @@ GSV.viewer = (function() {
 		}
 		$("logscale").checked = state.log;
 		$("subtreesort").checked = state.subtree;
+		$("subsearch").checked = state.subsearch;
 	}
 
 	/* Rendering */
@@ -454,7 +478,7 @@ GSV.viewer = (function() {
 		}
 		tabs.forEach(function(tab, i) {
 			html += '<div class="' + (i === current ? "selectedtab" : "tab") + '" draggable="true" data-tab="' + i
-				+ '" title="' + esc(tab.name) + '">' + GSV.icon("file", "feather") + ' <span class="tabname">' + esc(tab.name)
+				+ '" title="' + esc(tab.name + " (" + t("kind" + tab.data.kind) + ")") + '">' + GSV.icon("file", "feather") + ' <span class="tabname">' + esc(tab.name)
 				+ '</span><span class="tabclose" data-close="' + i + '" title="' + esc(t("closetab")) + '">'
 				+ GSV.icon("minus") + "</span></div>";
 		});
@@ -541,7 +565,7 @@ GSV.viewer = (function() {
 		$("treebuttons").style.display = treeView ? "" : "none";
 		var disabled = data === null;
 		["searchfield", "clearsearch", "colorby", "logscale", "columnsbutton", "viewtable", "expandall", "collapseall",
-			"subtreesort"]
+			"subtreesort", "subsearch"]
 			.forEach(function(id) { $(id).disabled = disabled; });
 		if (disabled) {
 			$("viewtree").disabled = true;
@@ -612,8 +636,10 @@ GSV.viewer = (function() {
 	var dialogOrder = null;
 	var dialogHidden = null;
 
+	// Lists all columns met so far; those the shown file lacks are grayed out and cannot be selected,
+	// but keep their place and their setting for files that have them.
 	function openColumnsDialog() {
-		dialogOrder = presentColumns().map(function(c) { return c.name; });
+		dialogOrder = state.order.slice();
 		dialogHidden = {};
 		dialogOrder.forEach(function(name) { dialogHidden[name] = !!state.hidden[name]; });
 		renderColumnsDialog();
@@ -623,11 +649,13 @@ GSV.viewer = (function() {
 	function renderColumnsDialog() {
 		var html = "";
 		dialogOrder.forEach(function(name, i) {
-			html += '<div><button type="button" class="sbutton" data-move="-1" data-i="' + i + '" title="' + esc(t("up")) + '"'
+			var absent = columnIndex(name) < 0;
+			html += "<div" + (absent ? ' class="absent" title="' + esc(t("absentcolumn")) + '"' : "") + '>'
+				+ '<button type="button" class="sbutton" data-move="-1" data-i="' + i + '" title="' + esc(t("up")) + '"'
 				+ (i === 0 ? " disabled" : "") + ">" + GSV.icon("up") + '</button> <button type="button" class="sbutton" data-move="1" data-i="'
 				+ i + '" title="' + esc(t("down")) + '"' + (i === dialogOrder.length - 1 ? " disabled" : "") + ">" + GSV.icon("down")
-				+ '</button> <label><input type="checkbox" data-i="' + i + '"' + (dialogHidden[name] ? "" : " checked") + "> "
-				+ esc(name) + "</label></div>";
+				+ '</button> <label><input type="checkbox" data-i="' + i + '"' + (dialogHidden[name] ? "" : " checked")
+				+ (absent ? " disabled" : "") + "> " + esc(name) + "</label></div>";
 		});
 		$("collist").innerHTML = html;
 	}
@@ -635,9 +663,7 @@ GSV.viewer = (function() {
 	function closeColumnsDialog(apply) {
 		$("modalcolumns").style.display = "none";
 		if (apply) {
-			// The stored order keeps the columns this file lacks, after the ones it has.
-			var others = state.order.filter(function(name) { return dialogOrder.indexOf(name) < 0; });
-			state.order = dialogOrder.concat(others);
+			state.order = dialogOrder.slice();
 			dialogOrder.forEach(function(name) { state.hidden[name] = dialogHidden[name]; });
 			update();
 		}
@@ -783,6 +809,12 @@ GSV.viewer = (function() {
 			state.log = this.checked;
 			update();
 		};
+		$("subsearch").onchange = function() {
+			state.subsearch = this.checked;
+			showAll = false;
+			clearSearchClosed();
+			update();
+		};
 		$("subtreesort").onchange = function() {
 			state.subtree = this.checked;
 			update();
@@ -795,13 +827,18 @@ GSV.viewer = (function() {
 		$("columnsbutton").onclick = openColumnsDialog;
 		$("colsok").onclick = function() { closeColumnsDialog(true); };
 		$("colsall").onclick = function() {
-			dialogOrder.forEach(function(name) { dialogHidden[name] = false; });
+			dialogOrder.forEach(function(name) {
+				if (columnIndex(name) >= 0) {
+					dialogHidden[name] = false;
+				}
+			});
 			renderColumnsDialog();
 		};
 		$("colsdefault").onclick = function() {
+			// The columns of the file in its order, then the others in theirs.
 			var names = data.columns.map(function(c) { return c.name; });
-			dialogOrder = names.slice();
-			names.forEach(function(name) { dialogHidden[name] = DEFAULT_COLUMNS.indexOf(name) < 0; });
+			dialogOrder = names.concat(dialogOrder.filter(function(name) { return names.indexOf(name) < 0; }));
+			dialogOrder.forEach(function(name) { dialogHidden[name] = DEFAULT_COLUMNS.indexOf(name) < 0; });
 			renderColumnsDialog();
 		};
 		$("modalcolumns").onclick = function(e) {
@@ -899,11 +936,56 @@ GSV.viewer = (function() {
 		};
 	}
 
-	function setLanguage(lan) {
-		if (GSV.i18n[lan]) {
+	/* Files given in the URL */
+
+	// Opens the files given as index.html?url=...&name=...; several url/name pairs give several tabs,
+	// in their order. A name belongs to the url before it and may be left out. lan=de or lan=en sets the
+	// language. gweb opens its job results this way.
+	function loadParams() {
+		var params = new URLSearchParams(window.location.search);
+		var lan = params.get("lan");
+		if (lan && GSV.i18n[lan]) {
 			state.lan = lan;
-			update();
 		}
+		var files = [];
+		params.forEach(function(value, key) {
+			if (key === "url") {
+				files.push({ url: value, name: null });
+			} else if (key === "name" && files.length > 0 && files[files.length - 1].name === null) {
+				files[files.length - 1].name = value;
+			}
+		});
+		var errors = [];
+		function next(i) {
+			if (i >= files.length) {
+				if (errors.length > 0) {
+					showMessage(errors.join(" · "));
+				}
+				return;
+			}
+			var url = files[i].url;
+			var name = files[i].name || decodeURIComponent(url.split("?")[0].split("/").pop()) || url;
+			var request = new XMLHttpRequest();
+			request.onreadystatechange = function() {
+				if (request.readyState !== 4) {
+					return;
+				}
+				if (request.status === 200) {
+					if (!loadText(request.responseText, name)) {
+						errors.push($("message").textContent);
+					}
+				} else if (request.status === 401 || request.status === 403) {
+					errors.push(name + ": " + t("unauthorized"));
+				} else {
+					errors.push(name + ": " + t("httperror").replace("{status}", request.status === 0 ? "-"
+						: request.status + " " + request.statusText));
+				}
+				next(i + 1);
+			};
+			request.open("GET", url, true);
+			request.send();
+		}
+		next(0);
 	}
 
 	function init() {
@@ -914,11 +996,8 @@ GSV.viewer = (function() {
 		}
 		loadSettings();
 		setupEvents();
+		loadParams();
 		update();
-		// A page embedding the viewer, such as gweb's, loads its files from here.
-		if (typeof GSV.afterInit === "function") {
-			GSV.afterInit(GSV.viewer);
-		}
 	}
 
 	if (typeof document !== "undefined") {
@@ -927,7 +1006,6 @@ GSV.viewer = (function() {
 		document.addEventListener("DOMContentLoaded", init);
 	}
 
-	return { init: init, loadText: loadText, setLanguage: setLanguage, showMessage: showMessage, t: t,
-		state: state, MAX_ROWS: MAX_ROWS,
+	return { init: init, loadText: loadText, state: state, MAX_ROWS: MAX_ROWS,
 		tabCount: function() { return tabs.length; }, currentTab: function() { return current; } };
 })();

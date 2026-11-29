@@ -218,7 +218,7 @@ pos;level;name;rank;taxid;reads;kmers from reads;kmers;unique kmers;contigs;aver
 [**This is a list of all CSV columns.**](CSVColumns.md)
 How the columns `shared fraction`, `missing kmers` and `evo distance` are estimated, and what they mean, is described in [`SharedFraction.md`](SharedFraction.md).
 
-The [**CSV viewer**](https://pfeiferd.github.io/genestrip/viewer/) shows such a file as a table or as a tree along the taxonomy, with search, sorting and coloring by a column. It runs entirely in the browser: the file is read locally and not uploaded. It is also in the folder [`viewer`](viewer), where `viewer/index.html` can be opened directly.
+The [**CSV viewer**](https://pfeiferd.github.io/genestrip/viewer/) shows such a file as a table or as a tree along the taxonomy, with search, sorting and coloring by a column. It runs entirely in the browser: the file is read locally and not uploaded. It also shows the files of `dbinfo`. It is in the folder [`viewer`](viewer), where `viewer/index.html` can be opened directly, and in the artifact `org.genestrip:viewer`: a web application with this jar in `WEB-INF/lib` serves it under `/genestrip-viewer/`, as gweb does. `index.html?url=<file>&name=<tab name>` opens a file of the same server in a tab; several `url`/`name` pairs give several tabs, and `lan=de` or `lan=en` sets the language.
 
 ### Reliability of results
 

@@ -16,6 +16,19 @@ GSV.tree = (function() {
 	}
 
 	/**
+	 * Whether the row is the TOTAL row, which is no tax id: match files leave its tax id empty, dbinfo
+	 * files put the database's MD5 sum there.
+	 */
+	function isTotal(columns, row) {
+		var taxidCol = columnIndex(columns, "taxid");
+		if (taxidCol >= 0 && row.values[taxidCol] === null) {
+			return true;
+		}
+		var nameCol = columnIndex(columns, "name");
+		return row.index === 0 && nameCol >= 0 && row.values[nameCol] === "TOTAL";
+	}
+
+	/**
 	 * Returns {roots, extras, nodes}: roots are the nodes without a parent in the file, extras the rows
 	 * that are not tax ids (the TOTAL row), nodes all tree nodes in file order. A node is {row, parent,
 	 * children, depth}. Returns null if the file has neither "taxid" nor "level".
@@ -31,11 +44,11 @@ GSV.tree = (function() {
 		var extras = [];
 		var byTaxid = {};
 		data.rows.forEach(function(row) {
-			var taxid = taxidCol >= 0 ? row.values[taxidCol] : null;
-			if (taxidCol >= 0 && taxid === null) {
+			if (isTotal(data.columns, row)) {
 				extras.push(row);
 				return;
 			}
+			var taxid = taxidCol >= 0 ? row.values[taxidCol] : null;
 			var node = { row: row, parent: null, children: [], depth: 0 };
 			nodes.push(node);
 			if (taxid !== null) {
@@ -165,5 +178,5 @@ GSV.tree = (function() {
 		return result;
 	}
 
-	return { build: build, aggregate: aggregate, sort: sort, visible: visible, columnIndex: columnIndex };
+	return { build: build, isTotal: isTotal, aggregate: aggregate, sort: sort, visible: visible, columnIndex: columnIndex };
 })();

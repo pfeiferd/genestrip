@@ -95,7 +95,17 @@ GSV.csv = (function() {
 				c.integer = false;
 			}
 		});
-		return { columns: columns, rows: rows };
+		return { columns: columns, rows: rows, kind: kind(columns) };
+	}
+
+	// The kind of file: "match" for match and ftmatch, "dbinfo" for the database info of dbinfo and
+	// ftdbinfo, "csv" for others.
+	function kind(columns) {
+		var names = columns.map(function(c) { return c.name; });
+		if (names.indexOf("stored kmers") >= 0) {
+			return "dbinfo";
+		}
+		return names.indexOf("reads") >= 0 ? "match" : "csv";
 	}
 
 	/** Formats a value for display: integers as they are, other numbers with four significant digits. */
