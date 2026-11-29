@@ -32,10 +32,6 @@
 		</table>
 	</div>
 	<div style="margin: 4px 8px 0 8px;">
-		<div id="tabs">
-			<div id="tabbar"></div>
-			<div class="hline"></div>
-		</div>
 		<input type="file" id="fileinput" accept=".csv,.txt,text/csv" multiple style="display: none;">
 		<div class="content">
 			<div class="toolgroup">
@@ -46,12 +42,8 @@
 					<span class="ficon" data-icon="tree"></span> <span data-i18n="tree"></span>
 				</button>
 				<span id="treebuttons">
-					<button type="button" class="sbutton" id="expandall" data-i18n-title="expandall">
-						<span class="ficon" data-icon="plus"></span>
-					</button>
-					<button type="button" class="sbutton" id="collapseall" data-i18n-title="collapseall">
-						<span class="ficon" data-icon="minus"></span>
-					</button>
+					<label data-i18n-title="expandedtitle"><input type="checkbox" id="expanded" checked> <span
+						data-i18n="expanded"></span></label>
 					<label data-i18n-title="subtreesorttitle"><input type="checkbox" id="subtreesort" checked> <span
 						data-i18n="subtreesort"></span></label>
 				</span>
@@ -82,6 +74,11 @@
 			<div class="toolgroup info">
 				<span id="rowinfo"></span>
 			</div>
+		</div>
+		<!-- The controls above apply to all tabs. -->
+		<div id="tabs">
+			<div id="tabbar"></div>
+			<div class="hline"></div>
 		</div>
 		<div id="message" class="info" style="display: none; margin: 4px;"></div>
 	</div>

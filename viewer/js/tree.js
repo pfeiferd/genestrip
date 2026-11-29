@@ -74,17 +74,23 @@ GSV.tree = (function() {
 				stack.push(node);
 			});
 		}
-		// A cycle in the parent ids would hide its nodes; such a node becomes a root.
+		// A cycle in the parent ids would hide its nodes; such a node becomes a root. Each node is
+		// visited once: mark 1 while on the current path up, 2 once known to reach a root.
 		nodes.forEach(function(node) {
-			var seen = [];
-			for (var n = node; n.parent; n = n.parent) {
-				if (seen.indexOf(n) >= 0) {
+			var path = [];
+			var n = node;
+			while (n && n.mark !== 2) {
+				if (n.mark === 1) {
 					n.parent = null;
 					break;
 				}
-				seen.push(n);
+				n.mark = 1;
+				path.push(n);
+				n = n.parent;
 			}
+			path.forEach(function(p) { p.mark = 2; });
 		});
+		nodes.forEach(function(node) { delete node.mark; });
 		var roots = [];
 		nodes.forEach(function(node) {
 			if (node.parent) {

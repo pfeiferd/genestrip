@@ -129,6 +129,10 @@ GSV.csv = (function() {
 		return String(Number(value.toPrecision(4)));
 	}
 
+	// One collator for all comparisons: localeCompare with options builds a new one each time, which
+	// made sorting 63,000 names by text take seconds.
+	var COLLATOR = typeof Intl !== "undefined" ? new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }) : null;
+
 	/** Compares two values for sorting; empty values come last in both directions. */
 	function compare(a, b, ascending) {
 		if (a === null || b === null) {
@@ -138,7 +142,7 @@ GSV.csv = (function() {
 		if (typeof a === "number" && typeof b === "number") {
 			c = a - b;
 		} else {
-			c = String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+			c = COLLATOR ? COLLATOR.compare(String(a), String(b)) : String(a).localeCompare(String(b));
 		}
 		return ascending ? c : -c;
 	}

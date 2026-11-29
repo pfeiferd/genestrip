@@ -7,8 +7,6 @@ var GSV = typeof GSV === "undefined" ? {} : GSV;
 GSV.viewer = (function() {
 	// More rows than this are only shown on request, to keep the page responsive.
 	var MAX_ROWS = 2000;
-	// In the tree, nodes above this depth are open until the user opens or closes them.
-	var OPEN_DEPTH = 3;
 	// The columns shown when there are no settings yet; all others are hidden.
 	var DEFAULT_COLUMNS = ["pos", "name", "rank", "taxid", "reads", "acc. reads", "kmers from reads", "kmers",
 		"unique kmers", "max contig length", "avg. read length", "db coverage", "unique kmers / exp.", "db kmers",
@@ -27,6 +25,10 @@ GSV.viewer = (function() {
 		log: false,
 		subtree: true,
 		subsearch: true,
+		// Whether the nodes of the tree are open unless opened or closed one by one.
+		expanded: true,
+		// The search applies to all tabs, like the other controls.
+		search: "",
 		dark: false
 	};
 	// The open files, one per tab. The fields of the current tab are held in the variables below while
@@ -75,6 +77,8 @@ GSV.viewer = (function() {
 		state.log = !!s.log;
 		state.subtree = s.subtree !== false;
 		state.subsearch = s.subsearch !== false;
+		state.expanded = s.expanded !== false;
+		state.search = typeof s.search === "string" ? s.search : "";
 		state.dark = isDark(s);
 	}
 
@@ -96,6 +100,8 @@ GSV.viewer = (function() {
 			log: state.log,
 			subtree: state.subtree,
 			subsearch: state.subsearch,
+			expanded: state.expanded,
+			search: state.search,
 			dark: state.dark
 		});
 		$("resetsettings").title = t("resetsettings") + " (" + t(storedIn === "cookie" ? "storedcookie"
@@ -113,6 +119,9 @@ GSV.viewer = (function() {
 		state.log = false;
 		state.subtree = true;
 		state.subsearch = true;
+		state.expanded = true;
+		state.search = "";
+		$("searchfield").value = "";
 		state.lan = lan;
 		if (data) {
 			arrangeColumns();
@@ -163,8 +172,9 @@ GSV.viewer = (function() {
 
 	/* Rows */
 
+	// Marked once per file, in loadText.
 	function isExtra(row) {
-		return GSV.tree.isTotal(data.columns, row);
+		return row.total === true;
 	}
 
 	function rowComparator() {
@@ -195,7 +205,7 @@ GSV.viewer = (function() {
 	}
 
 	function searchText() {
-		return $("searchfield").value.trim().toLowerCase();
+		return state.search.trim().toLowerCase();
 	}
 
 	// The filter of the search field: the name contains the text, or the tax id equals it.
@@ -239,12 +249,21 @@ GSV.viewer = (function() {
 	}
 
 	function isOpen(node) {
-		return node.open !== undefined ? node.open : node.depth < OPEN_DEPTH;
+		return node.open !== undefined ? node.open : state.expanded;
+	}
+
+	// Shows the switch for expanding as half set when single nodes differ from it.
+	function updateExpandedSwitch() {
+		var box = $("expanded");
+		box.checked = state.expanded;
+		box.indeterminate = tree !== null && tree.nodes.some(function(node) {
+			return node.open !== undefined && node.open !== state.expanded && node.children.length > 0;
+		});
 	}
 
 	// While searching, nodes on the way to a match are open unless closed during this search.
 	function isShownOpen(node) {
-		return (searchText() !== "" && node.below && !node.searchClosed) || isOpen(node);
+		return (node.below === true && !node.searchClosed && state.search.trim() !== "") || isOpen(node);
 	}
 
 	function clearSearchClosed() {
@@ -269,9 +288,18 @@ GSV.viewer = (function() {
 				result.push({ row: node.row, node: node });
 			});
 		} else {
-			var rows = data.rows.filter(function(row) { return !isExtra(row) && (!matches || matches(row)); });
-			rows.sort(rowComparator());
-			rows.forEach(function(row) { result.push({ row: row, node: null }); });
+			// Sorted once per sorting and file; filtering keeps the order.
+			var key = JSON.stringify(state.sort);
+			if (!data.sorted || data.sortKey !== key) {
+				data.sorted = data.rows.filter(function(row) { return !isExtra(row); });
+				data.sorted.sort(rowComparator());
+				data.sortKey = key;
+			}
+			data.sorted.forEach(function(row) {
+				if (!matches || matches(row)) {
+					result.push({ row: row, node: null });
+				}
+			});
 		}
 		return { rows: result, extras: extras.length };
 	}
@@ -403,6 +431,7 @@ GSV.viewer = (function() {
 	}
 
 	function render() {
+		updateExpandedSwitch();
 		var table = $("datatable");
 		if (!data) {
 			table.tHead.innerHTML = "";
@@ -492,7 +521,6 @@ GSV.viewer = (function() {
 			var tab = tabs[current];
 			tab.treeSortKey = treeSortKey;
 			tab.showAll = showAll;
-			tab.search = $("searchfield").value;
 			tab.scrollTop = $("tablediv").scrollTop;
 			tab.scrollLeft = $("tablediv").scrollLeft;
 		}
@@ -507,7 +535,6 @@ GSV.viewer = (function() {
 		treeSortKey = tab ? tab.treeSortKey : null;
 		fileName = tab ? tab.name : null;
 		showAll = tab ? tab.showAll : false;
-		$("searchfield").value = tab ? tab.search : "";
 		showMessage(null);
 		update();
 		$("tablediv").scrollTop = tab ? tab.scrollTop : 0;
@@ -545,16 +572,42 @@ GSV.viewer = (function() {
 		renderTabs();
 	}
 
-	// The gap a tab dropped at x goes into: before the first tab whose middle lies right of x.
-	function tabGap(x) {
+	// The gap a tab dropped at (x, y) goes into, as {gap, after}. The tabs may wrap onto several lines:
+	// the line nearest to y counts, and in it the gap before the first tab whose middle lies right of x,
+	// or else the gap after its last tab (after = true).
+	function tabGap(x, y) {
 		var all = $("tabbar").querySelectorAll("[data-tab]");
+		var lines = [];
 		for (var i = 0; i < all.length; i++) {
 			var rect = all[i].getBoundingClientRect();
-			if (x < rect.left + rect.width / 2) {
-				return i;
+			var line = lines.length > 0 ? lines[lines.length - 1] : null;
+			// A tab starts a new line when it does not overlap the previous one vertically.
+			if (line === null || rect.top >= line.bottom) {
+				line = { top: rect.top, bottom: rect.bottom, tabs: [] };
+				lines.push(line);
+			}
+			line.top = Math.min(line.top, rect.top);
+			line.bottom = Math.max(line.bottom, rect.bottom);
+			line.tabs.push({ index: i, middle: rect.left + rect.width / 2 });
+		}
+		if (lines.length === 0) {
+			return { gap: 0, after: false };
+		}
+		var best = lines[0];
+		var bestDistance = Infinity;
+		lines.forEach(function(line) {
+			var distance = y < line.top ? line.top - y : (y > line.bottom ? y - line.bottom : 0);
+			if (distance < bestDistance) {
+				best = line;
+				bestDistance = distance;
+			}
+		});
+		for (var j = 0; j < best.tabs.length; j++) {
+			if (x < best.tabs[j].middle) {
+				return { gap: best.tabs[j].index, after: false };
 			}
 		}
-		return all.length;
+		return { gap: best.tabs[best.tabs.length - 1].index + 1, after: true };
 	}
 
 	function updateToolbar() {
@@ -564,7 +617,7 @@ GSV.viewer = (function() {
 		$("viewtree").disabled = data !== null && tree === null;
 		$("treebuttons").style.display = treeView ? "" : "none";
 		var disabled = data === null;
-		["searchfield", "clearsearch", "colorby", "logscale", "columnsbutton", "viewtable", "expandall", "collapseall",
+		["searchfield", "clearsearch", "colorby", "logscale", "columnsbutton", "viewtable", "expanded",
 			"subtreesort", "subsearch"]
 			.forEach(function(id) { $(id).disabled = disabled; });
 		if (disabled) {
@@ -590,11 +643,16 @@ GSV.viewer = (function() {
 			showMessage(name + ": " + t(e.message === "empty" || e.message === "noheader" ? e.message : "readerror"));
 			return false;
 		}
+		parsed.rows.forEach(function(row) {
+			if (GSV.tree.isTotal(parsed.columns, row)) {
+				row.total = true;
+			}
+		});
 		var newTree = GSV.tree.build(parsed);
 		if (newTree) {
 			newTree.nodes.forEach(function(node, i) { node.id = i; });
 		}
-		tabs.push({ name: name, data: parsed, tree: newTree, treeSortKey: null, showAll: false, search: "",
+		tabs.push({ name: name, data: parsed, tree: newTree, treeSortKey: null, showAll: false,
 			scrollTop: 0, scrollLeft: 0 });
 		data = parsed;
 		arrangeColumns();
@@ -714,19 +772,21 @@ GSV.viewer = (function() {
 			}
 			e.preventDefault();
 			clearTabMarks();
-			var gap = tabGap(e.clientX);
+			var place = tabGap(e.clientX, e.clientY);
 			var all = tabbar.querySelectorAll("[data-tab]");
-			if (gap < all.length) {
-				all[gap].classList.add("tabdragover");
-			} else if (all.length > 0) {
-				all[all.length - 1].classList.add("tabdragafter");
+			// The mark stays on the line the gap was found in: after its last tab rather than before the
+			// first tab of the next line.
+			if (place.after) {
+				all[place.gap - 1].classList.add("tabdragafter");
+			} else if (place.gap < all.length) {
+				all[place.gap].classList.add("tabdragover");
 			}
 		});
 		tabbar.addEventListener("drop", function(e) {
 			if (dragTab !== null) {
 				e.preventDefault();
 				e.stopPropagation();
-				moveTab(dragTab, tabGap(e.clientX));
+				moveTab(dragTab, tabGap(e.clientX, e.clientY).gap);
 			}
 			dragTab = null;
 			clearTabMarks();
@@ -774,16 +834,21 @@ GSV.viewer = (function() {
 			showAll = false;
 			update();
 		};
-		$("expandall").onclick = function() {
-			tree.nodes.forEach(function(node) { node.open = true; });
-			render();
-		};
-		$("collapseall").onclick = function() {
-			tree.nodes.forEach(function(node) { node.open = false; });
-			render();
+		// Opens or closes all nodes, in all tabs: the nodes opened or closed one by one follow again.
+		$("expanded").onchange = function() {
+			state.expanded = this.checked;
+			tabs.forEach(function(tab) {
+				if (tab.tree) {
+					tab.tree.nodes.forEach(function(node) { delete node.open; });
+				}
+			});
+			clearSearchClosed();
+			update();
 		};
 		var searchTimer = null;
 		$("searchfield").oninput = function() {
+			state.search = this.value;
+			saveSettings();
 			showAll = false;
 			clearSearchClosed();
 			// For large files, render once typing pauses.
@@ -796,6 +861,8 @@ GSV.viewer = (function() {
 		};
 		$("clearsearch").onclick = function() {
 			$("searchfield").value = "";
+			state.search = "";
+			saveSettings();
 			showAll = false;
 			clearSearchClosed();
 			render();
@@ -995,6 +1062,7 @@ GSV.viewer = (function() {
 			icons[i].outerHTML = GSV.icon(icons[i].getAttribute("data-icon"), icons[i].getAttribute("data-cls") || "featherc");
 		}
 		loadSettings();
+		$("searchfield").value = state.search;
 		setupEvents();
 		loadParams();
 		update();
