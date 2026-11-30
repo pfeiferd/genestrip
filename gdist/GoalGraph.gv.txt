@@ -1,0 +1,58 @@
+digraph regexp {
+rankdir="BT"
+fontname="Helvetica,Arial,sans-serif"
+node [fontname="Helvetica,Arial,sans-serif", style=rounded, shape=box]
+taxtree [label="o:taxtree" style="rounded, dashed"];
+taxnodes [label="o:taxnodes" style="rounded, dashed"];
+categories [label="o:categories" style="rounded, dashed"];
+refseqfna [label="d:refseqfna" style="rounded, dashed"];
+assemblymeta [label="o:assemblymeta" style="rounded, dashed"];
+accmap [label="o:accmap" style="rounded, dashed"];
+addfastas [label="o:addfastas" style="rounded, dashed"];
+loaddb [label="o:loaddb" style="rounded, dashed"];
+fastqmaptransform [label="o:fastqmaptransform" style="rounded, dashed"];
+fastqdownload [label="d:fastqdownload" style="rounded, dashed"];
+loadftdb [label="o:loadftdb" style="rounded, dashed"];
+gdlayout [label="o:gdlayout"];
+gdpositions [label="o:gdpositions"];
+gddb [label="f:gddb" style="bold"];
+loadgd [label="o:loadgd"];
+gdmatchres [label="o:gdmatchres"];
+gdmatch [label="f:gdmatch" style="bold"];
+gdfttakeover [label="o:gdfttakeover"];
+gdftdb [label="f:gdftdb" style="bold"];
+loadgdft [label="o:loadgdft"];
+gdftmatchres [label="o:gdftmatchres"];
+gdftmatch [label="f:gdftmatch" style="bold"];
+gdlayout -> taxtree [style=dotted];
+gdlayout -> assemblymeta [style=dotted];
+gdlayout -> accmap [style=dotted];
+gdlayout -> loaddb [style=dotted];
+gdlayout -> categories [style=dotted];
+gdlayout -> taxnodes [style=dotted];
+gdlayout -> refseqfna;
+gdlayout -> addfastas [style=dotted];
+gdpositions -> taxtree [style=dotted];
+gdpositions -> gdlayout [style=dotted];
+gdpositions -> accmap [style=dotted];
+gdpositions -> loaddb [style=dotted];
+gdpositions -> categories [style=dotted];
+gdpositions -> taxnodes [style=dotted];
+gdpositions -> refseqfna;
+gdpositions -> addfastas [style=dotted];
+loadgd -> gddb;
+gdmatchres -> fastqdownload;
+gdmatchres -> loadgd [style=dotted];
+gdmatchres -> fastqmaptransform [style=dotted];
+gdmatchres -> loaddb [style=dotted];
+gdmatch -> fastqmaptransform [style=dotted];
+gdmatch -> gdmatchres [style=dotted];
+gdfttakeover -> loadftdb [style=dotted];
+loadgdft -> gdftdb;
+gdftmatchres -> fastqdownload;
+gdftmatchres -> loadgdft [style=dotted];
+gdftmatchres -> fastqmaptransform [style=dotted];
+gdftmatchres -> loadftdb [style=dotted];
+gdftmatch -> fastqmaptransform [style=dotted];
+gdftmatch -> gdftmatchres [style=dotted];
+}

@@ -10,7 +10,7 @@ GSV.viewer = (function() {
 	// The columns shown when there are no settings yet; all others are hidden.
 	var DEFAULT_COLUMNS = ["pos", "name", "rank", "taxid", "reads", "acc. reads", "kmers from reads", "kmers",
 		"unique kmers", "max contig length", "avg. read length", "db coverage", "unique kmers / exp.", "db kmers",
-		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance",
+		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance", "evo distance low", "evo distance high",
 		// dbinfo files
 		"stored kmers", "requested", "distance", "distance portion",
 		// gdmatch
