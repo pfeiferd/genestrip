@@ -24,6 +24,9 @@
  */
 package org.metagene.genestrip.gdist;
 
+import java.io.PrintStream;
+import java.lang.annotation.Annotation;
+
 import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.make.ConfigKey;
 import org.metagene.genestrip.make.ConfigParamInfo;
@@ -75,5 +78,55 @@ public enum GDistConfigKey implements ConfigKey {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Prints a Markdown table describing the gdist configuration keys that apply to the given goal (or
+     * all of them if {@code filterGoalKey} is {@code null}).
+     *
+     * @param ps            the stream the Markdown table is written to
+     * @param filterGoalKey the goal to filter keys by, or {@code null} to include all keys
+     */
+    public static void printMDConfigParamInfo(PrintStream ps, GoalKey filterGoalKey) {
+        ps.println("|Name|Type|Value Range|Default|Description|For Goals|");
+        ps.println("|-|-|-|-|-|-|");
+        for (GDistConfigKey configKey : GDistConfigKey.values()) {
+            if (configKey.isForGoal(filterGoalKey)) {
+                ps.print("|`");
+                ps.print(configKey.getName());
+                ps.print("`|");
+                ps.print(configKey.getInfo().getTypeDescriptor());
+                ps.print('|');
+                ps.print(configKey.getInfo().getMDRangeDescriptor());
+                ps.print("|`");
+                ps.print(configKey.getInfo().getMDDefaultValue());
+                ps.print("`|");
+                ps.print(description(configKey));
+                ps.print('|');
+                if (configKey.forGoals.length == 0) {
+                    ps.print("all");
+                } else {
+                    for (int i = 0; i < configKey.forGoals.length; i++) {
+                        ps.print(i > 0 ? ", `" : "`");
+                        ps.print(configKey.forGoals[i].getName());
+                        ps.print('`');
+                    }
+                }
+                ps.println('|');
+            }
+        }
+    }
+
+    private static String description(GDistConfigKey configKey) {
+        try {
+            for (Annotation annotation : GDistConfigKey.class.getField(configKey.name()).getAnnotations()) {
+                if (annotation instanceof MDDescription) {
+                    return ((MDDescription) annotation).value();
+                }
+            }
+        } catch (NoSuchFieldException e) {
+            throw new RuntimeException(e);
+        }
+        return "";
     }
 }

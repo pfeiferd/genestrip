@@ -79,6 +79,11 @@ public abstract class AbstractGDistGoal<T, P extends FTProject> extends Abstract
         protected SmallTaxTree.SmallTaxIdNode contigLeaf;
         /** The accession of the current contig. */
         protected String accession;
+        /**
+         * Where {@link #accession} ends in the header line, which is in {@code target} while
+         * {@link #contigStarted()} runs; it starts at 1, after the '&gt;'.
+         */
+        protected int accessionEnd;
         /** The key of the current contig's genome, unique within its data node. */
         protected String genomeKey;
 
@@ -103,6 +108,7 @@ public abstract class AbstractGDistGoal<T, P extends FTProject> extends Abstract
                     if (end > 1) {
                         contigLeaf = leafNode;
                         accession = new String(target, 1, end - 1);
+                        accessionEnd = end;
                         if (rank == Rank.GENOME.ordinal()) {
                             // The node is the genome.
                             genomeKey = "";

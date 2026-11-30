@@ -66,6 +66,9 @@ public class GDistEndToEndTest {
     private static final String A1_C1 = "NZ_AAAA01000001.1";
     private static final String A1_C2 = "NZ_AAAA01000002.1";
     private static final String A2 = "NC_100001.1";
+    // A contig of a draft that RefSeq's assembly summary marks as a reference genome (WGS master
+    // AASC00000000, of another species; only the prefix is looked at).
+    private static final String A2_REFERENCE = "NZ_AASC01000001.1";
     private static final String B1 = "NC_200001.1";
     // Escherichia coli and Salmonella enterica.
     private static final String A = "562";
@@ -86,6 +89,10 @@ public class GDistEndToEndTest {
     }
 
     private File setUp(String name, boolean genomeNodes) throws IOException {
+        return setUp(name, genomeNodes, A2);
+    }
+
+    private File setUp(String name, boolean genomeNodes, String a2Accession) throws IOException {
         File base = Files.createTempDirectory("gdist").toFile();
         // The taxonomy and the RefSeq catalog the tests of core use, so that nothing is downloaded.
         Files.createSymbolicLink(new File(base, "common").toPath(), new File(commonBaseDir(), "common").getCanonicalFile().toPath());
@@ -100,7 +107,7 @@ public class GDistEndToEndTest {
         write(new File(project, "config.properties"), "maxDust=-1\nkMerSize=" + K + "\n"
                 + (genomeNodes ? "genomeNodes=true\n" : "dataNodes=true\n") + "gd.bins=" + BINS + "\n");
         write(new File(fasta, "a1.fa"), ">" + A1_C2 + " a1 contig 2\n" + a1c2 + "\n>" + A1_C1 + " a1 contig 1\n" + a1c1 + "\n");
-        write(new File(fasta, "a2.fa"), ">" + A2 + " a2\n" + a2 + "\n");
+        write(new File(fasta, "a2.fa"), ">" + a2Accession + " a2\n" + a2 + "\n");
         write(new File(fasta, "b1.fa"), ">" + B1 + " b1\n" + b1 + "\n");
         write(new File(project, "additional.txt"), A + " a1.fa\n" + A + " a2.fa\n" + B + " b1.fa\n");
         return base;
@@ -231,6 +238,26 @@ public class GDistEndToEndTest {
         maker.getGoal(GDistGoalKey.GD_DB).clean();
         assertTrue(dbFile.exists());
         assertFalse(GDistDBFile.hasPositions(dbFile));
+        maker.dumpAll();
+    }
+
+    @Test
+    public void testReferenceGenomeFirst() throws IOException {
+        File base = setUp("gdr", false, A2_REFERENCE);
+        GDistProject project = new GDistProject(new GSCommon(base), "gdr", null, null, null, null, null, null, null,
+                null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+
+        maker.getGoal(GDistGoalKey.GD_DB).make();
+        GDistPositions positions = GDistDBFile.read(project.getDBFile());
+        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
+        KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();
+        SmallTaxTree.SmallTaxIdNode dataA = child(db.getTaxTree(), A, Rank.DATA, null);
+        // a2 is the reference genome of A, though shorter than a1: it defines the positions.
+        assertParts(store, positions, a2, 0, a2.length(), dataA);
+        assertNoParts(store, positions, a1c1);
+        assertNoParts(store, positions, a1c2);
         maker.dumpAll();
     }
 

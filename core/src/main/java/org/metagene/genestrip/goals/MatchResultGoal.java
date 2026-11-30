@@ -145,7 +145,14 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 			throw new RuntimeException(e);
 		} finally {
 			if (matcher != null) {
+				// dump() interrupts the calling thread along with the consumers. That interrupt is not
+				// an abort and must not stay behind: it would break the caller's next interruptible
+				// I/O, such as a FileChannel. An interrupt from outside is kept.
+				boolean interrupted = Thread.currentThread().isInterrupted();
 				matcher.dump();
+				if (!interrupted) {
+					Thread.interrupted();
+				}
 			}
 		}
 	}

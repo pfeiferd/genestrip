@@ -90,7 +90,13 @@ public class StoreGDistGoal<P extends GSProject> extends FileGoal<P> {
             getLogger().info("Adding the positions to " + file);
         }
         GDistDBFile.write(file, positions);
+        // Releases the positions. dump() also interrupts this thread, which must not stay behind: the
+        // next write of a database file would fail on it with a ClosedByInterruptException.
+        boolean interrupted = Thread.currentThread().isInterrupted();
         positionsGoal.dump();
+        if (!interrupted) {
+            Thread.interrupted();
+        }
     }
 
     @Override

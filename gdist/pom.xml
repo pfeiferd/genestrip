@@ -53,6 +53,14 @@
             <artifactId>ft</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- AbstractGenDocFiles, the documentation generation shared with core. -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>core</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>

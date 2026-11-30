@@ -107,6 +107,21 @@
                         </manifest>
                     </archive>
                 </configuration>
+                <executions>
+                    <!-- The test jar shares the documentation generation with ft and gdist (see
+                         AbstractGenDocFiles). It holds nothing else: the test resources are large. -->
+                    <execution>
+                        <id>test-jar</id>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                        <configuration>
+                            <includes>
+                                <include>org/metagene/genestrip/AbstractGenDocFiles*.class</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

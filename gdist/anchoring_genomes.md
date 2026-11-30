@@ -3,7 +3,7 @@
 # Anchoring the genomes of a data node (draft)
 
 Not implemented. This note records how the positions of gdist could cover all genomes of a data
-node instead of only its longest one.
+node instead of only one.
 
 ## Where gdist stands
 
@@ -12,7 +12,7 @@ byte per stored k-mer: `0` for no position, `1..gd.bins` for a part, `255` for a
 
 - A genome node has one genome, which defines the positions.
 - A data node usually has several genomes (`maxGenomesPerTaxid` is 2, 5 or 50 in our projects). Only
-  the longest one defines positions. k-mers of the data node that are not in it get none and are left
+  one defines positions: the reference genome, or the longest where there is none. k-mers of the data node that are not in it get none and are left
   out of the histograms.
 
 The positions are determined in two passes over the genomes:

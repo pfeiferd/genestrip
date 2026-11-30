@@ -134,8 +134,8 @@ public class GDistPositionsGoal<P extends FTProject> extends AbstractGDistGoal<G
                 }
             }
             if (place == null) {
-                // Not in a genome that defines positions - for a data node, all but its longest
-                // genome: no k-mers to form.
+                // Not in a genome that defines positions - for a data node, all but its reference or
+                // longest genome: no k-mers to form.
                 skipContig();
             }
         }

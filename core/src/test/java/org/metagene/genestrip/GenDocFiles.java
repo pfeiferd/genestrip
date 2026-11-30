@@ -24,146 +24,56 @@
  */
 package org.metagene.genestrip;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.PrintStream;
-import java.util.Collection;
 
-import org.junit.Assume;
-import org.junit.Test;
-import org.metagene.genestrip.make.FileDownloadGoal;
-import org.metagene.genestrip.make.FileGoal;
-import org.metagene.genestrip.make.Goal;
-import org.metagene.genestrip.make.ObjectGoal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.match.ResultReporter;
 
+/**
+ * The documentation of core: {@code ConfigParams.md}, {@code Goals.md}, {@code CSVColumns.md} and the goal
+ * graph, written into the root of genestrip.
+ */
 // Rendered as a test because normally not needed - just for releases...
-public class GenDocFiles {
-	@Test
-	public void writeDokuFiles() {
-		File configParamsFile = new File(APITest.getProjectDir(), "ConfigParams.md");
-		try (PrintStream ps = new PrintStream(configParamsFile)) {
-			GSConfigKey.printMDConfigParamInfo(ps, null);
-		} catch (FileNotFoundException e) {
-			throw new RuntimeException(e);
-		}
-
-		File goalInfoFile = new File(APITest.getProjectDir(), "Goals.md");
-		try (PrintStream ps = new PrintStream(goalInfoFile)) {
-			GSGoalKey.printGoalInfo(ps);
-		} catch (FileNotFoundException e) {
-			throw new RuntimeException(e);
-		}
-
-		File csvColFile = new File(APITest.getProjectDir(), "CSVColumns.md");
-		try (PrintStream ps = new PrintStream(csvColFile)) {
-			ResultReporter.printMDColumnInfo(ps);
-		} catch (FileNotFoundException e) {
-			throw new RuntimeException(e);
-		}
+public class GenDocFiles extends AbstractGenDocFiles {
+	@Override
+	protected void printConfigParams(PrintStream ps) {
+		GSConfigKey.printMDConfigParamInfo(ps, null);
 	}
 
-	@Test
-	public void writeGraphFile() throws IOException {
-		File graphFile = new File(APITest.getProjectDir(), "GoalGraph.gv.txt");
-		try (PrintStream ps = new PrintStream(graphFile)) {
-			GSCommon config = new GSCommon(APITest.getBaseDir());
-			GSProject project = new GSProject(config, "human_virus", null, new String[0]);
-			GSMaker maker = new GSMaker(project);
-
-			ps.println("digraph regexp {");
-			ps.println("rankdir=\"BT\"");
-			ps.println("fontname=\"Helvetica,Arial,sans-serif\"");
-			ps.println("node [fontname=\"Helvetica,Arial,sans-serif\", style=rounded, shape=box]");
-			//ps.println("edge [fontname=\"Helvetica,Arial,sans-serif\"]");
-			Collection<Goal<GSProject>> goals = maker.getGoals();
-			for (Goal<GSProject> goal : goals) {
-				if (goal.getKey().equals(GSGoalKey.SETUP)) {
-					continue;
-				}
-				ps.print(goal.getKey().getName());
-				ps.print(" [label=\"");
-				if (goal instanceof ObjectGoal) {
-					ps.print("o:");
-				}
-				else if (goal instanceof FileDownloadGoal) {
-					ps.print("d:");					
-				}
-				else if (goal instanceof FileGoal) {
-					ps.print("f:");					
-				}
-				ps.print(goal.getKey().getName());
-				ps.print("\"");
-				if (((GSGoalKey) goal.getKey()).isForUser()) {
-					ps.print(" style=\"bold\"");
-				}
-				ps.println("];");
-			}
-
-			for (Goal<GSProject> goal : goals) {
-				if (goal.getKey().equals(GSGoalKey.SETUP)) {
-					continue;
-				}
-				for (Goal<GSProject> to : goal.getDependencies()) {
-					if (to == null || to.getKey().equals(GSGoalKey.SETUP)) {
-						continue;
-					}
-					ps.print(goal.getKey().getName());
-					ps.print(" -> ");
-					ps.print(to.getKey().getName());
-					if (goal.isWeakDependency(to)) {
-						ps.print(" [style=dotted]");						
-					}
-					ps.println(";");
-				}
-			}
-			ps.println("}");
-		} catch (FileNotFoundException e) {
-			throw new RuntimeException(e);
-		}
-		writeSVGFile(graphFile);
+	@Override
+	protected void printGoals(PrintStream ps) {
+		GSGoalKey.printGoalInfo(ps);
 	}
 
-	// Renders the Graphviz file next to itself as an SVG file via 'dot' from Graphviz
-	// (https://graphviz.org/). If 'dot' is not installed, the SVG file is left as it is and the
-	// test is skipped rather than failed.
-	public static void writeSVGFile(File graphFile) throws IOException {
-		String name = graphFile.getName();
-		int index = name.indexOf(".gv");
-		File svgFile = new File(graphFile.getParentFile(), (index < 0 ? name : name.substring(0, index)) + ".svg");
+	@Override
+	protected void writeMoreDocFiles() {
+		writeDocFile("CSVColumns.md", ResultReporter::printMDColumnInfo);
+	}
 
-		ProcessBuilder builder = new ProcessBuilder("dot", "-Tsvg", graphFile.getAbsolutePath(), "-o",
-				svgFile.getAbsolutePath());
-		builder.redirectErrorStream(true);
-		Process process;
-		try {
-			process = builder.start();
-		} catch (IOException e) {
-			String message = "Graphviz's 'dot' is not on the PATH, so " + svgFile
-					+ " was not regenerated. Install Graphviz (https://graphviz.org/) for that.";
-			System.err.println(message);
-			Assume.assumeNoException(message, e);
-			return;
-		}
-		StringBuilder output = new StringBuilder();
-		try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-			for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-				output.append(line).append('\n');
-			}
-		}
-		int exitValue;
-		try {
-			exitValue = process.waitFor();
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new IOException("Interrupted while waiting for 'dot' to create " + svgFile, e);
-		}
-		if (exitValue != 0) {
-			throw new IOException("'dot' failed with exit value " + exitValue + " when creating " + svgFile + ": "
-					+ output);
-		}
+	@Override
+	protected GSMaker<?> createMaker(GSCommon config) {
+		return new GSMaker<>(new GSProject(config, "human_virus", null, new String[0]));
+	}
+
+	@Override
+	protected boolean isOwnGoal(GoalKey key) {
+		return key instanceof GSGoalKey;
+	}
+
+	@Override
+	protected boolean isUserGoal(GoalKey key) {
+		return ((GSGoalKey) key).isForUser();
+	}
+
+	// The root of genestrip, as for the other tests of core.
+	@Override
+	protected File getProjectDir() {
+		return APITest.getProjectDir();
+	}
+
+	@Override
+	protected File getBaseDir() {
+		return APITest.getBaseDir();
 	}
 }

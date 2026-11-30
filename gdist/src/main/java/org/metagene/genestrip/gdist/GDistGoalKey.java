@@ -24,6 +24,9 @@
  */
 package org.metagene.genestrip.gdist;
 
+import java.io.PrintStream;
+import java.lang.annotation.Annotation;
+
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.MDDescription;
 
@@ -35,7 +38,7 @@ import org.metagene.genestrip.make.MDDescription;
  */
 public enum GDistGoalKey implements GoalKey {
     /** Reads the genomes once and lays out, per genome that defines positions, where its contigs start. */
-    @MDDescription("Read the genomes of the database's data and genome nodes once, count their bases per contig and lay out where each contig starts in its genome: the contigs of a genome in the order of their accessions. For a data node only its longest genome is laid out. No *k*-mers are formed in this pass.")
+    @MDDescription("Read the genomes of the database's data and genome nodes once, count their bases per contig and lay out where each contig starts in its genome: the contigs of a genome in the order of their accessions. For a data node only one genome is laid out: its reference genome according to RefSeq's assembly summary, and where it has none, its longest genome. A complete assembly counts as one genome, chromosomes and plasmids together. No *k*-mers are formed in this pass.")
     GD_LAYOUT("gdlayout"),
     /** Determines, per stored k-mer of a data or genome node, its part of the genome. */
     @MDDescription("Read the genomes a second time and record, for every *k*-mer stored at a data or genome node, the part of the genome (out of `gd.bins`) its first base lies in. Only the genomes laid out by `gdlayout` form *k*-mers.")
@@ -103,5 +106,33 @@ public enum GDistGoalKey implements GoalKey {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Prints a Markdown table listing the gdist goals with their user flag and descriptions.
+     *
+     * @param ps the stream the Markdown table is written to
+     */
+    public static void printGoalInfo(PrintStream ps) {
+        ps.println("|Name|User Goal|Description|");
+        ps.println("|-|-|-|");
+        for (GDistGoalKey goalKey : GDistGoalKey.values()) {
+            ps.print("|`");
+            ps.print(goalKey.getName());
+            ps.print("`|");
+            ps.print(goalKey.isForUser() ? "X" : "");
+            ps.print('|');
+            try {
+                for (Annotation annotation : GDistGoalKey.class.getField(goalKey.name()).getAnnotations()) {
+                    if (annotation instanceof MDDescription) {
+                        ps.print(((MDDescription) annotation).value());
+                        break;
+                    }
+                }
+            } catch (NoSuchFieldException e) {
+                throw new RuntimeException(e);
+            }
+            ps.println('|');
+        }
     }
 }
