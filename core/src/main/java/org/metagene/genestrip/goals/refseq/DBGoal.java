@@ -158,6 +158,14 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 		try {
 			Database wrapper = filledStoreGoal.get();
 			store = wrapper.getKmerStore();
+			// Where the filled database was loaded from its file, the fill ran in another process, and
+			// the artificial nodes it created are not in this process's tree. The update looks them up,
+			// both for the contigs and for the stored values, and would otherwise leave every k-mer
+			// where the fill put it.
+			int restored = taxTreeGoal.get().restoreArtificialNodes(wrapper.getTaxTree());
+			if (restored > 0 && getLogger().isInfoEnabled()) {
+				getLogger().info("Recreated " + restored + " artificial nodes of the filled database in the tax tree.");
+			}
 			// Once for the whole pass. isContigInScope() is asked for every contig of the release, and
 			// a goal is not a lookup table to be consulted a few hundred thousand times.
 			TaxNodeSelection selection = taxNodesGoal.get();

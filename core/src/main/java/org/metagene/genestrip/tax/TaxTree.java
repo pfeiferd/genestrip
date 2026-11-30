@@ -368,6 +368,56 @@ public class TaxTree {
 	}
 
 	/**
+	 * Recreates in this tree the artificial {@code DATA}, {@code FILE}, {@code GENOME} and {@code ID} nodes
+	 * of a database's tree, with their tax ids, names and parents, and marks them required.
+	 * <p>
+	 * Those nodes exist in a {@code TaxTree} only in the process that created them while filling the
+	 * database. A process that loads a filled database from its file - the temporary database of a build
+	 * whose fill ran earlier - starts from a tree without them, and the update would then find neither
+	 * the node a contig is filed at nor the node a k-mer is stored at: the lowest common ancestor with an
+	 * unknown node is no node, and every k-mer would stay where the fill put it.
+	 * <p>
+	 * Nodes this tree has already are left alone, so calling this after a fill in the same process
+	 * changes nothing. The other artificial ranks ({@code REFINED}, {@code OTHER}) belong to the FT
+	 * refinement, which runs after the update, and are not recreated.
+	 *
+	 * @param tree the tax tree of the filled database
+	 * @return the number of nodes recreated
+	 */
+	public int restoreArtificialNodes(SmallTaxTree tree) {
+		int restored = 0;
+		// Pre-order, so a node's parent - possibly artificial itself, as a genome node under a data
+		// node - is in place before the node.
+		for (SmallTaxTree.SmallTaxIdNode small : tree) {
+			int rank = small.getRankOrdinal();
+			if (rank != Rank.DATA.ordinal() && rank != Rank.FILE.ordinal() && rank != Rank.GENOME.ordinal()
+					&& rank != Rank.ID.ordinal()) {
+				continue;
+			}
+			if (getNodeByTaxId(small.getTaxId()) != null || small.getParent() == null) {
+				continue;
+			}
+			TaxIdNode parent = getNodeByTaxId(small.getParent().getTaxId());
+			if (parent == null) {
+				throw new IllegalStateException("The parent " + small.getParent().getTaxId() + " of the "
+						+ small.getRank() + " node " + small.getTaxId() + " is not in the taxonomy.");
+			}
+			TaxIdNode node = taxIdNodeTrie.get(small.getTaxId(), true);
+			node.rank = (short) rank;
+			node.name = small.getName();
+			synchronized (parent) {
+				parent.addSubNode(node);
+			}
+			node.markRequired();
+			restored++;
+		}
+		if (restored > 0) {
+			reinitPositions();
+		}
+		return restored;
+	}
+
+	/**
 	 * Sorts the given list of nodes into taxonomy-tree order in place and returns it.
 	 *
 	 * @param taxids the list of nodes to sort
