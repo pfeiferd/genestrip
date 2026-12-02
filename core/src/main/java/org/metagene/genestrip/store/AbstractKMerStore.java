@@ -233,11 +233,15 @@ public abstract class AbstractKMerStore<V extends Serializable> implements KMerS
 		if (optimizedFpp >= 1) {
 			return null;
 		}
+		boolean xor = filter instanceof XORBloomFilter;
+		// Release the fill-time filter before allocating the new one: sized for the store's full
+		// capacity at the fill fpp, it can be several times the optimized one, and holding both at once
+		// is what pushed large builds out of heap.
+		filter = null;
 		ProbFilter f;
 		if (optimizedFpp == BlockedBloomFilter.DEFAULT_FPP) {
 			f = new BlockedBloomFilter(entries);
 		} else {
-			boolean xor = filter instanceof XORBloomFilter;
 			f = xor ? new XORBloomFilter(optimizedFpp, entries) : new BloomFilter(optimizedFpp, entries);
 		}
 		return f;
