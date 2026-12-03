@@ -72,9 +72,16 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
      * Disposes the maker and, if created, the shared execution context (shutting down its threads).
      */
     public void dumpAll() {
+        // Dumping interrupts the calling thread along with the workers. That interrupt is not an abort
+        // and must not stay behind: the caller's next interruptible I/O, such as a FileChannel, would
+        // fail on it. An interrupt from outside is kept.
+        boolean interrupted = Thread.currentThread().isInterrupted();
         dump();
         if (executionContext != null) {
             executionContext.dump();
+        }
+        if (!interrupted) {
+            Thread.interrupted();
         }
     }
 

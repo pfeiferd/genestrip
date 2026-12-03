@@ -26,6 +26,7 @@ package org.metagene.genestrip.gdist;
 
 import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
+import org.metagene.genestrip.gdist.store.GDistData;
 import org.junit.Test;
 import org.metagene.genestrip.GSCommon;
 import org.metagene.genestrip.GSConfigKey;
@@ -216,10 +217,15 @@ public class GDistEndToEndTest {
         // a2 is the shorter genome of A: no positions.
         assertNoParts(store, positions, a2);
         assertParts(store, positions, b1, 0, b1.length(), dataB);
+        // Per species, the node its genome was taken from: the data node, as precise as the database is.
+        Map<String, String> sources = GDistDBFile.readData(dbFile, true, false).getSources();
+        assertEquals(2, sources.size());
+        assertEquals(dataA.getTaxId(), sources.get(A));
+        assertEquals(dataB.getTaxId(), sources.get(B));
 
         maker.getGoal(GDistGoalKey.GD_MATCH).make();
         Map<String, String> distributions = distributions(base, "gdd", "gdmatch");
-        // Only the data node of A has reads.
+        // Only species A has reads.
         assertEquals(distributions.toString(), 1, distributions.size());
         long[] expected = new long[BINS];
         for (int s : starts1) {
@@ -232,13 +238,102 @@ public class GDistEndToEndTest {
         for (int i = 0; i < BINS; i++) {
             b.append(i > 0 ? "," : "").append(expected[i]);
         }
-        assertEquals(b.append(']').toString(), distributions.get(dataA.getTaxId()));
+        // The histogram is the species' (gd.rank), not the data node's.
+        assertEquals(b.append(']').toString(), distributions.get(A));
 
         // Cleaning removes the entry, the database stays.
         maker.getGoal(GDistGoalKey.GD_DB).clean();
         assertTrue(dbFile.exists());
         assertFalse(GDistDBFile.hasPositions(dbFile));
         maker.dumpAll();
+    }
+
+    @Test
+    public void testTopicRowsAndPartsAreStored() throws IOException {
+        File base = setUp("gdt", false);
+        GDistProject project = new GDistProject(new GSCommon(base), "gdt", null, null,
+                null, null, null, null, null, null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+
+        maker.getGoal(GDistGoalKey.GD_DB).make();
+        File dbFile = project.getDBFile();
+        GDistData data = GDistDBFile.readData(dbFile, true, true);
+        assertNotNull(data.getPositions());
+        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
+        SmallTaxTree tree = db.getTaxTree();
+        String dataA = child(tree, A, Rank.DATA, null).getTaxId();
+        String dataB = child(tree, B, Rank.DATA, null).getTaxId();
+
+        // The k-mers per part, by species: those of the genome laid out, a1 for A, b1 for B.
+        long kmersA1 = a1c1.length() - K + 1 + a1c2.length() - K + 1;
+        long kmersA2 = a2.length() - K + 1;
+        long kmersB1 = b1.length() - K + 1;
+        assertEquals(2, data.getKMersPerPart().size());
+        assertEquals(kmersA1, java.util.Arrays.stream(data.getKMersPerPart().get(A)).sum());
+        assertEquals(kmersB1, java.util.Arrays.stream(data.getKMersPerPart().get(B)).sum());
+
+        // The rows: every genome, laid out or not, with all its k-mers at its data node, as the made-up
+        // genomes share none. The viral release is read too, but the database holds none of its k-mers.
+        Map<String, long[][]> rows = data.getTopicRows();
+        assertEquals(rows.keySet().toString(), new java.util.HashSet<>(java.util.Arrays.asList(dataA, dataB)),
+                rows.keySet());
+        java.util.Set<Long> totalsA = new java.util.HashSet<>();
+        for (Map.Entry<String, long[][]> e : rows.entrySet()) {
+            int pathLength = tree.getNodeByTaxId(e.getKey()).getDepth() + 1;
+            for (long[] row : e.getValue()) {
+                assertEquals(pathLength, row.length);
+                long total = java.util.Arrays.stream(row).sum();
+                assertEquals(total, row[0]);
+                if (e.getKey().equals(dataA)) {
+                    totalsA.add(total);
+                } else {
+                    assertEquals(kmersB1, total);
+                }
+            }
+        }
+        assertEquals(2, rows.get(dataA).length);
+        assertEquals(1, rows.get(dataB).length);
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList(kmersA1, kmersA2)), totalsA);
+
+        // Cleaning removes all three entries.
+        maker.getGoal(GDistGoalKey.GD_DB).clean();
+        for (String entry : new String[] { GDistDBFile.ENTRY, GDistDBFile.PARTS_ENTRY, GDistDBFile.ROWS_ENTRY }) {
+            assertFalse(entry, GDistDBFile.has(dbFile, entry));
+        }
+        maker.dumpAll();
+    }
+
+    @Test
+    public void testConfiguredOff() throws IOException {
+        File base = setUp("gdo", false);
+        GDistProject project = new GDistProject(new GSCommon(base), "gdo", null, null,
+                null, null, null, null, null, null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        project.initConfigParam(GDistConfigKey.GD_TOPIC_ROWS, false);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+        maker.getGoal(GDistGoalKey.GD_DB).make();
+        File dbFile = project.getDBFile();
+        assertTrue(GDistDBFile.has(dbFile, GDistDBFile.ENTRY));
+        assertTrue(GDistDBFile.has(dbFile, GDistDBFile.PARTS_ENTRY));
+        assertFalse(GDistDBFile.has(dbFile, GDistDBFile.ROWS_ENTRY));
+        maker.dumpAll();
+
+        // With the positions off as well, gddb has nothing to do.
+        GDistProject none = new GDistProject(new GSCommon(base), "gdo", null, null,
+                null, null, null, null, null, null, null, false);
+        none.initConfigParam(GSConfigKey.THREADS, 0);
+        none.initConfigParam(GDistConfigKey.GD_TOPIC_ROWS, false);
+        none.initConfigParam(GDistConfigKey.GD_POSITIONS, false);
+        GDistMaker<GDistProject> noneMaker = new GDistMaker<>(none);
+        noneMaker.getGoal(GDistGoalKey.GD_DB).clean();
+        assertTrue(noneMaker.getGoal(GDistGoalKey.GD_DB).isMade());
+        noneMaker.getGoal(GDistGoalKey.GD_DB).make();
+        assertTrue(dbFile.exists());
+        for (String entry : new String[] { GDistDBFile.ENTRY, GDistDBFile.PARTS_ENTRY, GDistDBFile.ROWS_ENTRY }) {
+            assertFalse(entry, GDistDBFile.has(dbFile, entry));
+        }
+        noneMaker.dumpAll();
     }
 
     @Test
@@ -261,6 +356,88 @@ public class GDistEndToEndTest {
         maker.dumpAll();
     }
 
+    // The non-empty values of a column of the CSV file a goal wrote, by tax id.
+    private static Map<String, String> column(File base, String project, String goal, String name) throws IOException {
+        File csv = null;
+        for (File f : new File(base, "projects/" + project + "/csv").listFiles()) {
+            if (f.getName().startsWith(project + "_" + goal) && f.getName().endsWith(".csv")) {
+                csv = f;
+            }
+        }
+        assertNotNull("CSV file of " + goal, csv);
+        List<String> lines = Files.readAllLines(csv.toPath());
+        List<String> head = java.util.Arrays.asList(lines.get(0).split(";", -1));
+        int taxid = head.indexOf("taxid");
+        int column = head.indexOf(name);
+        assertTrue(name, column >= 0);
+        Map<String, String> res = new java.util.HashMap<>();
+        for (String line : lines.subList(1, lines.size())) {
+            String[] cells = line.split(";", -1);
+            if (cells.length > column && !cells[column].isEmpty()) {
+                res.put(cells[taxid], cells[column]);
+            }
+        }
+        return res;
+    }
+
+    @Test
+    public void testSpeciesEvoDistance() throws IOException {
+        speciesEvoDistance("gde", false);
+    }
+
+    // With parallelDbMatching=true the matcher counts the hits in a vector of its own and leaves the
+    // database alone; the estimate must not change.
+    @Test
+    public void testSpeciesEvoDistanceParallel() throws IOException {
+        String[] inStore = speciesEvoDistance("gds", false);
+        String[] own = speciesEvoDistance("gdp", true);
+        assertEquals(java.util.Arrays.asList(inStore), java.util.Arrays.asList(own));
+    }
+
+    // Matches reads tiling a1 and checks the distance of species A; returns its three columns.
+    private String[] speciesEvoDistance(String name, boolean parallel) throws IOException {
+        File base = setUp(name, false);
+        // Reads every 20 bases over both contigs of a1: each of its k-mers is hit several times.
+        int[] starts1 = new int[(a1c1.length() - 150) / 20 + 1];
+        for (int i = 0; i < starts1.length; i++) {
+            starts1[i] = 20 * i;
+        }
+        int[] starts2 = new int[(a1c2.length() - 150) / 20 + 1];
+        for (int i = 0; i < starts2.length; i++) {
+            starts2[i] = 20 * i;
+        }
+        File reads = fastq(base, starts1, starts2);
+        GDistProject project = new GDistProject(new GSCommon(base), name, null, new String[] { reads.getCanonicalPath() },
+                null, null, null, null, null, null, null, false);
+        project.initConfigParam(GSConfigKey.THREADS, 0);
+        project.initConfigParam(GSConfigKey.KMER_HIT_COUNTER_BITS, 2);
+        project.initConfigParam(GSConfigKey.PARALLEL_DB_MATCHING, parallel);
+        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
+        maker.getGoal(GDistGoalKey.GD_MATCH).make();
+        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
+        String dataA = child(db.getTaxTree(), A, Rank.DATA, null).getTaxId();
+
+        // The species genome is a1, at A's data node; the sample is a1 itself, so its distance is nought.
+        assertEquals(dataA, column(base, name, "gdmatch", "species genome").get(A));
+        String[] distance = {
+                column(base, name, "gdmatch", "species evo distance").get(A),
+                column(base, name, "gdmatch", "species evo distance low").get(A),
+                column(base, name, "gdmatch", "species evo distance high").get(A) };
+        assertEquals(0, Double.parseDouble(distance[0]), 1e-4);
+        assertTrue(distance[2], Double.parseDouble(distance[2]) < 0.01);
+        // B has no reads and no distance.
+        assertNull(column(base, name, "gdmatch", "species evo distance").get(B));
+
+        // The database information names the species genomes too.
+        maker.getGoal(GDistGoalKey.GD_DBINFO).make();
+        Map<String, String> sources = column(base, name, "gddbinfo", "species genome");
+        assertEquals(dataA, sources.get(A));
+        assertEquals(child(db.getTaxTree(), B, Rank.DATA, null).getTaxId(), sources.get(B));
+        assertEquals(2, sources.size());
+        maker.dumpAll();
+        return distance;
+    }
+
     // The non-empty values of the distribution column of the CSV file a match goal wrote, by tax id.
     private static Map<String, String> distributions(File base, String project, String goal) throws IOException {
         File csv = null;
@@ -274,13 +451,34 @@ public class GDistEndToEndTest {
         List<String> head = java.util.Arrays.asList(lines.get(0).split(";", -1));
         int taxid = head.indexOf("taxid");
         int column = head.indexOf("genome distribution");
-        assertEquals("last column", head.size() - 2, column);
+        int ratio = head.indexOf("genome distribution entropy ratio");
+        int pValue = head.indexOf("genome distribution p-value");
+        int rho = head.indexOf("genome distribution rho");
+        assertEquals(head.size() - 9, column);
+        assertEquals(head.size() - 8, ratio);
+        assertEquals(head.size() - 7, pValue);
+        assertEquals(head.size() - 6, rho);
+        assertEquals(head.size() - 5, head.indexOf("species genome"));
+        assertEquals(head.size() - 4, head.indexOf("species evo distance"));
+        assertEquals(head.size() - 3, head.indexOf("species evo distance low"));
+        assertEquals(head.size() - 2, head.indexOf("species evo distance high"));
         Map<String, String> res = new java.util.HashMap<>();
         for (String line : lines.subList(1, lines.size())) {
             String[] cells = line.split(";", -1);
             assertEquals(line, head.size(), cells.length);
             if (!cells[column].isEmpty()) {
                 res.put(cells[taxid], cells[column]);
+                // A node with a histogram has k-mers with a part, so its entropy ratio is defined.
+                double r = Double.parseDouble(cells[ratio]);
+                assertTrue(line, r > 0 && r < 1.5);
+                double h = Double.parseDouble(cells[rho]);
+                assertTrue(line, h > 0 && h <= 1.0000001);
+                if (!cells[pValue].isEmpty()) {
+                    double p = Double.parseDouble(cells[pValue]);
+                    assertTrue(line, p >= 0 && p <= 1);
+                }
+            } else {
+                assertTrue(line, cells[ratio].isEmpty() && cells[pValue].isEmpty() && cells[rho].isEmpty());
             }
         }
         return res;
@@ -348,6 +546,9 @@ public class GDistEndToEndTest {
         maker.getGoal(GDistGoalKey.GDFT_MATCH).make();
         Map<String, String> gd = distributions(base, "gdf", "gdmatch");
         Map<String, String> gdft = distributions(base, "gdf", "gdftmatch");
+        // The sources are taken over with the positions.
+        assertEquals(GDistDBFile.readData(dbFile, true, false).getSources(),
+                GDistDBFile.readData(ftDBFile, true, false).getSources());
         assertEquals(1, gd.size());
         assertEquals(gd, gdft);
         maker.dumpAll();
@@ -356,8 +557,14 @@ public class GDistEndToEndTest {
     @Test
     public void testGenomeNodes() throws IOException {
         File base = setUp("gdg", true);
-        GDistProject project = new GDistProject(new GSCommon(base), "gdg", null, null, null, null, null, null, null,
-                null, null, false);
+        // a2 shares 500 bases with contig 1 of a1. With a genome node each, the k-mers of those bases end
+        // up at the species, where nothing of them would be left to measure at a genome node.
+        String shared = a1c1.substring(500, 1000);
+        write(new File(base, "projects/gdg/fasta/a2.fa"), ">" + A2 + " a2\n" + a2 + shared + "\n");
+        int[] starts1 = { 0, 600, 700, 2800 };
+        File reads = fastq(base, starts1, new int[0]);
+        GDistProject project = new GDistProject(new GSCommon(base), "gdg", null, new String[] { reads.getCanonicalPath() },
+                null, null, null, null, null, null, null, false);
         project.initConfigParam(GSConfigKey.THREADS, 0);
         GDistMaker<GDistProject> maker = new GDistMaker<>(project);
         maker.getGoal(GDistGoalKey.GD_DB).make();
@@ -365,19 +572,61 @@ public class GDistEndToEndTest {
         Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
         KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();
         SmallTaxTree tree = db.getTaxTree();
-        // Every genome node defines positions of its own, the shorter genome of A as well.
-        // Positions and lengths in bases.
-        long l1 = a1c1.length();
-        long length = l1 + a1c2.length();
+        SmallTaxTree.SmallTaxIdNode species = tree.getNodeByTaxId(A);
         SmallTaxTree.SmallTaxIdNode genomeA1 = store.getLong(kmer(a1c1, 0), null);
         SmallTaxTree.SmallTaxIdNode genomeA2 = store.getLong(kmer(a2, 0), null);
         assertEquals(Rank.GENOME.ordinal(), genomeA1.getRankOrdinal());
         assertEquals(Rank.GENOME.ordinal(), genomeA2.getRankOrdinal());
         assertTrue(genomeA1 != genomeA2);
-        assertParts(store, positions, a1c1, 0, length, genomeA1);
-        assertParts(store, positions, a1c2, l1, length, genomeA1);
-        assertParts(store, positions, a2, 0, a2.length(), genomeA2);
         assertNull(child(tree, A, Rank.DATA, null));
+        // One genome per species defines the positions, a1 as the longer one; every k-mer of it held at
+        // the species or below gets its part, those shared with a2 at the species included.
+        long l1 = a1c1.length();
+        long length = l1 + a1c2.length();
+        long[] index = new long[1];
+        int atSpecies = 0;
+        for (int i = 0; i + K <= a1c1.length(); i++) {
+            SmallTaxTree.SmallTaxIdNode stored = store.getLong(kmer(a1c1, i), index);
+            assertTrue("k-mer " + i, stored == genomeA1 || stored == species);
+            if (stored == species) {
+                atSpecies++;
+            }
+            assertEquals("k-mer " + i, GDistPositions.bin(i, length, BINS) + 1, positions.get(index[0]));
+        }
+        // The k-mers of a1 that a2 has as well: those of the shared bases, and by chance one at its start.
+        String a2Full = a2 + shared;
+        java.util.Set<Long> inA2 = new java.util.HashSet<>();
+        for (int i = 0; i + K <= a2Full.length(); i++) {
+            inA2.add(kmer(a2Full, i));
+        }
+        int expectedAtSpecies = 0;
+        for (int i = 0; i + K <= a1c1.length(); i++) {
+            if (inA2.contains(kmer(a1c1, i))) {
+                expectedAtSpecies++;
+            }
+        }
+        assertTrue(expectedAtSpecies >= shared.length() - K + 1);
+        assertEquals(expectedAtSpecies, atSpecies);
+        // With genome nodes the source is the genome itself.
+        assertEquals(genomeA1.getTaxId(),
+                GDistDBFile.readData(project.getDBFile(), true, false).getSources().get(A));
+        assertParts(store, positions, a1c2, l1, length, genomeA1);
+        // a2's own k-mers get none.
+        assertNoParts(store, positions, a2);
+
+        // The reads from the shared bases have all their k-mers at the species and count there too.
+        maker.getGoal(GDistGoalKey.GD_MATCH).make();
+        Map<String, String> distributions = distributions(base, "gdg", "gdmatch");
+        assertEquals(distributions.toString(), 1, distributions.size());
+        long[] expected = new long[BINS];
+        for (int s : starts1) {
+            expected[GDistPositions.bin(s, length, BINS)]++;
+        }
+        StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < BINS; i++) {
+            b.append(i > 0 ? "," : "").append(expected[i]);
+        }
+        assertEquals(b.append(']').toString(), distributions.get(A));
         maker.dumpAll();
     }
 }

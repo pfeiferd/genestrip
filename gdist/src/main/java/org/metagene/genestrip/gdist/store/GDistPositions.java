@@ -25,11 +25,18 @@
 package org.metagene.genestrip.gdist.store;
 
 import java.io.Serializable;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.metagene.genestrip.store.KMerStore;
+import org.metagene.genestrip.tax.Rank;
+import org.metagene.genestrip.tax.SmallTaxTree;
 
 /**
  * For every k-mer of a database's store, by its store index, the part of its genome it lies in: one
- * byte per stored k-mer, {@link #NONE} if it has no position (it is not stored at a data or genome
- * node, or not in the genome that defines the positions), {@code 1..bins} for part {@code 0..bins-1},
+ * byte per stored k-mer, {@link #NONE} if it has no position (it is not stored at or below a node the
+ * genome distribution is measured at, see {@link #anchor}, or not in the genome laid out for that node),
+ * {@code 1..bins} for part {@code 0..bins-1},
  * and {@link #AMBIGUOUS} if it lies in more than one part of its genome.
  * <p>
  * The bytes are held in buckets of {@code 2^27}, since a store can hold more k-mers than an array has
@@ -153,6 +160,63 @@ public class GDistPositions implements Serializable {
     public static int bin(long position, long length, int bins) {
         int bin = (int) (position * bins / length);
         return Math.max(0, Math.min(bins - 1, bin));
+    }
+
+    /**
+     * Returns the node a node's k-mers are measured at: its ancestor of the given rank, the node itself
+     * if it has that rank, or, for a data or genome node without one, the node itself.
+     *
+     * @param node the node
+     * @param rank the rank the genome distribution is measured at
+     * @return the node, or {@code null} if the node is above the rank or beside it
+     */
+    public static SmallTaxTree.SmallTaxIdNode anchor(SmallTaxTree.SmallTaxIdNode node, Rank rank) {
+        for (SmallTaxTree.SmallTaxIdNode n = node; n != null; n = n.getParent()) {
+            if (n.getRankOrdinal() == rank.ordinal()) {
+                return n;
+            }
+        }
+        int r = node.getRankOrdinal();
+        return r == Rank.DATA.ordinal() || r == Rank.GENOME.ordinal() ? node : null;
+    }
+
+    /**
+     * Counts, in one pass over the store, the k-mers with a part per node they are measured at (see
+     * {@link #anchor}) and part. A read counts in the part of one of its k-mers there, so these counts
+     * are what the node's histogram should follow if the reads come evenly from the whole genome.
+     *
+     * @param store the store these positions are for
+     * @param rank  the rank the genome distribution is measured at
+     * @return per tax id of such a node, the k-mers per part
+     */
+    public Map<String, long[]> countKMersPerPart(KMerStore<SmallTaxTree.SmallTaxIdNode> store, Rank rank) {
+        if (store.getEntries() != entries) {
+            throw new IllegalStateException("The positions are for " + entries + " k-mers, the store has "
+                    + store.getEntries() + ".");
+        }
+        long[][] perIndex = new long[store.getNValues()][];
+        store.visit((s, kmer, index, pos) -> {
+            int value = get(pos);
+            if (value != NONE && value != AMBIGUOUS) {
+                long[] counts = perIndex[index];
+                if (counts == null) {
+                    counts = perIndex[index] = new long[bins];
+                }
+                counts[value - 1]++;
+            }
+        });
+        Map<String, long[]> res = new HashMap<>();
+        for (int i = 0; i < perIndex.length; i++) {
+            SmallTaxTree.SmallTaxIdNode node = perIndex[i] == null ? null : store.getValueForIndex(i);
+            SmallTaxTree.SmallTaxIdNode at = node == null ? null : anchor(node, rank);
+            if (at != null) {
+                long[] counts = res.computeIfAbsent(at.getTaxId(), t -> new long[bins]);
+                for (int b = 0; b < bins; b++) {
+                    counts[b] += perIndex[i][b];
+                }
+            }
+        }
+        return res;
     }
 
     /**

@@ -25,9 +25,12 @@
 package org.metagene.genestrip.gdist.goals;
 
 import org.metagene.genestrip.ExecutionContext;
+import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
+import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.match.GDistCounter;
 import org.metagene.genestrip.gdist.match.GDistCountsPerTaxid;
+import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.goals.MatchResultGoal;
 import org.metagene.genestrip.io.StreamingResourceStream;
@@ -36,8 +39,10 @@ import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.CountsPerTaxid;
 import org.metagene.genestrip.match.FastqKMerMatcher;
+import org.metagene.genestrip.match.SharedFractionEstimator;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
+import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
 
 import java.util.Map;
@@ -49,37 +54,61 @@ import java.util.Map;
  * @param <P> the project type
  */
 public class GDistMatchResultGoal<P extends GSProject> extends MatchResultGoal<P> {
-    private final ObjectGoal<GDistPositions, P> positionsGoal;
+    private final ObjectGoal<GDistData, P> dataGoal;
+    private final Rank rank;
     private GDistPositions positions;
+    // Per tax id of a data or genome node, the k-mers stored at it per part of its genome.
+    private Map<String, long[]> kmersPerPart;
 
     /**
      * Creates the goal; see {@link MatchResultGoal#MatchResultGoal}.
      *
-     * @param positionsGoal the goal loading the positions of the database
+     * @param dataGoal the goal loading the positions and the k-mers per part of the database
      */
     @SafeVarargs
     public GDistMatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                                 ObjectGoal<Database, P> storeGoal, ExecutionContext bundle,
-                                ObjectGoal<GDistPositions, P> positionsGoal, Goal<P>... deps) {
-        super(project, key, fastqMapGoal, storeGoal, bundle, Goal.append(deps, positionsGoal));
-        this.positionsGoal = positionsGoal;
+                                ObjectGoal<GDistData, P> dataGoal, Goal<P>... deps) {
+        super(project, key, fastqMapGoal, storeGoal, bundle, Goal.append(deps, dataGoal));
+        this.dataGoal = dataGoal;
+        rank = (Rank) project.configValue(GDistConfigKey.GD_RANK);
     }
 
     // The positions are needed from the first read on, and by the counts of every tax id.
     @Override
     protected FastqKMerMatcher createMatcher(KMerStore<SmallTaxTree.SmallTaxIdNode> store, SmallTaxTree taxTree,
                                              ExecutionContext bundle, boolean withProbs, String dbMD5) {
-        positions = positionsGoal.get();
+        GDistData data = dataGoal.get();
+        positions = data.getPositions();
         if (positions.getEntries() != store.getEntries()) {
             throw new IllegalStateException("The positions are for " + positions.getEntries()
                     + " k-mers, the database has " + store.getEntries() + ".");
         }
-        setAfterMatchCallback(new GDistCounter(positions));
-        return super.createMatcher(store, taxTree, bundle, withProbs, dbMD5);
+        kmersPerPart = data.getKMersPerPart();
+        if (kmersPerPart == null) {
+            // A database file from before the k-mers per part were stored with the positions.
+            long start = System.currentTimeMillis();
+            kmersPerPart = positions.countKMersPerPart(store, rank);
+            if (getLogger().isInfoEnabled()) {
+                getLogger().info("Counted the k-mers per part of the genome for " + kmersPerPart.size()
+                        + " nodes in " + (System.currentTimeMillis() - start) / 1000 + " s.");
+            }
+        }
+        GDistCounter counter = new GDistCounter(positions, store, taxTree, rank, data.getSources(),
+                new SharedFractionEstimator(store.getK(), doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)));
+        setAfterMatchCallback(counter);
+        FastqKMerMatcher matcher = super.createMatcher(store, taxTree, bundle, withProbs, dbMD5);
+        // The counter looks for the first k-mer of a read that has a part, not only at its deepest one,
+        // and reads the matcher's hits once a key is done.
+        matcher.setRecordKMers(true);
+        counter.setMatcher(matcher);
+        return matcher;
     }
 
     @Override
     protected CountsPerTaxid createCountsPerTaxid(int level, String taxid, int maxReadSizeBytes) {
-        return new GDistCountsPerTaxid(level, taxid, maxReadSizeBytes, positions.getBins());
+        GDistCountsPerTaxid counts = new GDistCountsPerTaxid(level, taxid, maxReadSizeBytes, positions.getBins());
+        counts.setExpected(kmersPerPart == null ? null : kmersPerPart.get(taxid));
+        return counts;
     }
 }

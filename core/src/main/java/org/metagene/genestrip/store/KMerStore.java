@@ -354,6 +354,31 @@ public interface KMerStore<V extends Serializable> extends Serializable {
 	 *
 	 * @param <V> the value type of the visited store
 	 */
+	public interface HitVisitor {
+		/**
+		 * Called for each stored entry during {@link KMerStore#visitHits(HitVisitor)}.
+		 *
+		 * @param index   the store index of the entry's value
+		 * @param pos     the storage position of the entry
+		 * @param counter how often the entry was hit: {@code 0..3} while hits are counted, {@code 0} or
+		 *                {@code 1} while entries are only marked
+		 */
+		public void next(int index, long pos, int counter);
+	}
+
+	/**
+	 * Visits every stored entry with its hit counter: the two-bit counter while hits are counted
+	 * ({@link #setCountHits(boolean)}), the visited mark as {@code 0} or {@code 1} while entries are only
+	 * marked ({@link #setMarkVisited(boolean)}). For a caller that needs the hits of a subset of the
+	 * k-mers rather than their sums per value.
+	 *
+	 * @param visitor the visitor
+	 * @throws UnsupportedOperationException if the store does not mark or count hits in its entries
+	 */
+	public default void visitHits(HitVisitor visitor) {
+		throw new UnsupportedOperationException("This store does not keep hits in its entries.");
+	}
+
 	public interface IndexedKMerStoreVisitor<V extends Serializable> {
 		/**
 		 * Called for each stored entry during a {@link KMerStore#visit(IndexedKMerStoreVisitor)}.

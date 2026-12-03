@@ -24,17 +24,18 @@
  */
 package org.metagene.genestrip.gdist;
 
-import org.metagene.genestrip.gdist.store.GDistPositions;
+import org.metagene.genestrip.gdist.store.GDistData;
+import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FinerTreeMaker;
+import org.metagene.genestrip.gdist.goals.GDistComputeGoal;
+import org.metagene.genestrip.gdist.goals.GDistDBInfoGoal;
 import org.metagene.genestrip.gdist.goals.GDistLayoutGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchResultGoal;
-import org.metagene.genestrip.gdist.goals.GDistPositionsGoal;
 import org.metagene.genestrip.gdist.goals.LoadGDistGoal;
 import org.metagene.genestrip.gdist.goals.StoreGDistGoal;
-import org.metagene.genestrip.gdist.goals.TakeOverGDistGoal;
 import org.metagene.genestrip.goals.FastqDownloadsGoal;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.io.StreamingResourceStream;
@@ -91,39 +92,50 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 accessionMapGoal, loadDBGoal, assemblyMetaGoal, taxTreeGoal);
         registerGoal(layoutGoal);
 
-        GDistPositionsGoal<P> positionsGoal = new GDistPositionsGoal<>(project, GDistGoalKey.GD_POSITIONS,
+        // One pass over the genomes, for the positions, the rows of the topic model or both, as configured.
+        FileGoal<P> dbFileGoal = (FileGoal<P>) getGoal(GSGoalKey.DB);
+        File dbFile = project.getDBPath() == null ? dbFileGoal.getFile() : new File(project.getDBPath());
+        GDistComputeGoal<P> computeGoal = new GDistComputeGoal<>(project, GDistGoalKey.GD_COMPUTE,
                 getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
-                accessionMapGoal, loadDBGoal, layoutGoal, taxTreeGoal);
-        registerGoal(positionsGoal);
+                accessionMapGoal, loadDBGoal, layoutGoal, assemblyMetaGoal, dbFile, null, taxTreeGoal);
+        registerGoal(computeGoal);
 
         StoreGDistGoal<P> gdDBGoal = createDBAndMatchGoals(GDistGoalKey.GD_DB, GDistGoalKey.LOAD_GD,
-                GDistGoalKey.GD_MATCHRES, GDistGoalKey.GD_MATCH, loadDBGoal, (FileGoal<P>) getGoal(GSGoalKey.DB),
-                positionsGoal);
+                GDistGoalKey.GD_MATCHRES, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, dbFileGoal,
+                computeGoal);
 
         // The FT update keeps every k-mer at its store index, so the positions of the database of
         // Genestrip serve the FT database as well: taken from its file if they are there, computed on it
-        // otherwise.
+        // otherwise. The k-mers per part and the rows are computed on the FT database, whose update moves
+        // k-mers to other nodes.
         ObjectGoal<Database, P> loadFTDBGoal = (ObjectGoal<Database, P>) getGoal(FTGoalKey.LOAD_FTDB);
-        TakeOverGDistGoal<P> takeOverGoal = new TakeOverGDistGoal<>(project, GDistGoalKey.GDFT_TAKEOVER,
-                gdDBGoal.getFile(), loadFTDBGoal, positionsGoal);
-        registerGoal(takeOverGoal);
+        GDistComputeGoal<P> ftComputeGoal = new GDistComputeGoal<>(project, GDistGoalKey.GDFT_COMPUTE,
+                getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
+                accessionMapGoal, loadFTDBGoal, layoutGoal, assemblyMetaGoal, gdDBGoal.getFile(), computeGoal,
+                taxTreeGoal);
+        registerGoal(ftComputeGoal);
         createDBAndMatchGoals(GDistGoalKey.GDFT_DB, GDistGoalKey.LOAD_GDFT, GDistGoalKey.GDFT_MATCHRES,
-                GDistGoalKey.GDFT_MATCH, loadFTDBGoal, (FileGoal<P>) getGoal(FTGoalKey.FTDB), takeOverGoal);
+                GDistGoalKey.GDFT_MATCH, GDistGoalKey.GDFT_DBINFO, loadFTDBGoal, (FileGoal<P>) getGoal(FTGoalKey.FTDB),
+                ftComputeGoal);
     }
 
-    // The goals that add the positions to a database file, load them from it and match with them.
+    // The goals that add what the pass computed to a database file, load the positions from it and match with them.
     private StoreGDistGoal<P> createDBAndMatchGoals(GDistGoalKey dbKey, GDistGoalKey loadKey,
                                                     GDistGoalKey matchResKey, GDistGoalKey matchKey,
+                                                    GDistGoalKey dbInfoKey,
                                                     ObjectGoal<Database, P> loadDBGoal, FileGoal<P> dbFileGoal,
-                                                    ObjectGoal<GDistPositions, P> positionsGoal) {
+                                                    ObjectGoal<GDistData, P> computeGoal) {
         P project = getProject();
         Goal<P> setupGoal = getGoal(FTGoalKey.FTSETUP);
 
-        StoreGDistGoal<P> storeGoal = new StoreGDistGoal<>(project, dbKey, dbFileGoal, positionsGoal);
+        StoreGDistGoal<P> storeGoal = new StoreGDistGoal<>(project, dbKey, dbFileGoal, computeGoal);
         registerGoal(storeGoal);
 
         LoadGDistGoal<P> loadGoal = new LoadGDistGoal<>(project, loadKey, storeGoal);
         registerGoal(loadGoal);
+
+        registerGoal(new GDistDBInfoGoal<>(project, dbInfoKey,
+                project.getOutputFile(dbInfoKey.getName(), GSFileType.CSV, false), loadDBGoal, loadGoal, setupGoal));
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = (ObjectGoal<Map<String, StreamingResourceStream>, P>) getGoal(GSGoalKey.FASTQ_MAP_TRANSFORM);
         FastqDownloadsGoal<P> fastqDownloadsGoal = (FastqDownloadsGoal<P>) getGoal(GSGoalKey.FASTQ_DOWNLOAD);

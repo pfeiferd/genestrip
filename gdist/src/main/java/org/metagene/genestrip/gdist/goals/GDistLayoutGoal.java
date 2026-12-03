@@ -28,6 +28,7 @@ import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.gdist.store.GDistLayout;
+import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
@@ -47,8 +48,6 @@ import org.metagene.genestrip.tax.TaxTree;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,9 +55,9 @@ import java.util.Set;
 
 /**
  * The first pass of gdist: counts the bases of every contig of a data or genome node and lays out, per
- * genome that defines positions, where its contigs start. A genome node's genome is laid out; of a data
- * node's genomes its reference genome, and where it has none among them the longest. The k-mers of the
- * others get no position.
+ * node the genome distribution is measured at ({@code gd.rank}, see {@link GDistPositions#anchor}), one
+ * genome and where its contigs start: the reference genome among the genomes at or below the node, and
+ * where it has none among them the longest. The k-mers of the others get no position.
  * <p>
  * Which genome is a reference is read off RefSeq's assembly summary, as for
  * {@code refseq.genomesOnly=preferRefFirst}: a complete assembly through {@link AssemblyInfo#isReference()},
@@ -92,33 +91,57 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
     private AccessionTrie<AssemblyInfo> assemblies;
     private ReferenceGenomes references;
 
-    /** A contig as counted. */
-    private static final class Contig {
-        final String accession;
+    // All contigs counted, by accession: the threads share it, a contig met twice counts once, and its
+    // order is that of the accessions. After the layout the same contigs are the places.
+    private AccessionTrie<GDistLayout.Place> contigs;
+    // One key per genome key in a header, and one per assembly, so that a contig's genome is told
+    // without making a string of it. Apart, so that an assembly and a genome key never meet.
+    private AccessionTrie<GenomeKey> genomeKeys;
+    private AccessionTrie<GenomeKey> assemblyKeys;
+    // The genome of a contig whose node is its genome - a genome node, or a taxon with one genome only -
+    // where no assembly tells it: one key per node, by position, made when first needed.
+    private GenomeKey[] leafKeys;
+
+    /** What tells a genome apart at its node; two keys are the same genome only if they are one object. */
+    private static final class GenomeKey {
+    }
+
+    /** A contig as counted, and once laid out, its place. */
+    private static final class Contig extends GDistLayout.Place {
         final int leafPos;
-        final String genomeKey;
+        final int anchorPos;
+        // The contig's genome: the key of its assembly, of its node, or of its genome key.
+        final GenomeKey genome;
         final boolean reference;
         long bases;
 
-        Contig(String accession, int leafPos, String genomeKey, boolean reference) {
-            this.accession = accession;
+        Contig(int leafPos, int anchorPos, GenomeKey genome, boolean reference) {
             this.leafPos = leafPos;
-            this.genomeKey = genomeKey;
+            this.anchorPos = anchorPos;
+            this.genome = genome;
             this.reference = reference;
+        }
+
+        void layOut(long offset, long length) {
+            place(anchorPos, offset, length);
         }
     }
 
     /** A genome: the contigs of one node with one genome key. */
     private static final class Genome implements Comparable<Genome> {
         final int leafPos;
-        final String key;
+        final int anchorPos;
+        // The position of its first contig in the order of the accessions, for a choice that does not
+        // depend on the reading order.
+        final int order;
         final List<Contig> contigs = new ArrayList<>();
         long length;
         boolean reference;
 
-        Genome(int leafPos, String key) {
+        Genome(int leafPos, int anchorPos, int order) {
             this.leafPos = leafPos;
-            this.key = key;
+            this.anchorPos = anchorPos;
+            this.order = order;
         }
 
         void add(Contig contig) {
@@ -127,29 +150,15 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
             reference |= contig.reference;
         }
 
-        // A reference genome first, then the longer genome; on a tie the smaller key, so that the
-        // choice does not depend on the reading order.
+        // A reference genome first, then the longer genome; on a tie the one first in the order of the
+        // accessions.
         @Override
         public int compareTo(Genome other) {
             if (reference != other.reference) {
                 return reference ? -1 : 1;
             }
             int c = Long.compare(other.length, length);
-            return c != 0 ? c : key.compareTo(other.key);
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (!(o instanceof Genome)) {
-                return false;
-            }
-            Genome g = (Genome) o;
-            return leafPos == g.leafPos && key.equals(g.key);
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * leafPos + key.hashCode();
+            return c != 0 ? c : Integer.compare(order, other.order);
         }
     }
 
@@ -158,23 +167,37 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
         try {
             prepare();
             readReferences();
+            contigs = new AccessionTrie<>();
+            genomeKeys = newKeyTrie();
+            assemblyKeys = newKeyTrie();
+            leafKeys = new GenomeKey[nodeCount];
             readFastas();
-            Map<String, Contig> contigs = new HashMap<>();
-            for (GenomeStoreReader reader : readers) {
-                // A contig met twice, in two files, counts once.
-                for (Map.Entry<String, Contig> e : ((CountingReader) reader).contigs.entrySet()) {
-                    contigs.merge(e.getKey(), e.getValue(), (a, b) -> a.bases >= b.bases ? a : b);
-                }
-            }
-            set(layout(contigs.values()));
+            List<GDistLayout.Place> counted = new ArrayList<>();
+            // In the order of the accessions.
+            contigs.collect(counted);
+            set(layout(counted));
             if (getLogger().isInfoEnabled()) {
-                getLogger().info(get().toString() + " (out of " + contigs.size() + " contigs read)");
+                getLogger().info(get().toString() + " (out of " + counted.size() + " contigs read)");
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
+            contigs = null;
+            genomeKeys = null;
+            assemblyKeys = null;
+            leafKeys = null;
             releaseAfterPass();
         }
+    }
+
+    // A trie that makes a new key for a key it has not met.
+    private static AccessionTrie<GenomeKey> newKeyTrie() {
+        return new AccessionTrie<GenomeKey>() {
+            @Override
+            protected GenomeKey createInGet(byte[] seq, int start, int end, Object createContext) {
+                return new GenomeKey();
+            }
+        };
     }
 
     private void readReferences() throws IOException {
@@ -184,26 +207,33 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
             references = new ReferenceGenomes(summary);
         } else if (getLogger().isWarnEnabled()) {
             getLogger().warn("No assembly summary " + summary + ": no genome is known as a reference genome, "
-                    + "every data node is laid out by its longest genome.");
+                    + "every species is laid out by its longest genome, and the replicons of a complete assembly "
+                    + "- its chromosomes and plasmids - count as genomes of their own, so only the longest of "
+                    + "them is laid out.");
         }
     }
 
-    // Groups the contigs by genome, keeps per node one genome - for a genome node its only one, for a
-    // data node its reference genome or else the longest - and lays out its contigs in the order of
-    // their accessions.
-    private GDistLayout layout(Collection<Contig> contigs) {
-        Map<Genome, Genome> genomes = new HashMap<>();
-        for (Contig contig : contigs) {
-            Genome genome = new Genome(contig.leafPos, contig.genomeKey);
-            genomes.computeIfAbsent(genome, g -> g).add(contig);
+    // Groups the contigs by genome, keeps per node the distribution is measured at one genome - the
+    // reference genome among those at or below it, or else the longest - and lays out its contigs in
+    // the order of their accessions, which is the order they come in. The genomes are grouped at that
+    // node and not at their leaves, so that a complete assembly whose replicons sit at genome nodes of
+    // their own is one genome; its source is the leaf of its first replicon.
+    private GDistLayout layout(List<GDistLayout.Place> counted) {
+        Map<GenomeKey, Genome> genomes = new HashMap<>();
+        for (int i = 0; i < counted.size(); i++) {
+            Contig contig = (Contig) counted.get(i);
+            int order = i;
+            genomes.computeIfAbsent(contig.genome, g -> new Genome(contig.leafPos, contig.anchorPos, order))
+                    .add(contig);
         }
         Map<Integer, Genome> kept = new HashMap<>();
         for (Genome genome : genomes.values()) {
-            kept.merge(genome.leafPos, genome, (a, b) -> a.compareTo(b) <= 0 ? a : b);
+            kept.merge(genome.anchorPos, genome, (x, y) -> x.compareTo(y) <= 0 ? x : y);
         }
-        Map<String, GDistLayout.Place> places = new HashMap<>();
         int count = 0;
+        int placed = 0;
         int referenceCount = 0;
+        Map<Integer, Integer> sources = new HashMap<>();
         for (Genome genome : kept.values()) {
             if (genome.length == 0) {
                 continue;
@@ -212,17 +242,18 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
             if (genome.reference) {
                 referenceCount++;
             }
-            genome.contigs.sort(Comparator.comparing(c -> c.accession));
+            sources.put(genome.anchorPos, genome.leafPos);
             long offset = 0;
             for (Contig contig : genome.contigs) {
-                places.put(contig.accession, new GDistLayout.Place(genome.leafPos, offset, genome.length));
+                contig.layOut(offset, genome.length);
                 offset += contig.bases;
+                placed++;
             }
         }
         if (getLogger().isInfoEnabled()) {
             getLogger().info("Laid out by their reference genome: " + referenceCount + " of " + count + " nodes.");
         }
-        return new GDistLayout(places, count);
+        return new GDistLayout(contigs, placed, count, sources);
     }
 
     @Override
@@ -231,8 +262,6 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
     }
 
     private class CountingReader extends GDistReader {
-        // Per reader, so that the threads do not contend; merged after the pass.
-        private final Map<String, Contig> contigs = new HashMap<>();
         private Contig current;
 
         CountingReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
@@ -242,24 +271,52 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
         @Override
         protected void contigStarted() {
             current = null;
-            if (contigLeaf != null && !contigs.containsKey(accession)) {
-                AssemblyInfo info = null;
-                if (assemblies != null) {
-                    int keyEnd = 1 + GenomeKeyTrie.genomeKeyLength(target, 1, accessionEnd);
-                    info = assemblies.get(target, 1, keyEnd);
+            if (contigLeaf != null && contigAnchor != null) {
+                // The trie is shared by the threads; a header is rare beside the lines of a contig.
+                synchronized (contigs) {
+                    if (contigs.get(target, 1, accessionEnd) == null) {
+                        current = newContig();
+                        contigs.set(target, 1, accessionEnd, current);
+                    }
                 }
-                boolean reference = (info != null && info.isReference())
-                        || (references != null && references.isReferenceDraft(target, 1, accessionEnd));
-                // A data node's complete assembly is one genome, chromosomes and plasmids together. The
-                // prefix keeps its key apart from the genome keys, which are accession prefixes.
-                String key = info != null && contigLeaf.getRankOrdinal() == Rank.DATA.ordinal()
-                        && !isOneGenomePerTaxon() ? "assembly:" + new String(info.getKey()) : genomeKey;
-                current = new Contig(accession, contigLeaf.getPosition(), key, reference);
-                contigs.put(accession, current);
-            } else {
-                // No data or genome node, or counted before: its k-mers are not needed.
+            }
+            if (current == null) {
+                // No data or genome node, or counted before: its bases are not needed.
                 skipContig();
             }
+        }
+
+        private GenomeKey leafKey(int pos) {
+            synchronized (leafKeys) {
+                GenomeKey key = leafKeys[pos];
+                if (key == null) {
+                    key = leafKeys[pos] = new GenomeKey();
+                }
+                return key;
+            }
+        }
+
+        // The contig in the header, with what tells its genome, made without a string.
+        private Contig newContig() {
+            int keyEnd = 1 + GenomeKeyTrie.genomeKeyLength(target, 1, accessionEnd);
+            AssemblyInfo info = assemblies == null ? null : assemblies.get(target, 1, keyEnd);
+            boolean reference = (info != null && info.isReference())
+                    || (references != null && references.isReferenceDraft(target, 1, accessionEnd));
+            GenomeKey genome;
+            if (isOneGenomePerTaxon()) {
+                // The taxon is the genome, all its chromosomes together.
+                genome = leafKey(contigLeaf.getPosition());
+            } else if (info != null) {
+                // A complete assembly is one genome, chromosomes and plasmids together, also where each
+                // replicon has a genome node of its own.
+                byte[] assembly = info.getKey();
+                genome = assemblyKeys.get(assembly, 0, assembly.length, Boolean.TRUE);
+            } else if (contigLeaf.getRankOrdinal() == Rank.GENOME.ordinal()) {
+                genome = leafKey(contigLeaf.getPosition());
+            } else {
+                genome = genomeKeys.get(target, 1, keyEnd, Boolean.TRUE);
+            }
+            return new Contig(contigLeaf.getPosition(), contigAnchor.getPosition(), genome, reference);
         }
 
         // The bases of a line are added up as they are, without the line end; no k-mers are formed.

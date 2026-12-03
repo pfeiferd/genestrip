@@ -20,7 +20,7 @@ The positions are determined in two passes over the genomes:
 1. `gdlayout` counts the bases per contig and lays out each genome: its contigs in the order of
    their accessions, each with its offset. The contigs of an assembly are spread over the release files
    and so over the reading threads, which is why the offsets do not follow the reading order.
-2. `gdpositions` reads the genomes again. A k-mer starting at base `i` of a contig lies at position
+2. `gdcompute` reads the genomes again. A k-mer starting at base `i` of a contig lies at position
    `offset + i` of its genome, which falls in part `position · bins / length`.
 
 ## The idea

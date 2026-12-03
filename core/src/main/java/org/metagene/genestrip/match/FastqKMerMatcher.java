@@ -159,6 +159,8 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
     protected int consumers;
 
     private AfterMatchCallback afterMatchCallback;
+    // Whether each read entry records the node and store index of every k-mer it found.
+    private boolean recordKMers;
 
     /**
      * Creates a matcher over the given database and taxonomy.
@@ -445,7 +447,10 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
 
         computeUniqueKmerCounts();
 
-        return new MatchingResult(kmerStore.getK(), taxid2Stats, dbMD5, totalReads, totalKMers, totalBPs);
+        MatchingResult result = new MatchingResult(kmerStore.getK(), taxid2Stats, dbMD5, totalReads, totalKMers, totalBPs);
+        // The parents the result adds are of this matcher's class of counts, as the matched ones are.
+        result.setCountsFactory((level, taxid) -> createCountsPerTaxid(level, taxid, 0));
+        return result;
     }
 
     /**
@@ -501,6 +506,42 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
      */
     protected void markOwn(long pos) {
         uniqueKmerBits.set(pos);
+    }
+
+    /**
+     * Visits every stored k-mer with how often the last run hit it, wherever this matcher kept that: in
+     * its own {@link #uniqueKmerBits} or in the database's entries. Valid after a run and until the next
+     * one starts; see {@link #isCountingHits()} for what the counter can reach.
+     *
+     * @param visitor the visitor
+     */
+    public void visitHits(KMerStore.HitVisitor visitor) {
+        if (uniqueKmerBits != null) {
+            kmerStore.visit((store, kmer, index, pos) -> visitor.next(index, pos, ownCounter(pos)));
+        } else {
+            kmerStore.visitHits(visitor);
+        }
+    }
+
+    /**
+     * Returns how often the k-mer at the given storage position was hit, as this matcher's own
+     * {@link #uniqueKmerBits} keep it: {@code 0} or {@code 1} here, as they are one bit per k-mer.
+     *
+     * @param pos the storage position
+     * @return the counter
+     */
+    protected int ownCounter(long pos) {
+        return uniqueKmerBits.get(pos) ? 1 : 0;
+    }
+
+    /**
+     * Returns whether the counters of {@link #visitHits} tell k-mers hit once and twice apart, or only
+     * whether a k-mer was hit at all.
+     *
+     * @return whether hits are counted
+     */
+    public boolean isCountingHits() {
+        return false;
     }
 
     /**
@@ -577,6 +618,18 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
     }
 
     /**
+     * Sets whether every read entry records the node and store index of each of its k-mers the store
+     * holds ({@link MatcherReadEntry#kmerNodes}, {@link MatcherReadEntry#kmerPos}), for an
+     * {@link AfterMatchCallback} that needs more of a read than its class. Off by default, as it costs a
+     * store per found k-mer.
+     *
+     * @param recordKMers whether to record the k-mers
+     */
+    public void setRecordKMers(boolean recordKMers) {
+        this.recordKMers = recordKMers;
+    }
+
+    /**
      * Called after a read has been matched: writes the read to the filtered output if it
      * matched, and appends its Kraken-style line to the output stream when applicable.
      *
@@ -623,6 +676,7 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         boolean found = false;
         entry.deepestNode = null;
         entry.deepestCounts = null;
+        entry.kmerCount = 0;
         int prints = 0;
         int readTaxErrorCount = taxTree == null ? -1 : 0;
 
@@ -630,6 +684,10 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         int max = entry.readSize - k + 1;
         // Loop-invariant per read: hoisted out of the per-error-k-mer threshold check in the loop.
         double maxReadTaxErrorCountTimesMax = maxReadTaxErrorCount * max;
+        if (recordKMers && (entry.kmerNodes == null || entry.kmerNodes.length < max)) {
+            entry.kmerNodes = new SmallTaxIdNode[Math.max(max, 1)];
+            entry.kmerPos = new long[Math.max(max, 1)];
+        }
         SmallTaxIdNode lastTaxid = null;
         int contigLen = 0;
         CountsPerTaxid stats = null;
@@ -739,6 +797,10 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
             lastTaxid = taxIdNode;
             if (taxIdNode != null && taxIdNode != INVALID_NODE) {
                 found = true;
+                if (recordKMers) {
+                    entry.kmerNodes[entry.kmerCount] = taxIdNode;
+                    entry.kmerPos[entry.kmerCount++] = entry.indexPos[0];
+                }
                 if (newContig) {
                     // 'stats' and the reads1KMer bookkeeping are constant within a contig, so resolve
                     // them once at the contig start; 'stats' is then carried across the contig for the
@@ -979,6 +1041,16 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         public long deepestPos;
         /** The counts of {@link #deepestNode}. */
         public CountsPerTaxid deepestCounts;
+        /**
+         * With {@link FastqKMerMatcher#setRecordKMers(boolean)} on, the node of each k-mer of the read
+         * the store holds, in read order, for the first {@link #kmerCount} entries; {@code null}
+         * otherwise.
+         */
+        public SmallTaxIdNode[] kmerNodes;
+        /** The store indices of the k-mers of {@link #kmerNodes}, in the same order. */
+        public long[] kmerPos;
+        /** The number of k-mers recorded in {@link #kmerNodes} and {@link #kmerPos}. */
+        public int kmerCount;
 
         /**
          * Creates a read entry with buffers sized for the given number of candidate paths.

@@ -25,8 +25,9 @@
 package org.metagene.genestrip.gdist.goals;
 
 import org.metagene.genestrip.GSProject;
+import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
-import org.metagene.genestrip.gdist.store.GDistPositions;
+import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -34,11 +35,14 @@ import org.metagene.genestrip.make.ObjectGoal;
 import java.io.IOException;
 
 /**
- * Loads the positions from the database file, adding them first if the file has none.
+ * Loads the positions and the k-mers per part from the database file, adding them first if the file
+ * has none. The rows of the topic model are not loaded: matching does not need them. A file written
+ * before the k-mers per part were stored has only the positions; the k-mers per part are then
+ * {@code null}, and the match counts them itself.
  *
  * @param <P> the project type
  */
-public class LoadGDistGoal<P extends GSProject> extends ObjectGoal<GDistPositions, P> {
+public class LoadGDistGoal<P extends GSProject> extends ObjectGoal<GDistData, P> {
     private final StoreGDistGoal<P> storeGoal;
 
     @SafeVarargs
@@ -50,11 +54,13 @@ public class LoadGDistGoal<P extends GSProject> extends ObjectGoal<GDistPosition
     @Override
     protected void doMakeThis() {
         try {
-            GDistPositions positions = GDistDBFile.read(storeGoal.getFile());
-            if (positions == null) {
-                throw new IllegalStateException("No positions in " + storeGoal.getFile());
+            GDistData data = GDistDBFile.readData(storeGoal.getFile(), true, false);
+            if (data.getPositions() == null) {
+                throw new IllegalStateException("No positions in " + storeGoal.getFile()
+                        + (booleanConfigValue(GDistConfigKey.GD_POSITIONS)
+                        ? "" : ": gd.positions is off"));
             }
-            set(positions);
+            set(data);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

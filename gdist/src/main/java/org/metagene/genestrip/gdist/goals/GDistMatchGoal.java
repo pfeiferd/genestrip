@@ -25,6 +25,7 @@
 package org.metagene.genestrip.gdist.goals;
 
 import org.metagene.genestrip.GSProject;
+import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.match.GDistCountsPerTaxid;
 import org.metagene.genestrip.gdist.match.GDistReporter;
 import org.metagene.genestrip.goals.MatchGoal;
@@ -46,13 +47,14 @@ import java.util.Map;
  */
 public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
     private final ObjectGoal<Map<String, MatchingResult>, P> matchResGoal;
-    private final GDistReporter reporter = new GDistReporter();
+    private final GDistReporter reporter;
 
     @SafeVarargs
     public GDistMatchGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                           ObjectGoal<Map<String, MatchingResult>, P> matchResGoal, Goal<P>... deps) {
         super(project, key, fastqMapGoal, matchResGoal, deps);
         this.matchResGoal = matchResGoal;
+        reporter = new GDistReporter(project.intConfigValue(GDistConfigKey.GD_RHO_PARTS));
     }
 
     @Override
@@ -74,7 +76,7 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
                     ambiguous += c.getAmbiguous();
                 }
             }
-            getLogger().info("Reads at data and genome nodes for " + key + ": " + inParts + " in the histograms, "
+            getLogger().info("Reads in the genome distributions for " + key + ": " + inParts + " in the histograms, "
                     + withoutPosition + " without a position, " + ambiguous + " with an ambiguous one");
         }
         return reporter;

@@ -104,7 +104,27 @@ public abstract class AbstractGenomeStoreGoal<T, P extends FTProject> extends Fa
                                     ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                                     ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
                                     Goal<P>... deps) {
-        super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal, storeGoal));
+        this(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, accessionMapGoal,
+                storeGoal, project.booleanConfigValue(GSConfigKey.REF_SEQ_DB), deps);
+    }
+
+    /**
+     * Creates the goal as {@link #AbstractGenomeStoreGoal(FTProject, GoalKey, ExecutionContext, ObjectGoal,
+     * ObjectGoal, RefSeqFnaFilesDownloadGoal, ObjectGoal, ObjectGoal, ObjectGoal, Goal[])} does, but saying
+     * whether the RefSeq release is read rather than following {@code refseq.filldb}: a pass that has to
+     * read what the update read reads it always.
+     *
+     * @param includeRefSeqFna whether the RefSeq release is read
+     */
+    @SafeVarargs
+    protected AbstractGenomeStoreGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+                                    ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
+                                    RefSeqFnaFilesDownloadGoal fnaFilesGoal,
+                                    ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
+                                    ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
+                                    boolean includeRefSeqFna, Goal<P>... deps) {
+        super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, includeRefSeqFna,
+                Goal.append(deps, accessionMapGoal, storeGoal));
         this.storeGoal = storeGoal;
         this.accessionMapGoal = accessionMapGoal;
     }
@@ -209,7 +229,7 @@ public abstract class AbstractGenomeStoreGoal<T, P extends FTProject> extends Fa
                     intConfigValue(GSConfigKey.KMER_SIZE),
                     intConfigValue(GSConfigKey.MAX_DUST),
                     intConfigValue(GSConfigKey.KMER_SAMPLING),
-                    booleanConfigValue(GSConfigKey.ASSEMBLY_ACCESSIONS_ONLY),
+                    isAssemblyAccessionsOnly(),
                     contigsPerTaxid,
                     booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES),
                     booleanConfigValue(GSConfigKey.ID_NODES),
@@ -260,6 +280,17 @@ public abstract class AbstractGenomeStoreGoal<T, P extends FTProject> extends Fa
         protected SmallTaxTree getTree() {
             return tree;
         }
+    }
+
+    /**
+     * Returns whether the readers drop contigs that are not genomic accessions ({@code NG_},
+     * {@code NT_}, {@code NW_}). By default as the fill did; a pass that has to read what the update
+     * read takes the update's setting instead.
+     *
+     * @return whether only genomic accessions are read
+     */
+    protected boolean isAssemblyAccessionsOnly() {
+        return booleanConfigValue(GSConfigKey.ASSEMBLY_ACCESSIONS_ONLY);
     }
 
     /**

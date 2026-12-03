@@ -132,6 +132,22 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 	 * @return whether the contig's k-mers are to be merged into the store
 	 */
 	boolean isContigInScope(TaxIdNode node, boolean fromRefSeqRelease) {
+		return isContigInScope(updateScope, selectedTaxNodes, excludedTaxNodes, node, fromRefSeqRelease);
+	}
+
+	/**
+	 * Decides as {@link #isContigInScope(TaxIdNode, boolean)} does, for a pass that has to read the
+	 * same genomes as the update, such as one that counts where each genome's k-mers ended up.
+	 *
+	 * @param updateScope       the configured update scope
+	 * @param selectedTaxNodes  the tax ids selected for the database, with their descendants
+	 * @param excludedTaxNodes  the tax ids `taxids.txt' struck out, with their descendants
+	 * @param node              the node the contig resolved to, or {@code null} if its taxon is unknown
+	 * @param fromRefSeqRelease whether the contig stems from the RefSeq release
+	 * @return whether the contig takes part in the update
+	 */
+	public static boolean isContigInScope(GSConfigKey.UpdateScope updateScope, Set<TaxIdNode> selectedTaxNodes,
+										  Set<TaxIdNode> excludedTaxNodes, TaxIdNode node, boolean fromRefSeqRelease) {
 		if (!fromRefSeqRelease) {
 			return true;
 		}

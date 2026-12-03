@@ -72,7 +72,9 @@ public class ResultReporter {
                 withDistance ? new EvoDistanceEstimator().computeDistances(database) : null;
 
         out.print("pos;level;name;rank;taxid;stored kmers;requested;");
-        out.println(withDistance ? "distance;distance portion;" : "");
+        out.print(withDistance ? "distance;distance portion;" : "");
+        printStoreHeaderEnd(out);
+        out.println();
 
         out.print("0;0;TOTAL;");
         out.print(Rank.NO_RANK);
@@ -83,7 +85,9 @@ public class ResultReporter {
         }
         out.print(';');
         out.print(stats.getLong(null));
-        out.println(withDistance ? ";false;0;0;" : ";false;");
+        out.print(withDistance ? ";false;0;0;" : ";false;");
+        printStoreRowEnd(null, out);
+        out.println();
 
         int i = 1;
         Iterator<SmallTaxIdNode> it = database.getTaxTree().iterator();
@@ -110,6 +114,7 @@ public class ResultReporter {
                 out.print(DF.format(distanceInfo.getDistancePortion()));
                 out.print(';');
             }
+            printStoreRowEnd(taxNode, out);
             out.println();
         }
     }
@@ -276,6 +281,25 @@ public class ResultReporter {
             printRowEnd(counts, out);
             out.println();
         }
+    }
+
+    /**
+     * Hook for subclasses to append further columns to the header of {@link #printStoreInfo}; does
+     * nothing by default. Each column must end with {@code ';'}.
+     *
+     * @param out the stream to write to
+     */
+    protected void printStoreHeaderEnd(PrintStream out) {
+    }
+
+    /**
+     * Hook for subclasses to append further columns to a row of {@link #printStoreInfo}; does nothing
+     * by default. Each column must end with {@code ';'}.
+     *
+     * @param node the node of the row, or {@code null} for the total row
+     * @param out  the stream to write to
+     */
+    protected void printStoreRowEnd(SmallTaxIdNode node, PrintStream out) {
     }
 
     /**

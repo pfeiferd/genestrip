@@ -35,6 +35,7 @@ import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.ResultReporter;
 import org.metagene.genestrip.store.Database;
@@ -69,16 +70,40 @@ public class DBInfoGoal<P extends GSProject> extends FileListGoal<P> {
      */
     @SafeVarargs
     public DBInfoGoal(boolean temp, P project, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
-        super(project, temp ? GSGoalKey.TEMP_DBINFO : GSGoalKey.DBINFO, temp ? project.getTempDBInfoFile() : project.getDBInfoFile(),
-                Goal.append(deps, storeGoal));
+        this(project, temp ? GSGoalKey.TEMP_DBINFO : GSGoalKey.DBINFO, temp ? project.getTempDBInfoFile() : project.getDBInfoFile(),
+                storeGoal, deps);
+    }
+
+    /**
+     * Creates the goal writing the database report to the given file under the given key, for a
+     * subclass that reports more (see {@link #createReporter()}).
+     *
+     * @param project   the project
+     * @param key       the goal key
+     * @param file      the file to write
+     * @param storeGoal the goal supplying the database to report on
+     * @param deps      the additional goals this goal depends on
+     */
+    @SafeVarargs
+    protected DBInfoGoal(P project, GoalKey key, File file, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
+        super(project, key, file, Goal.append(deps, storeGoal));
         this.storeGoal = storeGoal;
+    }
+
+    /**
+     * Creates the reporter that writes the report.
+     *
+     * @return the reporter
+     */
+    protected ResultReporter createReporter() {
+        return new ResultReporter();
     }
 
     @Override
     protected void makeFile(File file) throws IOException {
         Database wrapper = storeGoal.get();
         try (PrintStream out = new PrintStream(StreamProvider.getOutputStreamForFile(file), false, StandardCharsets.UTF_8)) {
-            new ResultReporter().printStoreInfo(wrapper, out,
+            createReporter().printStoreInfo(wrapper, out,
                     booleanConfigValue(GSConfigKey.DB_INFO_WITH_DISTANCE));
         }
     }

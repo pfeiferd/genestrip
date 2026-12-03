@@ -28,9 +28,9 @@ import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.match.CountsPerTaxid;
 
 /**
- * The counts of a tax id with, for a data or genome node, the reads per part of its genome: a read
- * counts here if it is the deepest node of the read's k-mers (see {@link GDistCounter}), in the part
- * its k-mer lies in. Reads whose k-mer has no position, or an ambiguous one, are counted apart.
+ * The counts of a tax id with, for a node the genome distribution is measured at, the reads per part of
+ * its genome (see {@link GDistCounter}). Reads without a k-mer with a position, or with an ambiguous one
+ * only, are counted apart.
  * <p>
  * The histogram is only allocated once a read is counted, as most tax ids get none.
  */
@@ -41,6 +41,16 @@ public class GDistCountsPerTaxid extends CountsPerTaxid {
     private long[] histogram;
     private long withoutPosition;
     private long ambiguous;
+    private long[] expected;
+    // The tax id of the node the genome measured on is from, for a node the distribution is measured at.
+    private String source;
+    // The shared fraction with that genome and the evolutionary distance from it, each with its bounds.
+    private double speciesSharedFraction = Double.NaN;
+    private double speciesSharedFractionLow = Double.NaN;
+    private double speciesSharedFractionHigh = Double.NaN;
+    private double speciesEvoDistance = Double.NaN;
+    private double speciesEvoDistanceLow = Double.NaN;
+    private double speciesEvoDistanceHigh = Double.NaN;
 
     /**
      * Creates the counts; see {@link CountsPerTaxid#CountsPerTaxid(int, String, int)}.
@@ -71,12 +81,116 @@ public class GDistCountsPerTaxid extends CountsPerTaxid {
     }
 
     /**
+     * Adds counts made elsewhere, by a {@link GDistCounter} for this tax id.
+     *
+     * @param histogram       the reads per part, {@code bins} long
+     * @param withoutPosition the reads without a k-mer with a position
+     * @param ambiguous       the reads with a k-mer with an ambiguous position only
+     */
+    public synchronized void addCounts(long[] histogram, long withoutPosition, long ambiguous) {
+        if (histogram.length != bins) {
+            throw new IllegalArgumentException("Expected " + bins + " parts, got " + histogram.length);
+        }
+        boolean any = false;
+        for (long c : histogram) {
+            any |= c > 0;
+        }
+        if (any) {
+            if (this.histogram == null) {
+                this.histogram = new long[bins];
+            }
+            for (int i = 0; i < bins; i++) {
+                this.histogram[i] += histogram[i];
+            }
+        }
+        this.withoutPosition += withoutPosition;
+        this.ambiguous += ambiguous;
+    }
+
+    /**
      * Returns the reads per part of the genome.
      *
      * @return a copy of the histogram, or {@code null} if no read was counted in a part
      */
     public synchronized long[] getHistogram() {
         return histogram == null ? null : histogram.clone();
+    }
+
+    /**
+     * Sets the k-mers the database stores at this node per part of the genome: the distribution its
+     * histogram should follow if the reads come evenly from the whole genome, since a read counts in
+     * the part of its k-mer at this node.
+     *
+     * @param expected the k-mers per part, {@code bins} long, or {@code null} if not known
+     */
+    public synchronized void setExpected(long[] expected) {
+        if (expected != null && expected.length != bins) {
+            throw new IllegalArgumentException("Expected " + bins + " parts, got " + expected.length);
+        }
+        this.expected = expected;
+    }
+
+    /**
+     * Returns the k-mers the database stores at this node per part of the genome.
+     *
+     * @return the k-mers per part, or {@code null} if not known
+     */
+    public synchronized long[] getExpected() {
+        return expected;
+    }
+
+    /**
+     * Sets the tax id of the node the genome measured on is from: the genome laid out for this node, at
+     * its genome node or the data node of its taxon.
+     *
+     * @param source the tax id, or {@code null}
+     */
+    public synchronized void setSource(String source) {
+        this.source = source;
+    }
+
+    /**
+     * Returns the tax id of the node the genome measured on is from.
+     *
+     * @return the tax id, or {@code null} if this node is not measured at
+     */
+    public synchronized String getSource() {
+        return source;
+    }
+
+    /**
+     * Sets the shared fraction of the sample with the genome measured on and the evolutionary distance
+     * from it, each with its confidence interval.
+     *
+     * @param sharedFraction the estimate, the lower and the upper bound, any of them {@code NaN}
+     * @param distance       the distance, its lower and its upper bound, any of them {@code NaN}
+     */
+    public synchronized void setSpeciesEstimate(double[] sharedFraction, double[] distance) {
+        speciesSharedFraction = sharedFraction[0];
+        speciesSharedFractionLow = sharedFraction[1];
+        speciesSharedFractionHigh = sharedFraction[2];
+        speciesEvoDistance = distance[0];
+        speciesEvoDistanceLow = distance[1];
+        speciesEvoDistanceHigh = distance[2];
+    }
+
+    /**
+     * Returns the evolutionary distance of the sample from the genome measured on and its confidence
+     * interval.
+     *
+     * @return the distance, its lower and its upper bound, any of them {@code NaN}
+     */
+    public synchronized double[] getSpeciesEvoDistance() {
+        return new double[] { speciesEvoDistance, speciesEvoDistanceLow, speciesEvoDistanceHigh };
+    }
+
+    /**
+     * Returns the shared fraction of the sample with the genome measured on and its confidence interval.
+     *
+     * @return the estimate, the lower and the upper bound, any of them {@code NaN}
+     */
+    public synchronized double[] getSpeciesSharedFraction() {
+        return new double[] { speciesSharedFraction, speciesSharedFractionLow, speciesSharedFractionHigh };
     }
 
     /**

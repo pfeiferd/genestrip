@@ -630,6 +630,26 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 	 * @param counts the per-value-index counters to add to; must be at least {@link #getMaxValues()} long
 	 */
 	@Override
+	public void visitHits(HitVisitor visitor) {
+		// As in countVisitedPerValueIndex(): where the count bit is free, a k-mer hit once while counting
+		// has only that bit set.
+		final long visitedBits = getNValues() <= countFreeValues() ? COUNTER_BITS : MARK_BIT;
+		for (int r = 0; r < radixIndex.length; r++) {
+			final long[] bucket = radixIndex[r];
+			if (bucket == null) {
+				continue;
+			}
+			final int fill = bucketFill[r];
+			final long base = bucketOffset[r];
+			for (int i = 0; i < fill; i++) {
+				final long entry = bucket[i];
+				final int counter = countHits ? (int) (entry >>> COUNTER_SHIFT) : ((entry & visitedBits) != 0 ? 1 : 0);
+				visitor.next((int) ((entry >>> remainingBits) & valueIndexMask), base + i, counter);
+			}
+		}
+	}
+
+	@Override
 	public void countVisitedPerValueIndex(long[] counts) {
 		// A k-mer hit once while counting has only the count bit set. Where that bit is free, it is part
 		// of the mark; otherwise it belongs to the value index and counting never ran.

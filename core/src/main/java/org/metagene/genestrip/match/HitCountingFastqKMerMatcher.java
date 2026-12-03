@@ -91,6 +91,16 @@ public class HitCountingFastqKMerMatcher extends FastqKMerMatcher {
 	}
 
 	@Override
+	protected int ownCounter(long pos) {
+		return uniqueKmerBits.getCounter(pos);
+	}
+
+	@Override
+	public boolean isCountingHits() {
+		return true;
+	}
+
+	@Override
 	protected void markOwn(long pos) {
 		uniqueKmerBits.incrementCounter(pos);
 	}

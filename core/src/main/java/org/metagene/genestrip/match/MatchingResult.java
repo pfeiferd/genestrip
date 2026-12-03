@@ -50,6 +50,23 @@ public class MatchingResult implements Serializable {
 	private final Map<String, CountsPerTaxid> taxid2Stats;
 	/** The global totals across all tax ids. */
 	private final CountsPerTaxid globalStats;
+	/**
+	 * Creates the entries {@link #completeResults(Database)} adds for missing parent nodes, so that they
+	 * are of the same class as the matcher's own; {@code null} for plain {@link CountsPerTaxid}.
+	 */
+	private transient CountsFactory countsFactory;
+
+	/** Creates the counts of a tax id. */
+	public interface CountsFactory {
+		/**
+		 * Creates the counts of a tax id with no reads.
+		 *
+		 * @param level the depth of the tax id's node in the tree
+		 * @param taxid the tax id
+		 * @return the counts
+		 */
+		CountsPerTaxid create(int level, String taxid);
+	}
 
 	/**
 	 * Creates a matching result from the per-tax-id statistics and the global totals.
@@ -71,6 +88,15 @@ public class MatchingResult implements Serializable {
 		this.taxid2Stats = taxid2Stats;
 	}
 
+	/**
+	 * Sets what creates the entries {@link #completeResults(Database)} adds for missing parent nodes.
+	 *
+	 * @param countsFactory the factory, or {@code null} for plain {@link CountsPerTaxid}
+	 */
+	public void setCountsFactory(CountsFactory countsFactory) {
+		this.countsFactory = countsFactory;
+	}
+
 
 	/**
 	 * Finalizes the result against the given database: adds any missing parent nodes,
@@ -89,7 +115,9 @@ public class MatchingResult implements Serializable {
 			if (node != null) {
 				for (node = node.getParent(); node != null; node = node.getParent()) {
 					if (!taxid2Stats.containsKey(node.getTaxId())) {
-						taxid2Stats.put(node.getTaxId(), new CountsPerTaxid(node.getLevel(), node.getTaxId(), 0));
+						taxid2Stats.put(node.getTaxId(), countsFactory != null
+								? countsFactory.create(node.getLevel(), node.getTaxId())
+								: new CountsPerTaxid(node.getLevel(), node.getTaxId(), 0));
 					}
 				}
 			}
