@@ -349,10 +349,8 @@ public interface KMerStore<V extends Serializable> extends Serializable {
 	}
 
 	/**
-	 * Visitor that exposes the store index of the value and the storage position of the entry,
-	 * see {@link KMerStore#visit(IndexedKMerStoreVisitor)}.
-	 *
-	 * @param <V> the value type of the visited store
+	 * Visitor that exposes the store index of the value, the storage position of the entry and its hit
+	 * counter, see {@link KMerStore#visitHits(HitVisitor)}.
 	 */
 	public interface HitVisitor {
 		/**

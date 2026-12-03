@@ -624,10 +624,10 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 	}
 
 	/**
-	 * Adds up, per value index, how many of its entries are marked as visited, i.e. how many distinct
-	 * k-mers of each value the run has matched.
+	 * Visits every entry with its two-bit hit counter while hits are counted, or with its visited mark
+	 * as {@code 0} or {@code 1} otherwise.
 	 *
-	 * @param counts the per-value-index counters to add to; must be at least {@link #getMaxValues()} long
+	 * @param visitor the visitor
 	 */
 	@Override
 	public void visitHits(HitVisitor visitor) {
@@ -649,6 +649,12 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 		}
 	}
 
+	/**
+	 * Adds up, per value index, how many of its entries are marked as visited, i.e. how many distinct
+	 * k-mers of each value the run has matched.
+	 *
+	 * @param counts the per-value-index counters to add to; must be at least {@link #getMaxValues()} long
+	 */
 	@Override
 	public void countVisitedPerValueIndex(long[] counts) {
 		// A k-mer hit once while counting has only the count bit set. Where that bit is free, it is part
