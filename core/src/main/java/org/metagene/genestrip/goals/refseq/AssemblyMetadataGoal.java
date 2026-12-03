@@ -197,10 +197,12 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 			// Complete assemblies are always indexed, because whether a genome is complete is what a
 			// consumer of this goal asks even when nothing is being filtered. Chromosome-level ones
 			// are added only where the filter admits them, since indexing a level the build will not
-			// keep would let it win a search from the level the build does keep.
+			// keep would let it win a search from the level the build does keep. `refOnly' takes
+			// chromosome-level ones as well, so that a reference at that level is recognised.
 			GSConfigKey.GenomesOnly genomesOnly = (GSConfigKey.GenomesOnly) configValue(GSConfigKey.GENOMES_ONLY);
 			index = new AssemblySizeIndex(summary,
 					genomesOnly == GSConfigKey.GenomesOnly.CHROMOSOME
+							|| genomesOnly == GSConfigKey.GenomesOnly.REF_ONLY
 							? AssemblySizeIndex.COMPLETE_OR_CHROMOSOME
 							: AssemblySizeIndex.COMPLETE_ONLY,
 					genomesOnly == GSConfigKey.GenomesOnly.PREF_REF);

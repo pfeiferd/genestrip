@@ -225,7 +225,10 @@ public enum GSConfigKey implements ConfigKey {
 			+ "`maxGenomesPerTaxid` admits for the assembly NCBI marks as the taxon's reference genome, so that which "
 			+ "genomes a limit lets in stops depending on the order the readers reach them. "
 			+ "Use it where a clean reference set matters more than breadth, and leave it `off` for read classification, "
-			+ "where a draft's contigs carry usable k-mers like any others. It has no effect while `refseq.filldb=false`.")
+			+ "where a draft's contigs carry usable k-mers like any others. "
+			+ "`refOnly` keeps the genomic sequences of the assemblies NCBI marks as a reference genome and nothing else, "
+			+ "drafts among them: a species without a marked assembly is left without genome. "
+			+ "It has no effect while `refseq.filldb=false`.")
 	GENOMES_ONLY("refseq.genomesOnly", new GenomesOnlyConfigParamInfo(GenomesOnly.OFF), GSGoalKey.FILL_DB),
 	/** How far a sum of sequence lengths may be from an assembly's recorded length and still match it. */
 	@MDDescription("How many bases a sum of sequence lengths taken from the accession catalog may differ from an "
@@ -1065,7 +1068,15 @@ public enum GSConfigKey implements ConfigKey {
 		 * marked assembly the release does not carry keeps one place empty, which is the price of
 		 * holding the limit exactly.
 		 */
-		PREFER_REF_FIRST("preferRefFirst");
+		PREFER_REF_FIRST("preferRefFirst"),
+		/**
+		 * Only the assemblies NCBI marks as a reference genome, whatever their level: a taxon
+		 * without a marked assembly contributes no genomic sequence at all. A finished reference is
+		 * recognised through the length index, which here covers complete and chromosome-level
+		 * assemblies, and a draft one through its WGS master's prefix, as for
+		 * {@link #PREFER_REF_FIRST}. RNA accessions pass unchanged, as under the other filters.
+		 */
+		REF_ONLY("refOnly");
 
 		private final String name;
 

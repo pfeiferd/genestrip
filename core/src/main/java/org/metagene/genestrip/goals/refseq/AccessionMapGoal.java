@@ -115,18 +115,21 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			// whole assemblies; which levels count as whole is decided where the index is built, so
 			// that whatever it holds is something to keep.
 			private final boolean preferReference = genomesOnly == GSConfigKey.GenomesOnly.PREFER_REF_FIRST;
+			// `refOnly' keeps the marked reference assemblies and nothing else, so it needs the same
+			// recognition as the preference but filters instead of ordering.
+			private final boolean referenceOnly = genomesOnly == GSConfigKey.GenomesOnly.REF_ONLY;
 			private final boolean completeOnly =
-					genomesOnly != GSConfigKey.GenomesOnly.OFF && !preferReference;
+					genomesOnly != GSConfigKey.GenomesOnly.OFF && !preferReference && !referenceOnly;
 			// The assembly metadata answers two different questions and is read for both: which
 			// sequences belong to a whole assembly, and which assembly a species is represented by.
-			private final boolean withAssemblyInfo = completeOnly || preferReference;
+			private final boolean withAssemblyInfo = completeOnly || preferReference || referenceOnly;
 			// Asked for only where the filter is on, which is what keeps the metadata goal from being
 			// made - and so the assembly summary from being read and the catalog from being walked a
 			// second time - in a build that does not want it.
 			private final AccessionTrie<AssemblyInfo> completeGenomes = withAssemblyInfo ? assemblyMetaGoal.get() : null;
 			// The marked reference assemblies, read once here: which taxa have one, so that a place can
 			// be kept, and the genome keys of the marked drafts, which the length index cannot name.
-			private final ReferenceGenomes references = preferReference ? readReferences() : null;
+			private final ReferenceGenomes references = preferReference || referenceOnly ? readReferences() : null;
 			// The limit nodes whose marked assembly has arrived. Until it has, one of their places is
 			// held back; afterwards they fill like any other.
 			private final Set<TaxIdNode> referenceAdmitted = preferReference ? new HashSet<>() : null;
@@ -162,8 +165,7 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 					return result;
 				} catch (IOException e) {
 					throw new RuntimeException("Cannot read " + summary + ", which "
-							+ GSConfigKey.GENOMES_ONLY.getName() + "="
-							+ GSConfigKey.GenomesOnly.PREFER_REF_FIRST.getName() + " needs.", e);
+							+ GSConfigKey.GENOMES_ONLY.getName() + "=" + genomesOnly.getName() + " needs.", e);
 				}
 			}
 
@@ -190,6 +192,10 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 				// empty a database of transcripts.
 				if (completeOnly && isGenomicAccession(target, accessionStart)
 						&& assemblyOf(target, accessionStart, accessionEnd) == null) {
+					return;
+				}
+				if (referenceOnly && isGenomicAccession(target, accessionStart) && !isReference(target,
+						accessionStart, accessionEnd, assemblyOf(target, accessionStart, accessionEnd))) {
 					return;
 				}
 				TaxIdNode node = taxTree.getNodeByTaxId(target, 0, taxIdEnd);
