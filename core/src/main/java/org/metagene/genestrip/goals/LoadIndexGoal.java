@@ -28,7 +28,6 @@ import java.io.*;
 
 import me.tongfei.progressbar.ProgressBar;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.io.StreamProvider;
@@ -36,6 +35,7 @@ import org.metagene.genestrip.io.StreamingFileResource;
 import org.metagene.genestrip.io.StreamingResource;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
 
@@ -53,14 +53,15 @@ public class LoadIndexGoal<P extends GSProject> extends ObjectGoal<ProbFilter, P
 	 * Creates the goal, wiring the bloom-index and store-index goals it loads from.
 	 *
 	 * @param project        the project this goal belongs to
+	 * @param key            the key under which this goal is registered
 	 * @param bloomIndex     the goal supplying the in-memory bloom index, if already made
 	 * @param storeIndexGoal the goal supplying the on-disk store index file
 	 * @param dependencies   any further goals this goal depends on
 	 */
 	@SafeVarargs
-	public LoadIndexGoal(P project, ObjectGoal<ProbFilter, P> bloomIndex,
+	public LoadIndexGoal(P project, GoalKey key, ObjectGoal<ProbFilter, P> bloomIndex,
 			FileGoal<P> storeIndexGoal, Goal<P>... dependencies) {
-		super(project, GSGoalKey.LOAD_INDEX,
+		super(project, key,
 				project.getDBPath() == null ? append(dependencies, bloomIndex, storeIndexGoal) : dependencies);
 		this.bloomIndex = bloomIndex;
 		this.dbFile = getProject().getDBPath() == null ? storeIndexGoal.getFile() : new File(getProject().getDBPath());

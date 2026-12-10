@@ -33,12 +33,12 @@ import java.util.List;
 import java.util.Set;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.GSConfigKey.SeqType;
 import org.metagene.genestrip.io.StreamingFileResource;
 import org.metagene.genestrip.io.StreamingResource;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AccessionFileProcessor;
 import org.metagene.genestrip.refseq.AccessionMap;
@@ -73,6 +73,7 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 	 * Creates the goal, wiring the tax tree, categories and catalog download goals it reads.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param categoriesGoal goal providing the selected RefSeq categories
 	 * @param taxTreeGoal goal providing the taxonomy tree
 	 * @param taxNodesGoal goal providing the requested tax nodes, whose genomes are the ones a limit counts
@@ -82,10 +83,10 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public AccessionMapGoal(P project, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+	public AccessionMapGoal(P project, GoalKey key, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 			ObjectGoal<TaxTree, P> taxTreeGoal, ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
 			RefSeqCatalogDownloadGoal catalogGoal, AssemblyMetadataGoal<P> assemblyMetaGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.ACCMAP,
+		super(project, key,
 				Goal.append(deps, taxTreeGoal, taxNodesGoal, categoriesGoal, catalogGoal));
 		this.categoriesGoal = categoriesGoal;
 		this.taxTreeGoal = taxTreeGoal;

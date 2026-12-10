@@ -86,7 +86,7 @@ public class ComprehensiveFilterTest extends ComprehensiveMatchTest {
         GSMaker<P>  maker = new GSMaker<P>((P) project) {
             // A whole lot of overriding for testing purposes...
             protected MatchResultGoal<P> createGoalChainForMatchResult(boolean lr, String key, String... pathsOrURLs) {
-                ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(getProject(), true,
+                ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(getProject(), GSGoalKey.FASTQ_MAP, true,
                         getGoal(GSGoalKey.SETUP)) {
                     @Override
                     protected void doMakeThis() {
@@ -99,14 +99,14 @@ public class ComprehensiveFilterTest extends ComprehensiveMatchTest {
                 };
 
                 ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = new FastqMapTransformGoal(
-                        getProject(), true, fastqMapGoal, getGoal(GSGoalKey.SETUP));
+                        getProject(), GSGoalKey.FASTQ_MAP_TRANSFORM, true, fastqMapGoal, getGoal(GSGoalKey.SETUP));
 
-                FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(getProject(), true, fastqMapGoal, fastqMapTransfGoal,
+                FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(getProject(), GSGoalKey.FASTQ_DOWNLOAD, fastqMapGoal, fastqMapTransfGoal,
                         getGoal(GSGoalKey.SETUP));
 
                 LoadDBGoal<P> loadDBGoal = getLoadDBGoal();
 
-                return new MatchResultGoal<P>(getProject(), (lr ? GSGoalKey.MATCHRESLR : GSGoalKey.MATCHRES), fastqMapTransfGoal, loadDBGoal,
+                return new MatchResultGoal<P>(getProject(), (lr ? GSGoalKey.MATCHRESLR : GSGoalKey.MATCHRES), lr, fastqMapTransfGoal, loadDBGoal,
                         getExecutionContext(getProject()), getGoal(GSGoalKey.SETUP), fastqDownloadsGoal) {
                     @Override
                     protected FastqKMerMatcher createMatcher(KMerStore<SmallTaxTree.SmallTaxIdNode> store, SmallTaxTree taxTree, ExecutionContext bundle, boolean withProbs, String dbMD5) {

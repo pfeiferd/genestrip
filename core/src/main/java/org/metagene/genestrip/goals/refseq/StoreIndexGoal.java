@@ -27,12 +27,12 @@ package org.metagene.genestrip.goals.refseq;
 import java.io.File;
 import java.io.IOException;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 /**
@@ -47,13 +47,14 @@ public class StoreIndexGoal<P extends GSProject> extends FileListGoal<P> {
      * Creates the goal, wiring the index goal that supplies the Bloom filter to save.
      *
      * @param project the project this goal belongs to
+     * @param key     the key under which this goal is registered
      * @param indexGoal the goal supplying the Bloom filter to save
      * @param deps additional goals this goal depends on
      */
     @SafeVarargs
-    public StoreIndexGoal(P project, ObjectGoal<ProbFilter, P> indexGoal,
+    public StoreIndexGoal(P project, GoalKey key, ObjectGoal<ProbFilter, P> indexGoal,
                           Goal<P>... deps) {
-        super(project, GSGoalKey.INDEX, project.getOutputFile(GSGoalKey.INDEX.getName(), GSFileType.FILTER, true),
+        super(project, key, project.getOutputFile(key.getName(), GSFileType.FILTER, true),
                 Goal.append(deps, indexGoal));
         this.indexGoal = indexGoal;
     }

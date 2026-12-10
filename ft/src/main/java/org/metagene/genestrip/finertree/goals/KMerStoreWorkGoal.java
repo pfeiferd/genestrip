@@ -28,10 +28,10 @@ import me.tongfei.progressbar.ProgressBar;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.finertree.probfilter.KMerIndexFilterHelper;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
@@ -88,7 +88,7 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
-    public KMerStoreWorkGoal(P project, FTGoalKey goalKey, ObjectGoal<Database, P> storeGoal,
+    public KMerStoreWorkGoal(P project, GoalKey goalKey, ObjectGoal<Database, P> storeGoal,
                              ObjectGoal<ProbFilter, P> bloomFilterGoal,
                              Goal<P>... deps) {
         super(project, goalKey, Goal.append(deps, storeGoal, bloomFilterGoal));

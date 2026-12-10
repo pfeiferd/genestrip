@@ -27,10 +27,10 @@ package org.metagene.genestrip.finertree.goals;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AccessionMap;
 import org.metagene.genestrip.refseq.RefSeqCategory;
@@ -95,6 +95,7 @@ public class KMerIndexSizeGoal<P extends FTProject> extends AbstractKMerIndexGoa
      * Creates the goal.
      *
      * @param project          the project this goal belongs to
+     * @param key              the key under which this goal is registered
      * @param bundle           the execution context providing the number of worker threads
      * @param categoriesGoal   goal supplying the RefSeq categories to process
      * @param taxNodesGoal     goal supplying the tax nodes to be considered
@@ -106,13 +107,13 @@ public class KMerIndexSizeGoal<P extends FTProject> extends AbstractKMerIndexGoa
      * @param deps             further goals this goal depends on
      */
     @SafeVarargs
-    public KMerIndexSizeGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+    public KMerIndexSizeGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                              ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
                              ObjectGoal<TaxTree, P> taxTreeGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                              ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                              ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
                              Goal<P>... deps) {
-        super(project, FTGoalKey.KMER_INDEX_SIZE, bundle, categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal,
+        super(project, key, bundle, categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal,
                 additionalGoal, accessionMapGoal, storeGoal, deps);
         int sampling = intConfigValue(FTConfigKey.FT_KMER_INDEX_SIZE_SAMPLING);
         int kMerSampling = intConfigValue(GSConfigKey.KMER_SAMPLING);

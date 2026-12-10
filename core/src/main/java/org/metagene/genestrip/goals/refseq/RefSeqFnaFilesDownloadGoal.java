@@ -40,10 +40,10 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSConfigKey.SeqType;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 
@@ -69,6 +69,7 @@ public class RefSeqFnaFilesDownloadGoal<P extends GSProject> extends RefSeqDownl
 	 * Creates the goal, wiring the categories, catalog download, checksum and release-check goals.
 	 *
 	 * @param project           the project this goal belongs to
+	 * @param key               the key under which this goal is registered
 	 * @param categoriesGoal    the goal supplying the RefSeq categories to download
 	 * @param catalogDLGoal     the goal downloading the RefSeq catalog
 	 * @param checkSumGoal      the goal supplying the expected file checksums
@@ -76,11 +77,11 @@ public class RefSeqFnaFilesDownloadGoal<P extends GSProject> extends RefSeqDownl
 	 * @param deps              any further goals this goal depends on
 	 */
 	@SafeVarargs
-	public RefSeqFnaFilesDownloadGoal(P project,
+	public RefSeqFnaFilesDownloadGoal(P project, GoalKey key,
 			ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal, RefSeqCatalogDownloadGoal catalogDLGoal,
 			ObjectGoal<Map<String, String>, P> checkSumGoal, ObjectGoal<CheckRefSeqRNumGoal.Result, P> checkReleaseNGoal,
 			Goal<P>... deps) {
-		super(project, GSGoalKey.REFSEQFNA, Goal.append(deps, categoriesGoal, catalogDLGoal, checkSumGoal, checkReleaseNGoal));
+		super(project, key, Goal.append(deps, categoriesGoal, catalogDLGoal, checkSumGoal, checkReleaseNGoal));
 
 		this.categoriesGoal = categoriesGoal;
 		this.catalogDLGoal = catalogDLGoal;

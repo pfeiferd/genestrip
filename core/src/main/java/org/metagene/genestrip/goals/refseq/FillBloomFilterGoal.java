@@ -35,12 +35,12 @@ import java.util.Set;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.probfilter.BloomFilter;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.probfilter.XORBloomFilter;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
@@ -155,6 +155,7 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
      * Creates the goal, wiring the accession-map and expected-size goals alongside the FASTA inputs.
      *
      * @param project the project type
+     * @param key     the key under which this goal is registered
      * @param bundle the execution context providing threading and shared services
      * @param categoriesGoal the goal supplying the selected RefSeq categories
      * @param taxNodesGoal the goal supplying the selected taxonomic nodes
@@ -166,12 +167,12 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
      * @param deps the additional goals this goal depends on
      */
     @SafeVarargs
-    public FillBloomFilterGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+    public FillBloomFilterGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                                ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                                ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
                                ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<TaxTree, P> taxTreeGoal,
                                ObjectGoal<FillSizeGoal.KMerCounts, P> sizeGoal, Goal<P>... deps) {
-        super(project, GSGoalKey.TEMPINDEX, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal, taxTreeGoal, sizeGoal));
+        super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal, taxTreeGoal, sizeGoal));
         this.accessionMapGoal = accessionMapGoal;
         this.taxTreeGoal = taxTreeGoal;
         this.sizeGoal = sizeGoal;

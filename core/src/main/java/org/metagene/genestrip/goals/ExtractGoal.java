@@ -26,12 +26,12 @@ package org.metagene.genestrip.goals;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.fastq.AbstractLoggingFastqStreamer;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.util.ByteArrayUtil;
 
@@ -52,14 +52,15 @@ public class ExtractGoal<P extends GSProject> extends Goal<P> {
 	 * Creates the goal.
 	 *
 	 * @param project      the project this goal belongs to
+	 * @param key          the key under which this goal is registered
 	 * @param fastqMapGoal goal supplying the per-key map of fastq input resources to extract from
 	 * @param bundle       the execution context driving the parallel processing
 	 * @param deps         additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public ExtractGoal(P project, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
+	public ExtractGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
 					   ExecutionContext bundle, Goal<P>... deps) {
-		super(project, GSGoalKey.EXTRACT, Goal.append(deps, fastqMapGoal));
+		super(project, key, Goal.append(deps, fastqMapGoal));
 		this.fastqMapGoal = fastqMapGoal;
 		this.bundle = bundle;
 	}

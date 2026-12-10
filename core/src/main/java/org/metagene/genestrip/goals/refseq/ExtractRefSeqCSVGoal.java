@@ -25,12 +25,12 @@
 package org.metagene.genestrip.goals.refseq;
 import java.nio.charset.StandardCharsets;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 import java.io.File;
@@ -51,12 +51,13 @@ public class ExtractRefSeqCSVGoal<P extends GSProject> extends FileListGoal<P> {
      * Creates the goal, wiring the extraction goal that supplies the description-to-taxid map.
      *
      * @param project          the project this goal belongs to
+     * @param key              the key under which this goal is registered
      * @param extractFastaGoal the goal supplying the description-to-taxid map
      * @param deps             the goals this goal depends on
      */
     @SafeVarargs
-    public ExtractRefSeqCSVGoal(P project, ObjectGoal<Map<String, String>, P> extractFastaGoal, Goal<P>... deps) {
-        super(project, GSGoalKey.EXTRACT_REFSEQ_CSV, project.getOutputFile(GSGoalKey.EXTRACT_REFSEQ_CSV.getName(), GSProject.GSFileType.CSV, false), Goal.append(deps, extractFastaGoal));
+    public ExtractRefSeqCSVGoal(P project, GoalKey key, ObjectGoal<Map<String, String>, P> extractFastaGoal, Goal<P>... deps) {
+        super(project, key, project.getOutputFile(key.getName(), GSProject.GSFileType.CSV, false), Goal.append(deps, extractFastaGoal));
         this.extractFastaGoal = extractFastaGoal;
     }
 

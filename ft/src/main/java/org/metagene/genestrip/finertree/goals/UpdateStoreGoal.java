@@ -25,10 +25,10 @@
 package org.metagene.genestrip.finertree.goals;
 
 import org.metagene.genestrip.probfilter.ProbFilter;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.finertree.cluster.DendrogramNode;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
@@ -59,14 +59,15 @@ public class UpdateStoreGoal<P extends FTProject> extends KMerStoreWorkGoal<Data
      * Creates the goal that updates the k-mer store and tax tree to reflect the refined dendrograms.
      *
      * @param project         the project this goal belongs to
+     * @param key             the key under which this goal is registered
      * @param storeGoal       goal supplying the database whose k-mer store and tax tree are updated
      * @param dendrogramGoal  goal supplying, per refined parent taxon, the root dendrogram node
      * @param bloomFilterGoal goal supplying the k-mer index bloom filter driving the per-k-mer work
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
-    public UpdateStoreGoal(P project, ObjectGoal<Database, P> storeGoal, ObjectGoal<Map<SmallTaxTree.SmallTaxIdNode, DendrogramNode>, P> dendrogramGoal, ObjectGoal<ProbFilter, P> bloomFilterGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.UPDATE_STORE_GOAL, storeGoal, bloomFilterGoal, append(deps, dendrogramGoal));
+    public UpdateStoreGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal, ObjectGoal<Map<SmallTaxTree.SmallTaxIdNode, DendrogramNode>, P> dendrogramGoal, ObjectGoal<ProbFilter, P> bloomFilterGoal, Goal<P>... deps) {
+        super(project, key, storeGoal, bloomFilterGoal, append(deps, dendrogramGoal));
         this.dendrogramGoal = dendrogramGoal;
     }
 

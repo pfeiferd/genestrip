@@ -28,7 +28,6 @@ import java.io.File;
 import java.io.IOException;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import java.util.ArrayList;
@@ -38,6 +37,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AccessionFileProcessor;
 import org.metagene.genestrip.refseq.AssemblySizeIndex;
@@ -113,14 +113,15 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 	 * Creates the goal, wiring the catalog and categories goals it reads.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param categoriesGoal goal providing the selected RefSeq categories
 	 * @param catalogGoal goal providing the downloaded RefSeq catalog
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public AssemblyMetadataGoal(P project, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+	public AssemblyMetadataGoal(P project, GoalKey key, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 			RefSeqCatalogDownloadGoal catalogGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.ASSEMBLYMETA, Goal.append(deps, categoriesGoal, catalogGoal));
+		super(project, key, Goal.append(deps, categoriesGoal, catalogGoal));
 		this.categoriesGoal = categoriesGoal;
 		this.catalogGoal = catalogGoal;
 	}

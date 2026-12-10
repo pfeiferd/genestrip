@@ -34,9 +34,9 @@ import java.util.Set;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
@@ -76,6 +76,7 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 	 * Creates the goal, wiring the tax tree, accession map and filled-store goals it updates in place.
 	 *
 	 * @param project the project this goal belongs to
+	 * @param key     the key under which this goal is registered
 	 * @param bundle the execution context providing worker threads
 	 * @param categoriesGoal the goal supplying the RefSeq categories to include
 	 * @param taxNodesGoal the goal supplying the set of taxonomy nodes
@@ -87,7 +88,7 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 	 * @param deps additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public DBGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+	public DBGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 				  ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
 				  ObjectGoal<TaxTree, P> taxTreeGoal, RefSeqFnaFilesDownloadGoal<P> fnaFilesGoal,
 				  ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
@@ -99,7 +100,7 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 		// precisely the ones of other taxa - which live in the RefSeq release. Skipping it here would
 		// leave every k-mer that a relative also carries claimed for the requested taxon, and reads of
 		// that relative would be reported as the requested one.
-		super(project, GSGoalKey.UPDATE_DB, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, true, Goal.append(deps, taxTreeGoal, accessionMapGoal, filledStoreGoal));
+		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, true, Goal.append(deps, taxTreeGoal, accessionMapGoal, filledStoreGoal));
 		this.taxTreeGoal = taxTreeGoal;
 		this.accessionMapGoal = accessionMapGoal;
 		this.filledStoreGoal = filledStoreGoal;

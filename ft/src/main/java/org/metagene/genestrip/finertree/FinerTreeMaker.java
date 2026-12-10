@@ -122,43 +122,43 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         // is never made on its own account, only when the bloom goal asks it for its value, which it
         // does exactly when `kmerIndexSizing' calls for the estimate. Configured to the conservative
         // bound, this goal never runs and nothing is read twice.
-        KMerIndexSizeGoal<P> indexSizeGoal = new KMerIndexSizeGoal(project, getExecutionContext(project),
+        KMerIndexSizeGoal<P> indexSizeGoal = new KMerIndexSizeGoal(project, FTGoalKey.KMER_INDEX_SIZE, getExecutionContext(project),
                 categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal, additionalGoal, accessionMapGoal, storeGoal);
         registerGoal(indexSizeGoal);
 
-        KMerIndexBloomGoal<P> bloomGoal = new KMerIndexBloomGoal(project, getExecutionContext(project),
+        KMerIndexBloomGoal<P> bloomGoal = new KMerIndexBloomGoal(project, FTGoalKey.KMER_INDEX_BLOOM, getExecutionContext(project),
                 categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal, additionalGoal, accessionMapGoal, storeGoal,
                 indexSizeGoal);
         registerGoal(bloomGoal);
 
-        StoreKMerIndexGoal<P> storeKMerIndexGoal = new StoreKMerIndexGoal(project, bloomGoal);
+        StoreKMerIndexGoal<P> storeKMerIndexGoal = new StoreKMerIndexGoal(project, FTGoalKey.STORE_KMER_INDEX, bloomGoal);
         registerGoal(storeKMerIndexGoal);
 
-        LoadKMerIndexGoal<P> loadKMerIndexGoal = new LoadKMerIndexGoal(project, bloomGoal, storeKMerIndexGoal);
+        LoadKMerIndexGoal<P> loadKMerIndexGoal = new LoadKMerIndexGoal(project, FTGoalKey.LOAD_KMER_INDEX, bloomGoal, storeKMerIndexGoal);
         registerGoal(loadKMerIndexGoal);
 
-        KMerIntersectCountGoal<P> intersectCountGoal = new KMerIntersectCountGoal(project, storeGoal, loadKMerIndexGoal);
+        KMerIntersectCountGoal<P> intersectCountGoal = new KMerIntersectCountGoal(project, FTGoalKey.INTERSECT_COUNT, storeGoal, loadKMerIndexGoal);
         registerGoal(intersectCountGoal);
 
-        KMerIntersectCSVGoal<P> csvGoal = new KMerIntersectCSVGoal(project, storeGoal, intersectCountGoal);
+        KMerIntersectCSVGoal<P> csvGoal = new KMerIntersectCSVGoal(project, FTGoalKey.INTERSECT_CSV, storeGoal, intersectCountGoal);
         registerGoal(csvGoal);
 
-        KMerBranchHistoGoal<P> branchHistoGoal = new KMerBranchHistoGoal(project, storeGoal, loadKMerIndexGoal);
+        KMerBranchHistoGoal<P> branchHistoGoal = new KMerBranchHistoGoal(project, FTGoalKey.BRANCH_HISTO, storeGoal, loadKMerIndexGoal);
         registerGoal(branchHistoGoal);
 
-        KMerBranchHistoCSVGoal<P> branchHistoCSVGoal = new KMerBranchHistoCSVGoal(project, storeGoal, branchHistoGoal);
+        KMerBranchHistoCSVGoal<P> branchHistoCSVGoal = new KMerBranchHistoCSVGoal(project, FTGoalKey.BRANCH_HISTO_CSV, storeGoal, branchHistoGoal);
         registerGoal(branchHistoCSVGoal);
 
-        KMerBranchHistoRankCSVGoal<P> branchHistoRankCSVGoal = new KMerBranchHistoRankCSVGoal(project, storeGoal, branchHistoGoal);
+        KMerBranchHistoRankCSVGoal<P> branchHistoRankCSVGoal = new KMerBranchHistoRankCSVGoal(project, FTGoalKey.BRANCH_HISTO_RANK_CSV, storeGoal, branchHistoGoal);
         registerGoal(branchHistoRankCSVGoal);
 
-        ObjectGoal<Map<SmallTaxTree.SmallTaxIdNode, DendrogramNode>, P> dendrogramGoal = new DendrogramGoal(project, intersectCountGoal);
+        ObjectGoal<Map<SmallTaxTree.SmallTaxIdNode, DendrogramNode>, P> dendrogramGoal = new DendrogramGoal(project, FTGoalKey.DENDROGRAM, intersectCountGoal);
         registerGoal(dendrogramGoal);
 
-        DengrogramLaTeXGoal<P> laTeXGoal = new DengrogramLaTeXGoal(project, storeGoal, dendrogramGoal, projectSetupGoal);
+        DengrogramLaTeXGoal<P> laTeXGoal = new DengrogramLaTeXGoal(project, FTGoalKey.DENDRO_LATEX, storeGoal, dendrogramGoal, projectSetupGoal);
         registerGoal(laTeXGoal);
 
-        UpdateStoreGoal<P> updateStoreGoal = new UpdateStoreGoal(project, storeGoal, dendrogramGoal, loadKMerIndexGoal);
+        UpdateStoreGoal<P> updateStoreGoal = new UpdateStoreGoal(project, FTGoalKey.UPDATE_STORE_GOAL, storeGoal, dendrogramGoal, loadKMerIndexGoal);
         registerGoal(updateStoreGoal);
 
         StoreDBGoal<P> storeUpdatedDBGoal = new StoreDBGoal(project, FTGoalKey.FTDB,
@@ -168,16 +168,16 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         LoadDBGoal<P> loadFTDBGoal = new LoadDBGoal(project, FTGoalKey.LOAD_FTDB, updateStoreGoal, storeUpdatedDBGoal);
         registerGoal(loadFTDBGoal);
 
-        FTDBInfoGoal infoGoal = new FTDBInfoGoal(project, loadFTDBGoal);
+        FTDBInfoGoal infoGoal = new FTDBInfoGoal(project, FTGoalKey.FTDBINFO, loadFTDBGoal);
         registerGoal(infoGoal);
 
-        FileGoal<P> allInOneLaTeXGoal = new AllInOneLaTeXGoal(project, laTeXGoal, projectSetupGoal);
+        FileGoal<P> allInOneLaTeXGoal = new AllInOneLaTeXGoal(project, FTGoalKey.ALLINONE_LATEX, laTeXGoal, projectSetupGoal);
         registerGoal(allInOneLaTeXGoal);
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = (ObjectGoal<Map<String, StreamingResourceStream>, P>) getGoal(GSGoalKey.FASTQ_MAP_TRANSFORM);
         FastqDownloadsGoal<P> fastqDownloadsGoal = (FastqDownloadsGoal<P>) getGoal(GSGoalKey.FASTQ_DOWNLOAD);
 
-        ObjectGoal<Map<String, MatchingResult>, P> ftmatchResGoal = new MatchResultGoal(getProject(), FTGoalKey.FTMATCHRES, fastqMapTransfGoal, loadFTDBGoal,
+        ObjectGoal<Map<String, MatchingResult>, P> ftmatchResGoal = new MatchResultGoal(getProject(), FTGoalKey.FTMATCHRES, false, fastqMapTransfGoal, loadFTDBGoal,
                 getExecutionContext(getProject()), projectSetupGoal, fastqDownloadsGoal);
         registerGoal(ftmatchResGoal);
 

@@ -25,10 +25,10 @@
 package org.metagene.genestrip.goals.refseq;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.probfilter.*;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
@@ -50,12 +50,13 @@ public class BloomIndexGoal<P extends GSProject> extends ObjectGoal<ProbFilter, 
 	 * Creates the goal, wiring the filled database goal whose k-mers are indexed.
 	 *
 	 * @param project         the project this goal belongs to
+	 * @param key             the key under which this goal is registered
 	 * @param filledStoreGoal the goal supplying the filled database whose k-mers are indexed
 	 * @param deps            any further goals this goal depends on
 	 */
 	@SafeVarargs
-	public BloomIndexGoal(P project, ObjectGoal<Database, P> filledStoreGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.FILL_INDEX, append(deps, filledStoreGoal));
+	public BloomIndexGoal(P project, GoalKey key, ObjectGoal<Database, P> filledStoreGoal, Goal<P>... deps) {
+		super(project, key, append(deps, filledStoreGoal));
 		this.filledStoreGoal = filledStoreGoal;
 	}
 

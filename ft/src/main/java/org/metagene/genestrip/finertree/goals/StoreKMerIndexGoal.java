@@ -26,10 +26,10 @@ package org.metagene.genestrip.finertree.goals;
 
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.probfilter.ProbFilter;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 import java.io.File;
@@ -48,13 +48,14 @@ public class StoreKMerIndexGoal<P extends FTProject> extends FileListGoal<P> {
 	 * Creates the goal that writes the k-mer index bloom filter to disk.
 	 *
 	 * @param project   the project this goal belongs to
+	 * @param key       the key under which this goal is registered
 	 * @param indexGoal goal supplying the k-mer index bloom filter to serialize
 	 * @param deps      further goals this goal depends on
 	 */
 	@SafeVarargs
-	public StoreKMerIndexGoal(P project, ObjectGoal<ProbFilter, P> indexGoal,
+	public StoreKMerIndexGoal(P project, GoalKey key, ObjectGoal<ProbFilter, P> indexGoal,
                               Goal<P>... deps) {
-		super(project, FTGoalKey.STORE_KMER_INDEX, project.getOutputFile(FTGoalKey.STORE_KMER_INDEX.getName(), GSProject.GSFileType.FILTER, true),
+		super(project, key, project.getOutputFile(key.getName(), GSProject.GSFileType.FILTER, true),
 				Goal.append(deps, indexGoal));
 		this.indexGoal = indexGoal;
 	}

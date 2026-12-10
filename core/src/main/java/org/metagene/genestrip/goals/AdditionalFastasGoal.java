@@ -35,12 +35,12 @@ import java.util.Map;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.goals.genbank.FastaFilesGenbankDownloadGoal;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
@@ -63,16 +63,17 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	 * Creates the goal, wiring the tax tree, the Genbank assembly entries and the Genbank FASTA download goal.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param taxTreeGoal goal providing the taxonomy tree
 	 * @param fromGenbank goal providing the assembly entries per tax id node
 	 * @param fastaFilesGenbankDownloadGoal goal providing the downloaded Genbank FASTA files
 	 * @param dependencies additional goal dependencies
 	 */
 	@SafeVarargs
-	public AdditionalFastasGoal(P project, ObjectGoal<TaxTree, P> taxTreeGoal,
+	public AdditionalFastasGoal(P project, GoalKey key, ObjectGoal<TaxTree, P> taxTreeGoal,
 			ObjectGoal<Map<TaxIdNode, List<AssemblyEntry>>, P> fromGenbank,
 			FastaFilesGenbankDownloadGoal fastaFilesGenbankDownloadGoal, Goal<P>... dependencies) {
-		super(project, GSGoalKey.ADD_FASTAS, append(dependencies, taxTreeGoal, fromGenbank, fastaFilesGenbankDownloadGoal));
+		super(project, key, append(dependencies, taxTreeGoal, fromGenbank, fastaFilesGenbankDownloadGoal));
 		this.taxTreeGoal = taxTreeGoal;
 		this.fromGenbank = fromGenbank;
 		this.fastaFilesGenbankDownloadGoal = fastaFilesGenbankDownloadGoal;

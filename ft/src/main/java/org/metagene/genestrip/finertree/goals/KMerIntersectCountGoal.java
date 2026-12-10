@@ -30,6 +30,7 @@ import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree;
@@ -147,15 +148,16 @@ public class KMerIntersectCountGoal<P extends FTProject> extends KMerStoreWorkGo
      * Creates the goal under the {@link FTGoalKey#INTERSECT_COUNT} key.
      *
      * @param project         the FT project
+     * @param key             the key under which this goal is registered
      * @param storeGoal       the goal providing the loaded database whose *k*-mer store is visited
      * @param bloomFilterGoal the goal providing the XOR *k*-mer index bloom filter
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
-    public KMerIntersectCountGoal(P project, ObjectGoal<Database, P> storeGoal,
+    public KMerIntersectCountGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal,
                               ObjectGoal<ProbFilter, P> bloomFilterGoal,
                               Goal<P>... deps) {
-        super(project, FTGoalKey.INTERSECT_COUNT, storeGoal, bloomFilterGoal, deps);
+        super(project, key, storeGoal, bloomFilterGoal, deps);
         jaccardSim = booleanConfigValue(FTConfigKey.JACCARD_SIM);
     }
 

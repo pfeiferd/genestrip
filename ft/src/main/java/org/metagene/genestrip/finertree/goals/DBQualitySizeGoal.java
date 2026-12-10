@@ -25,12 +25,12 @@
 package org.metagene.genestrip.finertree.goals;
 
 import org.metagene.genestrip.ExecutionContext;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.finertree.probfilter.DistinctPairSketch;
 import org.metagene.genestrip.finertree.probfilter.KMerIndexFilterHelper;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AccessionMap;
@@ -90,7 +90,7 @@ public class DBQualitySizeGoal<P extends FTProject> extends AbstractDBQualityGoa
      * @param deps             further goals this goal depends on
      */
     @SafeVarargs
-    public DBQualitySizeGoal(P project, FTGoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+    public DBQualitySizeGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                              ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
                              RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                              ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,

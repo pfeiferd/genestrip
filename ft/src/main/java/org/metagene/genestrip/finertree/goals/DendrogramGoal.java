@@ -25,12 +25,12 @@
 package org.metagene.genestrip.finertree.goals;
 
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.finertree.cluster.DendrogramNode;
 import org.metagene.genestrip.finertree.cluster.Similarity;
 import org.metagene.genestrip.finertree.cluster.SimpleAggloClustering;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.tax.SmallTaxTree;
 
@@ -56,13 +56,14 @@ public class DendrogramGoal<P extends FTProject> extends ObjectGoal<Map<SmallTax
      * Creates the dendrogram goal.
      *
      * @param project           the finer-tree project this goal belongs to
+     * @param key               the key under which this goal is registered
      * @param kmerIntersectGoal the goal providing the per-parent k-mer intersection counts used to
      *                          derive pairwise Jaccard similarities
      * @param deps              additional goals this goal depends on
      */
     @SafeVarargs
-    public DendrogramGoal(P project, ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P> kmerIntersectGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.DENDROGRAM, append(deps, kmerIntersectGoal));
+    public DendrogramGoal(P project, GoalKey key, ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P> kmerIntersectGoal, Goal<P>... deps) {
+        super(project, key, append(deps, kmerIntersectGoal));
         this.kmerIntersectGoal = kmerIntersectGoal;
     }
 

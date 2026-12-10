@@ -35,7 +35,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamingFileResource;
 import org.metagene.genestrip.io.StreamingResource;
@@ -43,6 +42,7 @@ import org.metagene.genestrip.io.StreamingResourceListStream;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.io.StreamingURLResource;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 /**
@@ -61,15 +61,15 @@ public class FastqDownloadsGoal<P extends GSProject> extends GSFileDownloadGoal<
 	 * Creates the goal that downloads the FASTQ (or FASTA) files.
 	 *
 	 * @param project       the project type
-	 * @param fastqType     whether FASTQ ({@code true}) or FASTA ({@code false}) files are downloaded
+	 * @param key           the key under which this goal is registered
 	 * @param mapGoal       the goal providing the resource streams keyed by name
 	 * @param transformGoal the goal providing the transformed resource streams keyed by name
 	 * @param deps          additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public FastqDownloadsGoal(P project, boolean fastqType, ObjectGoal<Map<String, StreamingResourceStream>, P> mapGoal,
+	public FastqDownloadsGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> mapGoal,
 			ObjectGoal<Map<String, StreamingResourceStream>, P> transformGoal, Goal<P>... deps) {
-		super(project, fastqType ? GSGoalKey.FASTQ_DOWNLOAD : GSGoalKey.FASTA_DOWNLOAD, Goal.append(deps, mapGoal, transformGoal));
+		super(project, key, Goal.append(deps, mapGoal, transformGoal));
 		fileToURL = new HashMap<File, URL>();
 		this.mapGoal = mapGoal;
 		this.transformGoal = transformGoal;

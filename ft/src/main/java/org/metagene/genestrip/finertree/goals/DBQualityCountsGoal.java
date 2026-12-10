@@ -28,11 +28,11 @@ import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.finertree.probfilter.KMerIndexFilterHelper;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.probfilter.BlockedBloomFilter;
 import org.metagene.genestrip.probfilter.ProbFilter;
@@ -86,7 +86,7 @@ public class DBQualityCountsGoal<P extends FTProject> extends AbstractDBQualityG
      * @param deps             further goals this goal depends on
      */
     @SafeVarargs
-    public DBQualityCountsGoal(P project, FTGoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+    public DBQualityCountsGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                                ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
                                RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                                ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,

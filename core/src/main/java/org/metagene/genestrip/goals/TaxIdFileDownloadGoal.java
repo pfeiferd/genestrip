@@ -28,9 +28,9 @@ import java.io.File;
 import java.util.Collections;
 import java.util.List;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.tax.NCBITaxTreeFormat;
 
 /**
@@ -51,11 +51,12 @@ public class TaxIdFileDownloadGoal<P extends GSProject> extends GSFileDownloadGo
 	 * Creates the goal that downloads the NCBI taxonomy dump.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param deps    the goals this goal depends on
 	 */
 	@SafeVarargs
-	public TaxIdFileDownloadGoal(P project, Goal<P>... deps) {
-		super(project, GSGoalKey.TAXDOWNLOAD, deps);
+	public TaxIdFileDownloadGoal(P project, GoalKey key, Goal<P>... deps) {
+		super(project, key, deps);
 		files = Collections.singletonList(new File(getProject().getCommon().getCommonDir(), TAX_DMP_ZIP));
 	}
 

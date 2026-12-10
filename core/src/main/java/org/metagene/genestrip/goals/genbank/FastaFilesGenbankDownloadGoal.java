@@ -35,11 +35,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.goals.GSFileDownloadGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 
@@ -60,13 +60,14 @@ public class FastaFilesGenbankDownloadGoal<P extends GSProject> extends GSFileDo
 	 * Creates the goal that downloads the Genbank fasta files for the resolved assembly entries.
 	 *
 	 * @param project   the project
+	 * @param key       the key under which this goal is registered
 	 * @param entryGoal the goal providing the assembly entries per tax id node
 	 * @param deps      the goals this goal depends on
 	 */
 	@SafeVarargs
-	public FastaFilesGenbankDownloadGoal(P project,
+	public FastaFilesGenbankDownloadGoal(P project, GoalKey key,
 										 ObjectGoal<Map<TaxIdNode, List<AssemblyEntry>>, P> entryGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.FASTAGSENBANKDL, append(deps, entryGoal));
+		super(project, key, append(deps, entryGoal));
 		this.entryGoal = entryGoal;
 		baseURLLen = getHttpBaseURL().length();
 	}

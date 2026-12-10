@@ -25,10 +25,10 @@
 package org.metagene.genestrip.goals.refseq;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 import java.io.*;
@@ -58,11 +58,12 @@ public class CheckRefSeqRNumGoal<P extends GSProject> extends ObjectGoal<CheckRe
      * Creates the goal for the given project.
      *
      * @param project           the project
+     * @param key               the key under which this goal is registered
      * @param releaseNumberGoal the goal providing the locally stored release-number file
      * @param deps              additional goals this goal depends on
      */
-    public CheckRefSeqRNumGoal(P project, FileGoal<P> releaseNumberGoal, Goal<P>... deps) {
-        super(project, GSGoalKey.CHECK_REFSEQ_RNUM, append(deps, releaseNumberGoal));
+    public CheckRefSeqRNumGoal(P project, GoalKey key, FileGoal<P> releaseNumberGoal, Goal<P>... deps) {
+        super(project, key, append(deps, releaseNumberGoal));
         this.releaseNumberGoal = releaseNumberGoal;
     }
 

@@ -27,12 +27,12 @@ package org.metagene.genestrip.finertree.goals;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.finertree.cluster.DendrogramNode;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.Rank;
@@ -79,13 +79,14 @@ public class DengrogramLaTeXGoal<P extends FTProject> extends FileListGoal<P> {
      * scale, turn and log-rescaling flags) from the project.
      *
      * @param project        the finer-tree project this goal belongs to
+     * @param key            the key under which this goal is registered
      * @param storeGoal      the goal providing the {@link Database} (used for k-mer statistics and the
      *                       tax tree)
      * @param dendrogramGoal the goal providing the per-parent dendrograms to render
      * @param deps           additional goals this goal depends on
      */
-    public DengrogramLaTeXGoal(P project, ObjectGoal<Database, P> storeGoal, ObjectGoal<Map<SmallTaxTree.SmallTaxIdNode, DendrogramNode>, P> dendrogramGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.DENDRO_LATEX, (List<File>) null, append(deps, storeGoal, dendrogramGoal));
+    public DengrogramLaTeXGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal, ObjectGoal<Map<SmallTaxTree.SmallTaxIdNode, DendrogramNode>, P> dendrogramGoal, Goal<P>... deps) {
+        super(project, key, (List<File>) null, append(deps, storeGoal, dendrogramGoal));
         this.storeGoal = storeGoal;
         this.dendrogramGoal = dendrogramGoal;
         fileToNodeMap = new HashMap<>();

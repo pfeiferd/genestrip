@@ -26,7 +26,6 @@ package org.metagene.genestrip.goals;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.io.StreamingResourceStream;
@@ -58,6 +57,7 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 	private final ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal;
 	private final ObjectGoal<Database, P> storeGoal;
 	private final ExecutionContext bundle;
+	private final boolean longReads;
 	private AfterMatchCallback afterMatchCallback;
 
 	/**
@@ -65,18 +65,20 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 	 *
 	 * @param project the project this goal belongs to
 	 * @param key the goal key identifying this goal
+	 * @param longReads whether this is the long-read variant, which matches without classifying reads
 	 * @param fastqMapGoal the goal supplying the per-key fastq input streams
 	 * @param storeGoal the goal supplying the database to match against
 	 * @param bundle the execution context providing threads and progress reporting
 	 * @param deps additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public MatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
+	public MatchResultGoal(P project, GoalKey key, boolean longReads, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                            ObjectGoal<Database, P> storeGoal, ExecutionContext bundle, Goal<P>... deps) {
 		super(project, key, Goal.append(deps, fastqMapGoal, storeGoal));
 		this.fastqMapGoal = fastqMapGoal;
 		this.storeGoal = storeGoal;
 		this.bundle = bundle;
+		this.longReads = longReads;
 	}
 
 	/**
@@ -119,7 +121,7 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 
 					// The long-read variant matches without classifying reads; everything else classifies.
 					matcher = createMatcher(store,
-							GSGoalKey.MATCHRESLR.equals(getKey()) ? null : taxTree,
+							longReads ? null : taxTree,
 							bundle, booleanConfigValue(GSConfigKey.WITH_PROBS),
 							database.getConfigInfo().getProperty(GSProject.DB_MD5));
 					if (afterMatchCallback != null) {

@@ -28,11 +28,11 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.goals.GSFileDownloadGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 
 /**
  * Downloads the GenBank and RefSeq assembly summary files into the project's common genbank and refseq
@@ -52,11 +52,12 @@ public class AssemblyFileDownloadGoal<P extends GSProject> extends GSFileDownloa
 	 * Creates the goal that downloads the GenBank and RefSeq assembly summary files.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public AssemblyFileDownloadGoal(P project, Goal<P>... deps) {
-		super(project, GSGoalKey.ASSEMBLYDOWNLOAD, deps);
+	public AssemblyFileDownloadGoal(P project, GoalKey key, Goal<P>... deps) {
+		super(project, key, deps);
 		files = Arrays.asList(
 				new File(project.getCommon().getGenbankDir(), AssemblySummaryReader.ASSEMLY_SUM_GENBANK),
 				new File(project.getCommon().getRefSeqDir(), AssemblySummaryReader.ASSEMLY_SUM_REFSEQ));

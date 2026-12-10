@@ -32,13 +32,13 @@ import java.util.Map;
 import java.util.Set;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyQuality;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
@@ -70,14 +70,15 @@ public class FastaFilesFromGenbankGoal<P extends GSProject> extends ObjectGoal<M
 	 * select the fasta files to download from Genbank.
 	 *
 	 * @param project the project type
+	 * @param key     the key under which this goal is registered
 	 * @param taxTreeGoal the goal providing the taxonomy tree
 	 * @param assemblyGoal the goal providing the assembly-summary file
 	 * @param taxidsFromGenbankGoal the goal providing the tax ids to fetch from Genbank
 	 */
 	@SuppressWarnings("unchecked")
-	public FastaFilesFromGenbankGoal(P project, ObjectGoal<TaxTree, P> taxTreeGoal,
+	public FastaFilesFromGenbankGoal(P project, GoalKey key, ObjectGoal<TaxTree, P> taxTreeGoal,
 			FileGoal<P> assemblyGoal, ObjectGoal<Set<TaxIdNode>, P> taxidsFromGenbankGoal) {
-		super(project, GSGoalKey.FASTAGSENBANK, taxTreeGoal, taxidsFromGenbankGoal, assemblyGoal);
+		super(project, key, taxTreeGoal, taxidsFromGenbankGoal, assemblyGoal);
 		this.assemblyGoal = assemblyGoal;
 		this.taxTreeGoal = taxTreeGoal;
 		this.taxidsFromGenbankGoal = taxidsFromGenbankGoal;

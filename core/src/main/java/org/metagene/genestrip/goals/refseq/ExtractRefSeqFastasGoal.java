@@ -27,10 +27,10 @@ import java.nio.charset.StandardCharsets;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AccessionMap;
@@ -68,6 +68,7 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
      * accession-map goals it reads.
      *
      * @param project the project type
+     * @param key     the key under which this goal is registered
      * @param bundle the execution context providing threading and shared services
      * @param categoriesGoal the goal supplying the selected RefSeq categories
      * @param taxNodesGoal the goal supplying the selected taxonomic nodes
@@ -78,11 +79,11 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
      * @param deps the additional goals this goal depends on
      */
     @SafeVarargs
-    public ExtractRefSeqFastasGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+    public ExtractRefSeqFastasGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                                    ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                                    ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                                    ObjectGoal<AccessionMap, P> accessionMapGoal, Goal<P>... deps) {
-        super(project, GSGoalKey.EXTRACT_REFSEQ_FASTA, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal));
+        super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal));
         this.accessionMapGoal = accessionMapGoal;
         descr2TaxId = Collections.synchronizedMap(new HashMap<>());
     }

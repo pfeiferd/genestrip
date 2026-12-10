@@ -31,10 +31,10 @@ import org.metagene.genestrip.probfilter.BloomFilter;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.probfilter.XORBloomFilter;
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AccessionMap;
 import org.metagene.genestrip.refseq.RefSeqCategory;
@@ -104,6 +104,7 @@ public class KMerIndexBloomGoal<P extends FTProject> extends AbstractKMerIndexGo
      * Creates the goal that builds the k-mer index bloom filter.
      *
      * @param project          the project this goal belongs to
+     * @param key              the key under which this goal is registered
      * @param bundle           the execution context providing the number of worker threads
      * @param categoriesGoal   goal supplying the RefSeq categories to process
      * @param taxNodesGoal     goal supplying the tax nodes to be considered
@@ -117,13 +118,13 @@ public class KMerIndexBloomGoal<P extends FTProject> extends AbstractKMerIndexGo
      * @param deps             further goals this goal depends on
      */
     @SafeVarargs
-    public KMerIndexBloomGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+    public KMerIndexBloomGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                               ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
                               ObjectGoal<TaxTree, P> taxTreeGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                               ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                               ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
                               ObjectGoal<Long, P> indexSizeGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.KMER_INDEX_BLOOM, bundle, categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal,
+        super(project, key, bundle, categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal,
                 additionalGoal, accessionMapGoal, storeGoal, Goal.append(deps, indexSizeGoal));
         this.indexSizeGoal = indexSizeGoal;
     }

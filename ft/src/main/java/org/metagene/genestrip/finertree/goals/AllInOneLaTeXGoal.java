@@ -25,10 +25,10 @@
 package org.metagene.genestrip.finertree.goals;
 
 import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 
 import java.io.*;
 import java.nio.file.Files;
@@ -53,12 +53,13 @@ public class AllInOneLaTeXGoal<P extends FTProject>  extends FileGoal<P> {
      * Creates the all-in-one LaTeX goal.
      *
      * @param project             the finer-tree project this goal belongs to
+     * @param key                 the key under which this goal is registered
      * @param dengrogramLaTeXGoal the goal providing the individual dendrogram {@code .tex} files to
      *                            concatenate
      * @param deps                additional goals this goal depends on
      */
-    public AllInOneLaTeXGoal(P project, DengrogramLaTeXGoal<P> dengrogramLaTeXGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.ALLINONE_LATEX, append(deps, dengrogramLaTeXGoal));
+    public AllInOneLaTeXGoal(P project, GoalKey key, DengrogramLaTeXGoal<P> dengrogramLaTeXGoal, Goal<P>... deps) {
+        super(project, key, append(deps, dengrogramLaTeXGoal));
         this.dengrogramLaTeXGoal = dengrogramLaTeXGoal;
         this.outToInFiles = new HashMap<>();
     }

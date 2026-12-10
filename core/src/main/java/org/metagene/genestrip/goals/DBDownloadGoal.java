@@ -34,12 +34,12 @@ import java.nio.channels.ReadableByteChannel;
 import java.util.Collections;
 import java.util.List;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.ByteCountingInputStream;
 import org.metagene.genestrip.io.StreamingResource;
 import org.metagene.genestrip.io.StreamingURLResource;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 
 /**
  * Download goal that fetches the genestrip database file from a {@link StreamingResource} or URL into the
@@ -58,13 +58,14 @@ public class DBDownloadGoal<P extends GSProject> extends GSFileDownloadGoal<P> {
 	 * Creates a download goal that fetches the database from the given streaming resource.
 	 *
 	 * @param project    the project this goal belongs to
+	 * @param key        the key under which this goal is registered
 	 * @param dbResource the streaming resource to download the database from
 	 * @param md5        the expected MD5 checksum of the downloaded file
 	 * @param deps       the goals this goal depends on
 	 */
 	@SafeVarargs
-	public DBDownloadGoal(P project, StreamingResource dbResource, String md5, Goal<P>... deps) {
-		super(project, GSGoalKey.DB_DOWNLOAD, deps);
+	public DBDownloadGoal(P project, GoalKey key, StreamingResource dbResource, String md5, Goal<P>... deps) {
+		super(project, key, deps);
 		this.dbResource = dbResource;
 		this.md5 = md5;
 	}
@@ -74,6 +75,7 @@ public class DBDownloadGoal<P extends GSProject> extends GSFileDownloadGoal<P> {
 	 * {@code logCycle} bytes.
 	 *
 	 * @param project  the project this goal belongs to
+	 * @param key      the key under which this goal is registered
 	 * @param url      the URL to download the database from
 	 * @param md5      the expected MD5 checksum of the downloaded file
 	 * @param logCycle number of bytes between successive calls to {@link #log(long)}; {@code <= 0} disables
@@ -81,8 +83,8 @@ public class DBDownloadGoal<P extends GSProject> extends GSFileDownloadGoal<P> {
 	 * @param deps     the goals this goal depends on
 	 */
 	@SafeVarargs
-	public DBDownloadGoal(P project, URL url, String md5, long logCycle, Goal<P>... deps) {
-		super(project, GSGoalKey.DB_DOWNLOAD, deps);
+	public DBDownloadGoal(P project, GoalKey key, URL url, String md5, long logCycle, Goal<P>... deps) {
+		super(project, key, deps);
 		this.dbResource = new StreamingURLResource(url.getFile(), url, true) {
 			@Override
 			protected ByteCountingInputStream createByteCountingInputStream(InputStream is) throws IOException {

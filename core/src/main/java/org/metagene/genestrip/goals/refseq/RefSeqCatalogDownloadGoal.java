@@ -31,10 +31,10 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 
 /**
  * Download goal for the RefSeq release catalog ({@code .catalog.gz}) and the matching
@@ -57,13 +57,14 @@ public class RefSeqCatalogDownloadGoal<P extends GSProject> extends RefSeqDownlo
 	 * Creates the goal, wiring the release-number goal that determines the catalog file names.
 	 *
 	 * @param project           the project this goal belongs to
+	 * @param key               the key under which this goal is registered
 	 * @param releaseNumberGoal the goal that determines the current RefSeq release number
 	 * @param deps              the goals this goal depends on
 	 */
 	@SafeVarargs
-	public RefSeqCatalogDownloadGoal(P project, FileGoal<P> releaseNumberGoal,
+	public RefSeqCatalogDownloadGoal(P project, GoalKey key, FileGoal<P> releaseNumberGoal,
 			Goal<P>... deps) {
-		super(project, GSGoalKey.REFSEQCAT, Goal.append(deps, releaseNumberGoal));
+		super(project, key, Goal.append(deps, releaseNumberGoal));
 		this.releaseNumberGoal = releaseNumberGoal;
 	}
 

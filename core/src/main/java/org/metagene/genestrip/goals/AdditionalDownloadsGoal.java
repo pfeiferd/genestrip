@@ -40,10 +40,10 @@ import java.util.Map;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 
 /**
  * Download goal for user-specified additional fasta/genome files: it reads the project's additional-entries file
@@ -67,11 +67,12 @@ public class AdditionalDownloadsGoal<P extends GSProject> extends GSFileDownload
 	 * Creates the goal that resolves and downloads additional declared files.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public AdditionalDownloadsGoal(P project, Goal<P>... deps) {
-		super(project, GSGoalKey.ADD_DOWNLOADS, deps);
+	public AdditionalDownloadsGoal(P project, GoalKey key, Goal<P>... deps) {
+		super(project, key, deps);
 		fileToURL = new HashMap<File, URL>();
 		fileToMD5 = new HashMap<File, String>();
 	}

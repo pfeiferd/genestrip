@@ -29,9 +29,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.TaxIdCollector;
@@ -52,13 +52,14 @@ public class TaxNodesGoal<P extends GSProject> extends ObjectGoal<TaxNodeSelecti
 	 * Creates the goal wiring the tax tree goal whose nodes are selected.
 	 *
 	 * @param project the project this goal belongs to
+	 * @param key     the key under which this goal is registered
 	 * @param taxTreeGoal the goal supplying the taxonomy tree
 	 * @param deps additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public TaxNodesGoal(P project, ObjectGoal<TaxTree, P> taxTreeGoal,
+	public TaxNodesGoal(P project, GoalKey key, ObjectGoal<TaxTree, P> taxTreeGoal,
 			Goal<P>... deps) {
-		super(project, GSGoalKey.TAXNODES, Goal.append(deps, taxTreeGoal));
+		super(project, key, Goal.append(deps, taxTreeGoal));
 		this.taxTreeGoal = taxTreeGoal;
 	}
 

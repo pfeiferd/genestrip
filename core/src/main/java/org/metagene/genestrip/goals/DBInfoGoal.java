@@ -30,7 +30,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
+import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.FileListGoal;
@@ -49,29 +49,16 @@ public class DBInfoGoal<P extends GSProject> extends FileListGoal<P> {
     private final ObjectGoal<Database, P> storeGoal;
 
     /**
-     * Creates the goal writing to the final DB-info file.
+     * Creates the goal writing the database report to the CSV file named after the given key.
      *
-     * @param project the project type
+     * @param project   the project
+     * @param key       the key under which this goal is registered; it also names the output file
      * @param storeGoal the goal supplying the database to report on
-     * @param deps the additional goals this goal depends on
+     * @param deps      the additional goals this goal depends on
      */
     @SafeVarargs
-    public DBInfoGoal(P project, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
-        this(false, project, storeGoal, deps);
-    }
-
-    /**
-     * Creates the goal writing the database report.
-     *
-     * @param temp if {@code true}, writes to the temporary DB-info file instead of the final one.
-     * @param project the project type
-     * @param storeGoal the goal supplying the database to report on
-     * @param deps the additional goals this goal depends on
-     */
-    @SafeVarargs
-    public DBInfoGoal(boolean temp, P project, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
-        this(project, temp ? GSGoalKey.TEMP_DBINFO : GSGoalKey.DBINFO, temp ? project.getTempDBInfoFile() : project.getDBInfoFile(),
-                storeGoal, deps);
+    public DBInfoGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
+        this(project, key, project.getOutputFile(key.getName(), GSFileType.CSV, false), storeGoal, deps);
     }
 
     /**

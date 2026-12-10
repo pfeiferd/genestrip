@@ -190,7 +190,7 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
         // Taxonomy
 
-        Goal<P> taxDBGoal = new TaxIdFileDownloadGoal(project, commonSetupGoal);
+        Goal<P> taxDBGoal = new TaxIdFileDownloadGoal(project, GSGoalKey.TAXDOWNLOAD, commonSetupGoal);
         registerGoal(taxDBGoal);
 
         ObjectGoal<TaxTree, P> taxTreeGoal = new ObjectGoal<TaxTree, P>(project, GSGoalKey.TAXTREE,
@@ -202,26 +202,26 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         };
         registerGoal(taxTreeGoal);
 
-        ObjectGoal<TaxNodeSelection, P> taxNodesGoal = new TaxNodesGoal<P>(project, taxTreeGoal);
+        ObjectGoal<TaxNodeSelection, P> taxNodesGoal = new TaxNodesGoal<P>(project, GSGoalKey.TAXNODES, taxTreeGoal);
         registerGoal(taxNodesGoal);
 
         // General stuff from RefSeq
 
-        FileGoal<P> releaseNumberGoal = new RefSeqRNumDownloadGoal(project, commonSetupGoal);
+        FileGoal<P> releaseNumberGoal = new RefSeqRNumDownloadGoal(project, GSGoalKey.REFSEQRELEASE, commonSetupGoal);
         registerGoal(releaseNumberGoal);
 
 
-        ObjectGoal<CheckRefSeqRNumGoal.Result, P> checkRefSeqRNumGoal = new CheckRefSeqRNumGoal(project, releaseNumberGoal);
+        ObjectGoal<CheckRefSeqRNumGoal.Result, P> checkRefSeqRNumGoal = new CheckRefSeqRNumGoal(project, GSGoalKey.CHECK_REFSEQ_RNUM, releaseNumberGoal);
         registerGoal(checkRefSeqRNumGoal);
 
-        FileGoal<P> refseqPropsGoal = new RefSeqRNumPropsGoal<>(project, checkRefSeqRNumGoal, commonSetupGoal);
+        FileGoal<P> refseqPropsGoal = new RefSeqRNumPropsGoal<>(project, GSGoalKey.REFSEQ_PROP, checkRefSeqRNumGoal, commonSetupGoal);
         registerGoal(refseqPropsGoal);
 
-        RefSeqCatalogDownloadGoal refSeqCatalogGoal = new RefSeqCatalogDownloadGoal(project, releaseNumberGoal,
+        RefSeqCatalogDownloadGoal refSeqCatalogGoal = new RefSeqCatalogDownloadGoal(project, GSGoalKey.REFSEQCAT, releaseNumberGoal,
                 commonSetupGoal);
         registerGoal(refSeqCatalogGoal);
 
-        CheckSumMapGoal checkSumMapGoal = new CheckSumMapGoal(project, refSeqCatalogGoal);
+        CheckSumMapGoal checkSumMapGoal = new CheckSumMapGoal(project, GSGoalKey.CHECKSUMMAP, refSeqCatalogGoal);
         registerGoal(checkSumMapGoal);
 
         // Create or clear project directories
@@ -265,45 +265,45 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
         // Download genomic data for project
 
-        ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal = new CategoriesGoal(project, projectSetupGoal);
+        ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal = new CategoriesGoal(project, GSGoalKey.CATEGORIES, projectSetupGoal);
         registerGoal(categoriesGoal);
 
-        RefSeqFnaFilesDownloadGoal refSeqFnaFilesGoal = new RefSeqFnaFilesDownloadGoal(project, categoriesGoal,
+        RefSeqFnaFilesDownloadGoal refSeqFnaFilesGoal = new RefSeqFnaFilesDownloadGoal(project, GSGoalKey.REFSEQFNA, categoriesGoal,
                 refSeqCatalogGoal, checkSumMapGoal, checkRefSeqRNumGoal);
         registerGoal(refSeqFnaFilesGoal);
 
         // Made only when something asks for it, which is when refseq.genomesOnly is not off: it
         // reads the assembly summary and walks the catalog, and a build that does not need it pays
         // neither.
-        AssemblyMetadataGoal<P> assemblyMetaGoal = new AssemblyMetadataGoal<P>(project, categoriesGoal,
+        AssemblyMetadataGoal<P> assemblyMetaGoal = new AssemblyMetadataGoal<P>(project, GSGoalKey.ASSEMBLYMETA, categoriesGoal,
                 refSeqCatalogGoal);
         registerGoal(assemblyMetaGoal);
 
-        ObjectGoal<AccessionMap, P> accessionMapGoal = new AccessionMapGoal(project, categoriesGoal, taxTreeGoal, taxNodesGoal,
+        ObjectGoal<AccessionMap, P> accessionMapGoal = new AccessionMapGoal(project, GSGoalKey.ACCMAP, categoriesGoal, taxTreeGoal, taxNodesGoal,
                 refSeqCatalogGoal, assemblyMetaGoal);
         registerGoal(accessionMapGoal);
 
         // Genbank related additional fastas:
-        ObjectGoal<Set<TaxIdNode>, P> taxNodesFromGenBank = new TaxNodesFromGenbankGoal(project, categoriesGoal,
+        ObjectGoal<Set<TaxIdNode>, P> taxNodesFromGenBank = new TaxNodesFromGenbankGoal(project, GSGoalKey.TAXFROMGENBANK, categoriesGoal,
                 taxNodesGoal, accessionMapGoal);
         registerGoal(taxNodesFromGenBank);
 
-        FileGoal<P> assemblyFileDownloadGoal = new AssemblyFileDownloadGoal(project, commonSetupGoal);
+        FileGoal<P> assemblyFileDownloadGoal = new AssemblyFileDownloadGoal(project, GSGoalKey.ASSEMBLYDOWNLOAD, commonSetupGoal);
         registerGoal(assemblyFileDownloadGoal);
 
-        FastaFilesFromGenbankGoal<P> fastaFilesFromGenbankGoal = new FastaFilesFromGenbankGoal(project, taxTreeGoal,
+        FastaFilesFromGenbankGoal<P> fastaFilesFromGenbankGoal = new FastaFilesFromGenbankGoal(project, GSGoalKey.FASTAGSENBANK, taxTreeGoal,
                 assemblyFileDownloadGoal, taxNodesFromGenBank);
         registerGoal(fastaFilesFromGenbankGoal);
 
-        FastaFilesGenbankDownloadGoal<P> fastaFilesGenbankDownloadGoal = new FastaFilesGenbankDownloadGoal(project,
+        FastaFilesGenbankDownloadGoal<P> fastaFilesGenbankDownloadGoal = new FastaFilesGenbankDownloadGoal(project, GSGoalKey.FASTAGSENBANKDL,
                 fastaFilesFromGenbankGoal);
         registerGoal(fastaFilesGenbankDownloadGoal);
         // end of Genbank stuff.
 
-        AdditionalDownloadsGoal<P> additionalDownloadsGoal = new AdditionalDownloadsGoal(project, projectSetupGoal);
+        AdditionalDownloadsGoal<P> additionalDownloadsGoal = new AdditionalDownloadsGoal(project, GSGoalKey.ADD_DOWNLOADS, projectSetupGoal);
         registerGoal(additionalDownloadsGoal);
 
-        ObjectGoal<Map<File, TaxIdNode>, P> additionalFastasGoal = new AdditionalFastasGoal(project,
+        ObjectGoal<Map<File, TaxIdNode>, P> additionalFastasGoal = new AdditionalFastasGoal(project, GSGoalKey.ADD_FASTAS,
                 taxTreeGoal, fastaFilesFromGenbankGoal, fastaFilesGenbankDownloadGoal, projectSetupGoal,
                 additionalDownloadsGoal);
         registerGoal(additionalFastasGoal);
@@ -311,24 +311,24 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         // The additional fastas are passed here for the same reason as to the fill goals below: the
         // extraction must cover the Genbank downloads too, or it would misrepresent every database
         // that draws on them - which for a project with `refSeq.limitForGenbankAccess' is most of it.
-        ExtractRefSeqFastasGoal<P> extractFastasGoal = new ExtractRefSeqFastasGoal(project, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
+        ExtractRefSeqFastasGoal<P> extractFastasGoal = new ExtractRefSeqFastasGoal(project, GSGoalKey.EXTRACT_REFSEQ_FASTA, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
                 additionalFastasGoal, accessionMapGoal);
         registerGoal(extractFastasGoal);
 
-        ExtractRefSeqCSVGoal<P> extractCSVGoal = new ExtractRefSeqCSVGoal(project, extractFastasGoal);
+        ExtractRefSeqCSVGoal<P> extractCSVGoal = new ExtractRefSeqCSVGoal(project, GSGoalKey.EXTRACT_REFSEQ_CSV, extractFastasGoal);
         registerGoal(extractCSVGoal);
 
         // Create database and bloom filter
 
-        ObjectGoal<FillSizeGoal.KMerCounts, P> basicSizeGoal = new FillSizeGoal(project, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
+        ObjectGoal<FillSizeGoal.KMerCounts, P> basicSizeGoal = new FillSizeGoal(project, GSGoalKey.FILLSIZE, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
                 additionalFastasGoal, accessionMapGoal);
         registerGoal(basicSizeGoal);
 
-        ObjectGoal<FillBloomFilterGoal.DBSize, P> fillSizeGoal = new FillBloomFilterGoal(project, getExecutionContext(project), categoriesGoal,
+        ObjectGoal<FillBloomFilterGoal.DBSize, P> fillSizeGoal = new FillBloomFilterGoal(project, GSGoalKey.TEMPINDEX, getExecutionContext(project), categoriesGoal,
                 taxNodesGoal, refSeqFnaFilesGoal, additionalFastasGoal, accessionMapGoal, taxTreeGoal, basicSizeGoal);
         registerGoal(fillSizeGoal);
 
-        FillDBGoal<P> fillDBGoal = new FillDBGoal(project, getExecutionContext(project), categoriesGoal, taxNodesGoal, taxTreeGoal, refSeqFnaFilesGoal,
+        FillDBGoal<P> fillDBGoal = new FillDBGoal(project, GSGoalKey.FILL_DB, getExecutionContext(project), categoriesGoal, taxNodesGoal, taxTreeGoal, refSeqFnaFilesGoal,
                 additionalFastasGoal, accessionMapGoal, fillSizeGoal, projectSetupGoal);
         registerGoal(fillDBGoal);
 
@@ -347,10 +347,10 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         };
         registerGoal(storeTempDBGoal);
 
-        FilledDBGoal<P> filledDBGoal = new FilledDBGoal(project, fillDBGoal, storeTempDBGoal);
+        FilledDBGoal<P> filledDBGoal = new FilledDBGoal(project, GSGoalKey.LOAD_TEMPDB, fillDBGoal, storeTempDBGoal);
         registerGoal(filledDBGoal);
 
-        Goal<P> tempDbInfoGoal = new DBInfoGoal<P>(true, project, filledDBGoal, projectSetupGoal) {
+        Goal<P> tempDbInfoGoal = new DBInfoGoal<P>(project, GSGoalKey.TEMP_DBINFO, filledDBGoal, projectSetupGoal) {
             @Override
             protected void dependentMade(Goal<P> goal) {
                 super.dependentMade(goal);
@@ -364,7 +364,7 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         };
         registerGoal(tempDbInfoGoal);
 
-        DBGoal<P> updateDBGoal = new DBGoal(project, getExecutionContext(project), categoriesGoal, taxNodesGoal, taxTreeGoal,
+        DBGoal<P> updateDBGoal = new DBGoal(project, GSGoalKey.UPDATE_DB, getExecutionContext(project), categoriesGoal, taxNodesGoal, taxTreeGoal,
                 refSeqFnaFilesGoal, additionalFastasGoal, accessionMapGoal, filledDBGoal, tempDbInfoGoal, projectSetupGoal);
         registerGoal(updateDBGoal);
 
@@ -396,18 +396,18 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         };
         registerGoal(showConfigGoal);
 
-        BloomIndexGoal<P> bloomIndexGoal = new BloomIndexGoal(project, loadDBGoal, projectSetupGoal);
+        BloomIndexGoal<P> bloomIndexGoal = new BloomIndexGoal(project, GSGoalKey.FILL_INDEX, loadDBGoal, projectSetupGoal);
         registerGoal(bloomIndexGoal);
 
-        StoreIndexGoal<P> storeIndexGoal = new StoreIndexGoal(project, bloomIndexGoal, projectSetupGoal);
+        StoreIndexGoal<P> storeIndexGoal = new StoreIndexGoal(project, GSGoalKey.INDEX, bloomIndexGoal, projectSetupGoal);
         registerGoal(storeIndexGoal);
 
-        LoadIndexGoal<P> bloomIndexedGoal = new LoadIndexGoal(project, bloomIndexGoal, storeIndexGoal, projectSetupGoal);
+        LoadIndexGoal<P> bloomIndexedGoal = new LoadIndexGoal(project, GSGoalKey.LOAD_INDEX, bloomIndexGoal, storeIndexGoal, projectSetupGoal);
         registerGoal(bloomIndexedGoal);
 
         // Manage the database
 
-        Goal<P> dbInfoGoal = new DBInfoGoal(project, loadDBGoal, projectSetupGoal);
+        Goal<P> dbInfoGoal = new DBInfoGoal(project, GSGoalKey.DBINFO, loadDBGoal, projectSetupGoal);
         registerGoal(dbInfoGoal);
 
         Goal<P> all = new Goal<P>(project, GSGoalKey.GENALL, dbInfoGoal, storeIndexGoal) {
@@ -423,7 +423,7 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         registerGoal(all);
         setDefaultGoal(all);
 
-        ObjectGoal<Set<SmallTaxIdNode>, P> db2fastqTaxNodesGoal = new DB2FastqTaxNodesGoal(project, loadDBGoal,
+        ObjectGoal<Set<SmallTaxIdNode>, P> db2fastqTaxNodesGoal = new DB2FastqTaxNodesGoal(project, GSGoalKey.DB2FASTQ_TAXIDS, loadDBGoal,
                 projectSetupGoal);
         registerGoal(db2fastqTaxNodesGoal);
 
@@ -444,50 +444,50 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
         // Use database and bloom filter
 
-        ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(project, true,
+        ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(project, GSGoalKey.FASTQ_MAP, true,
                 projectSetupGoal);
         registerGoal(fastqMapGoal);
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = new FastqMapTransformGoal(
-                project, true, fastqMapGoal, projectSetupGoal);
+                project, GSGoalKey.FASTQ_MAP_TRANSFORM, true, fastqMapGoal, projectSetupGoal);
         registerGoal(fastqMapTransfGoal);
 
-        Goal<P> extractGoal = new ExtractGoal(project, fastqMapTransfGoal, getExecutionContext(project));
+        Goal<P> extractGoal = new ExtractGoal(project, GSGoalKey.EXTRACT, fastqMapTransfGoal, getExecutionContext(project));
         registerGoal(extractGoal);
 
-        FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(project, true, fastqMapGoal, fastqMapTransfGoal,
+        FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(project, GSGoalKey.FASTQ_DOWNLOAD, fastqMapGoal, fastqMapTransfGoal,
                 projectSetupGoal);
         registerGoal(fastqDownloadsGoal);
 
-        Goal<P> filterGoal = new FilterGoal(project, fastqMapTransfGoal, bloomIndexedGoal,
+        Goal<P> filterGoal = new FilterGoal(project, GSGoalKey.FILTER, fastqMapTransfGoal, bloomIndexedGoal,
                 getExecutionContext(project), projectSetupGoal, fastqDownloadsGoal);
         registerGoal(filterGoal);
 
-        ObjectGoal<Map<String, MatchingResult>, P> matchResGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRES, fastqMapTransfGoal, loadDBGoal,
+        ObjectGoal<Map<String, MatchingResult>, P> matchResGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRES, false, fastqMapTransfGoal, loadDBGoal,
                 getExecutionContext(getProject()), projectSetupGoal, fastqDownloadsGoal);
         registerGoal(matchResGoal);
 
         Goal<P> matchGoal = new MatchGoal(project, GSGoalKey.MATCH, fastqMapTransfGoal, matchResGoal, projectSetupGoal);
         registerGoal(matchGoal);
 
-        ObjectGoal<Map<String, MatchingResult>, P> matchReslrGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRESLR, fastqMapTransfGoal, loadDBGoal,
+        ObjectGoal<Map<String, MatchingResult>, P> matchReslrGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRESLR, true, fastqMapTransfGoal, loadDBGoal,
                 getExecutionContext(getProject()), projectSetupGoal, fastqDownloadsGoal);
         registerGoal(matchReslrGoal);
 
         Goal<P> matchlrGoal = new MatchGoal(project, GSGoalKey.MATCHLR, fastqMapTransfGoal, matchReslrGoal, projectSetupGoal);
         registerGoal(matchlrGoal);
 
-        ObjectGoal<Map<String, StreamingResourceStream>, P> fastaMapGoal = new FastqMapGoal(project, false,
+        ObjectGoal<Map<String, StreamingResourceStream>, P> fastaMapGoal = new FastqMapGoal(project, GSGoalKey.FASTA_MAP, false,
                 projectSetupGoal);
         registerGoal(fastaMapGoal);
 
         // Fasta to fastq
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastaMapTransfGoal = new FastqMapTransformGoal(
-                project, false, fastaMapGoal, projectSetupGoal);
+                project, GSGoalKey.FASTA_MAP_TRANSFORM, false, fastaMapGoal, projectSetupGoal);
         registerGoal(fastaMapTransfGoal);
 
-        FastqDownloadsGoal<P> fastaDownloadsGoal = new FastqDownloadsGoal(project, false, fastaMapGoal, fastaMapTransfGoal,
+        FastqDownloadsGoal<P> fastaDownloadsGoal = new FastqDownloadsGoal(project, GSGoalKey.FASTA_DOWNLOAD, fastaMapGoal, fastaMapTransfGoal,
                 projectSetupGoal);
         registerGoal(fastaDownloadsGoal);
 
@@ -571,7 +571,7 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
      * @return the goal producing the matching result for the given inputs
      */
     protected MatchResultGoal<P> createGoalChainForMatchResult(boolean lr, String key, String... pathsOrURLs) {
-        ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(getProject(), true,
+        ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(getProject(), GSGoalKey.FASTQ_MAP, true,
                 getGoal(GSGoalKey.SETUP)) {
             @Override
             protected void doMakeThis() {
@@ -584,14 +584,14 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         };
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = new FastqMapTransformGoal(
-                getProject(), true, fastqMapGoal, getGoal(GSGoalKey.SETUP));
+                getProject(), GSGoalKey.FASTQ_MAP_TRANSFORM, true, fastqMapGoal, getGoal(GSGoalKey.SETUP));
 
-        FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(getProject(), true, fastqMapGoal, fastqMapTransfGoal,
+        FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(getProject(), GSGoalKey.FASTQ_DOWNLOAD, fastqMapGoal, fastqMapTransfGoal,
                 getGoal(GSGoalKey.SETUP));
 
         LoadDBGoal<P> loadDBGoal = getLoadDBGoal();
 
-        return new MatchResultGoal<P>(getProject(), (lr ? GSGoalKey.MATCHRESLR : GSGoalKey.MATCHRES), fastqMapTransfGoal, loadDBGoal,
+        return new MatchResultGoal<P>(getProject(), (lr ? GSGoalKey.MATCHRESLR : GSGoalKey.MATCHRES), lr, fastqMapTransfGoal, loadDBGoal,
                 getExecutionContext(getProject()), getGoal(GSGoalKey.SETUP), fastqDownloadsGoal);
     }
 
@@ -613,7 +613,7 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
      * @return the goal producing the filtered fastq output for the given inputs
      */
     protected FilterGoal<P> createGoalChainForFilter(String key, String... pathsOrURLs) {
-        ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(getProject(), true,
+        ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal = new FastqMapGoal(getProject(), GSGoalKey.FASTQ_MAP, true,
                 getGoal(GSGoalKey.SETUP)) {
             @Override
             protected void doMakeThis() {
@@ -626,14 +626,14 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         };
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = new FastqMapTransformGoal(
-                getProject(), true, fastqMapGoal, getGoal(GSGoalKey.SETUP));
+                getProject(), GSGoalKey.FASTQ_MAP_TRANSFORM, true, fastqMapGoal, getGoal(GSGoalKey.SETUP));
 
-        FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(getProject(), true, fastqMapGoal, fastqMapTransfGoal,
+        FastqDownloadsGoal<P> fastqDownloadsGoal = new FastqDownloadsGoal(getProject(), GSGoalKey.FASTQ_DOWNLOAD, fastqMapGoal, fastqMapTransfGoal,
                 getGoal(GSGoalKey.SETUP));
 
         LoadIndexGoal<P> bloomIndexedGoal = (LoadIndexGoal) getGoal(GSGoalKey.LOAD_INDEX);
 
-        return new FilterGoal<P>(getProject(), fastqMapTransfGoal, bloomIndexedGoal, getExecutionContext(getProject()),
+        return new FilterGoal<P>(getProject(), GSGoalKey.FILTER, fastqMapTransfGoal, bloomIndexedGoal, getExecutionContext(getProject()),
                 getGoal(GSGoalKey.SETUP), fastqDownloadsGoal);
     }
 

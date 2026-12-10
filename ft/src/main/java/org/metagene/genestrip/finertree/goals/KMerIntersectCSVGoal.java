@@ -33,6 +33,7 @@ import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree;
@@ -66,13 +67,14 @@ public class KMerIntersectCSVGoal<P extends FTProject> extends FileListGoal<P> {
      * goal.
      *
      * @param project           the FT project
+     * @param key               the key under which this goal is registered
      * @param storeGoal         the goal providing the loaded database (used to enumerate parent nodes)
      * @param kmerIntersectGoal the goal providing the accumulated per-parent intersection statistics
      * @param deps              further goals this goal depends on
      */
     @SafeVarargs
-    public KMerIntersectCSVGoal(P project, ObjectGoal<Database, P> storeGoal, ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P> kmerIntersectGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.INTERSECT_CSV, (List<File>) null,  append(deps, kmerIntersectGoal));
+    public KMerIntersectCSVGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal, ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P> kmerIntersectGoal, Goal<P>... deps) {
+        super(project, key, (List<File>) null,  append(deps, kmerIntersectGoal));
         this.storeGoal = storeGoal;
         this.kmerIntersectGoal = kmerIntersectGoal;
         fileToNodeMap = new HashMap<>();

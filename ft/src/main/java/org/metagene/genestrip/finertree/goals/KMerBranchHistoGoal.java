@@ -31,6 +31,7 @@ import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
@@ -64,15 +65,16 @@ public class KMerBranchHistoGoal<P extends FTProject> extends KMerStoreWorkGoal<
      * Creates the goal under the {@link FTGoalKey#BRANCH_HISTO} key.
      *
      * @param project         the FT project
+     * @param key             the key under which this goal is registered
      * @param storeGoal       the goal providing the loaded database whose k-mer store is visited
      * @param bloomFilterGoal the goal providing the k-mer index Bloom filter used for
      *                        child-subtree membership tests
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
-    public KMerBranchHistoGoal(P project, ObjectGoal<Database, P> storeGoal,
+    public KMerBranchHistoGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal,
                                ObjectGoal<ProbFilter, P> bloomFilterGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.BRANCH_HISTO, storeGoal, bloomFilterGoal, deps);
+        super(project, key, storeGoal, bloomFilterGoal, deps);
     }
 
     /**

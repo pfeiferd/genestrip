@@ -29,10 +29,10 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.BufferedLineReader;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.util.ByteArrayUtil;
 
@@ -49,13 +49,14 @@ public class CheckSumMapGoal<P extends GSProject> extends ObjectGoal<Map<String,
 	 * Creates the goal, wiring the catalog download goal whose {@code files.installed} is parsed.
 	 *
 	 * @param project the project type
+	 * @param key     the key under which this goal is registered
 	 * @param catalogGoal the catalog download goal whose {@code files.installed} is parsed
 	 * @param deps the additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public CheckSumMapGoal(P project, RefSeqCatalogDownloadGoal catalogGoal,
+	public CheckSumMapGoal(P project, GoalKey key, RefSeqCatalogDownloadGoal catalogGoal,
 			Goal<P>... deps) {
-		super(project, GSGoalKey.CHECKSUMMAP, Goal.append(deps, catalogGoal));
+		super(project, key, Goal.append(deps, catalogGoal));
 		this.catalogGoal = catalogGoal;
 	}
 

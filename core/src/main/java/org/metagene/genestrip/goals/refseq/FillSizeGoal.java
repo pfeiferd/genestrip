@@ -36,9 +36,9 @@ import net.agkn.hll.HLL;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.util.MurmurHash3DropIn;
@@ -128,6 +128,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	 * Creates the goal, wiring the accession-map goal alongside the FASTA inputs it counts.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param bundle the execution context
 	 * @param categoriesGoal goal providing the selected RefSeq categories
 	 * @param taxNodesGoal goal providing the tax id nodes to include
@@ -137,11 +138,11 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public FillSizeGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+	public FillSizeGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 						ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
 						ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
 						ObjectGoal<AccessionMap, P> accessionMapGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.FILLSIZE, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal));
+		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal));
 		this.accessionMapGoal = accessionMapGoal;
 		readers = new ArrayList<>();
 	}

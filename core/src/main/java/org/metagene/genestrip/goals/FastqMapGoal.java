@@ -40,7 +40,6 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.io.StreamingFileResource;
@@ -49,6 +48,7 @@ import org.metagene.genestrip.io.StreamingResourceListStream;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.io.StreamingURLResource;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 import static org.metagene.genestrip.fastq.AbstractLoggingFastqStreamer.FASTA_TYPE_HINT;
@@ -74,12 +74,13 @@ public class FastqMapGoal<P extends GSProject> extends ObjectGoal<Map<String, St
 	 * Creates the goal that derives the fastq/fasta resource map for the project.
 	 *
 	 * @param project   the project
+	 * @param key       the key under which this goal is registered
 	 * @param fastqType whether the goal handles fastq ({@code true}) or fasta ({@code false}) files
 	 * @param deps      the goals this goal depends on
 	 */
 	@SafeVarargs
-	public FastqMapGoal(P project, boolean fastqType, Goal<P>... deps) {
-		super(project, fastqType ? GSGoalKey.FASTQ_MAP : GSGoalKey.FASTA_MAP, deps);
+	public FastqMapGoal(P project, GoalKey key, boolean fastqType, Goal<P>... deps) {
+		super(project, key, deps);
 		this.fastqType = fastqType;
 		this.alwaysAssumeGZIP = booleanConfigValue(GSConfigKey.ALWAYS_ASSUME_GZIP);
 	}

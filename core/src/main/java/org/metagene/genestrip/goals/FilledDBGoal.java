@@ -30,13 +30,13 @@ import java.io.InvalidClassException;
 
 import me.tongfei.progressbar.ProgressBar;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.io.StreamingFileResource;
 import org.metagene.genestrip.io.StreamingResource;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.InvalidDatabaseClassException;
@@ -56,14 +56,15 @@ public class FilledDBGoal<P extends GSProject> extends ObjectGoal<Database, P> {
 	 * Creates the goal, wiring the in-memory fill goal and the stored temporary-database file goal.
 	 *
 	 * @param project         the project this goal belongs to
+	 * @param key             the key under which this goal is registered
 	 * @param fillDBGoal      the goal supplying the in-memory filled database
 	 * @param filledStoreGoal the goal supplying the stored temporary database file
 	 * @param dependencies    any further goals this goal depends on
 	 */
 	@SafeVarargs
-	public FilledDBGoal(P project, ObjectGoal<Database, P> fillDBGoal,
+	public FilledDBGoal(P project, GoalKey key, ObjectGoal<Database, P> fillDBGoal,
 			FileGoal<P> filledStoreGoal, Goal<P>... dependencies) {
-		super(project, GSGoalKey.LOAD_TEMPDB, append(dependencies, filledStoreGoal, fillDBGoal));
+		super(project, key, append(dependencies, filledStoreGoal, fillDBGoal));
 		this.fillDBGoal = fillDBGoal;
 		this.filledStoreGoal = filledStoreGoal;
 	}

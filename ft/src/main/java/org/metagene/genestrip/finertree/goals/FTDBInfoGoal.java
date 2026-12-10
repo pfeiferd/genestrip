@@ -31,6 +31,7 @@ import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.ResultReporter;
 import org.metagene.genestrip.store.Database;
@@ -52,12 +53,13 @@ public class FTDBInfoGoal<P extends FTProject> extends FileListGoal<P> {
 	 * Creates the goal writing the database-info CSV file.
 	 *
 	 * @param project   the FT project
+	 * @param key       the key under which this goal is registered; it also names the output file
 	 * @param storeGoal the goal providing the database
 	 * @param deps      further goals this goal depends on
 	 */
 	@SafeVarargs
-	public FTDBInfoGoal(P project, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
-		super(project, FTGoalKey.FTDBINFO, getDBInfoFile(project),
+	public FTDBInfoGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
+		super(project, key, project.getOutputFile(key.getName(), GSProject.GSFileType.CSV, false),
 				Goal.append(deps, storeGoal));
 		this.storeGoal = storeGoal;
 	}

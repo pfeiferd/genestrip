@@ -30,12 +30,12 @@ import java.util.Map;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.match.FastqFilter;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 /**
@@ -52,16 +52,17 @@ public class FilterGoal<P extends GSProject> extends MultiFileGoal<P> {
 	 * Creates the goal, wiring the input FASTQ map, the loaded index and the execution context.
 	 *
 	 * @param project the project type
+	 * @param key     the key under which this goal is registered
 	 * @param fastqMapGoal the goal supplying the per-key input FASTQ resources
 	 * @param indexedGoal the goal supplying the loaded bloom-filter index
 	 * @param executorServiceBundle the execution context providing threading and shared services
 	 * @param deps the additional goals this goal depends on
 	 */
 	@SafeVarargs
-	public FilterGoal(P project,
+	public FilterGoal(P project, GoalKey key,
 			ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal, LoadIndexGoal<P> indexedGoal,
 			ExecutionContext executorServiceBundle, Goal<P>... deps) {
-		super(project, GSGoalKey.FILTER, fastqMapGoal, append(deps, indexedGoal));
+		super(project, key, fastqMapGoal, append(deps, indexedGoal));
 		this.executorServiceBundle = executorServiceBundle;
 		this.indexedGoal = indexedGoal;
 	}

@@ -30,9 +30,9 @@ import java.util.*;
 
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
@@ -71,6 +71,7 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 	 * and fill the store.
 	 *
 	 * @param project the project type
+	 * @param key     the key under which this goal is registered
 	 * @param bundle the execution context
 	 * @param categoriesGoal the goal providing the RefSeq categories to include
 	 * @param taxNodesGoal the goal providing the requested tax nodes
@@ -82,7 +83,7 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public FillDBGoal(P project, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+	public FillDBGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 					  ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
 					  ObjectGoal<TaxTree, P> taxTreeGoal,
 					  RefSeqFnaFilesDownloadGoal<P> fnaFilesGoal,
@@ -90,7 +91,7 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 					  ObjectGoal<AccessionMap, P> accessionMapGoal,
 					  ObjectGoal<FillBloomFilterGoal.DBSize, P> sizeGoal,
 					  Goal<P>... deps) {
-		super(project, GSGoalKey.FILL_DB, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, taxTreeGoal, accessionMapGoal, sizeGoal));
+		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, taxTreeGoal, accessionMapGoal, sizeGoal));
 		this.accessionMapGoal = accessionMapGoal;
 		this.sizeGoal = sizeGoal;
 		this.taxTreeGoal = taxTreeGoal;

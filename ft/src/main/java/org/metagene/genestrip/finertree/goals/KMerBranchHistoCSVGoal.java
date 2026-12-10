@@ -38,6 +38,7 @@ import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree;
@@ -61,14 +62,15 @@ public class KMerBranchHistoCSVGoal<P extends FTProject> extends FileGoal<P> {
      * Creates the goal under the {@link FTGoalKey#BRANCH_HISTO_CSV} key.
      *
      * @param project         the FT project
+     * @param key             the key under which this goal is registered
      * @param storeGoal       the goal providing the loaded database (used to resolve node names)
      * @param branchHistoGoal the goal providing the per-node branching-degree histograms
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
-    public KMerBranchHistoCSVGoal(P project, ObjectGoal<Database, P> storeGoal,
+    public KMerBranchHistoCSVGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal,
                                   ObjectGoal<Map<String, long[]>, P> branchHistoGoal, Goal<P>... deps) {
-        super(project, FTGoalKey.BRANCH_HISTO_CSV, Goal.append(deps, storeGoal, branchHistoGoal));
+        super(project, key, Goal.append(deps, storeGoal, branchHistoGoal));
         this.storeGoal = storeGoal;
         this.branchHistoGoal = branchHistoGoal;
     }

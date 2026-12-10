@@ -28,7 +28,6 @@ import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.io.StreamingFileResource;
@@ -37,6 +36,7 @@ import org.metagene.genestrip.io.StreamingResourceListStream;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.io.StreamingURLResource;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 
 /**
@@ -54,14 +54,15 @@ public class FastqMapTransformGoal<P extends GSProject> extends ObjectGoal<Map<S
 	 * Creates the goal that transforms the input fastq/fasta map into local download targets.
 	 *
 	 * @param project the project type
+	 * @param key     the key under which this goal is registered
 	 * @param fastqType whether the map holds fastq (else fasta) resources
 	 * @param inputGoal the goal providing the input resource map
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public FastqMapTransformGoal(P project, boolean fastqType,
+	public FastqMapTransformGoal(P project, GoalKey key, boolean fastqType,
 			ObjectGoal<Map<String, StreamingResourceStream>, P> inputGoal, Goal<P>... deps) {
-		super(project, fastqType ? GSGoalKey.FASTQ_MAP_TRANSFORM : GSGoalKey.FASTA_MAP_TRANSFORM, append(deps, inputGoal));
+		super(project, key, append(deps, inputGoal));
 		this.inputGoal = inputGoal;
 		this.fastqType = fastqType;
 	}

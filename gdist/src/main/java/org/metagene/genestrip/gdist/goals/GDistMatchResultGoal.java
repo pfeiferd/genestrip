@@ -69,7 +69,7 @@ public class GDistMatchResultGoal<P extends GSProject> extends MatchResultGoal<P
     public GDistMatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                                 ObjectGoal<Database, P> storeGoal, ExecutionContext bundle,
                                 ObjectGoal<GDistData, P> dataGoal, Goal<P>... deps) {
-        super(project, key, fastqMapGoal, storeGoal, bundle, Goal.append(deps, dataGoal));
+        super(project, key, false, fastqMapGoal, storeGoal, bundle, Goal.append(deps, dataGoal));
         this.dataGoal = dataGoal;
         rank = (Rank) project.configValue(GDistConfigKey.GD_RANK);
     }

@@ -30,9 +30,9 @@ import java.util.List;
 import java.util.Set;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
@@ -52,13 +52,14 @@ public class DB2FastqTaxNodesGoal<P extends GSProject> extends ObjectGoal<Set<Sm
 	 * Creates the goal for the given project and store goal.
 	 *
 	 * @param project the project this goal belongs to.
+	 * @param key     the key under which this goal is registered
 	 * @param storeGoal the goal providing the database whose stored tax id nodes are used.
 	 * @param deps the goals this goal depends on.
 	 */
 	@SafeVarargs
-	public DB2FastqTaxNodesGoal(P project,
+	public DB2FastqTaxNodesGoal(P project, GoalKey key,
 			ObjectGoal<Database, P> storeGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.DB2FASTQ_TAXIDS, Goal.append(deps, storeGoal));
+		super(project, key, Goal.append(deps, storeGoal));
 		this.storeGoal = storeGoal;
 	}
 

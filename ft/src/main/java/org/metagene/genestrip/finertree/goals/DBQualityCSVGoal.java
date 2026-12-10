@@ -26,10 +26,10 @@ package org.metagene.genestrip.finertree.goals;
 import java.nio.charset.StandardCharsets;
 
 import org.metagene.genestrip.GSProject;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree;
@@ -62,7 +62,7 @@ public class DBQualityCSVGoal<P extends FTProject> extends FileGoal<P> {
      * @param kmersPerTaxGoal the goal providing the per-tax-id quality counts
      * @param deps            further goals this goal depends on
      */
-    public DBQualityCSVGoal(P project, FTGoalKey key, ObjectGoal<Database, P> storeGoal, ObjectGoal<Map<String, DBQualityCountsGoal.Counts>, P> kmersPerTaxGoal, Goal<P>... deps) {
+    public DBQualityCSVGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal, ObjectGoal<Map<String, DBQualityCountsGoal.Counts>, P> kmersPerTaxGoal, Goal<P>... deps) {
         super(project, key, Goal.append(deps, storeGoal, kmersPerTaxGoal));
         this.storeGoal = storeGoal;
         this.kmersPerTaxGoal = kmersPerTaxGoal;

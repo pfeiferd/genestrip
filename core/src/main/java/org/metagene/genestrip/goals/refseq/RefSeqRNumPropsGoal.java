@@ -24,7 +24,6 @@
  */
 package org.metagene.genestrip.goals.refseq;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
@@ -54,12 +53,13 @@ public class RefSeqRNumPropsGoal<P extends GSProject> extends FileListGoal<P> {
      * Creates the goal, wiring the release-check goal whose side effect records the release number.
      *
      * @param project   the project this goal belongs to
+     * @param key       the key under which this goal is registered
      * @param checkRNum the release-check goal whose side effect records the release number
      * @param deps      additional goals this goal depends on
      */
     @SafeVarargs
-    public RefSeqRNumPropsGoal(P project, ObjectGoal<CheckRefSeqRNumGoal.Result, P> checkRNum, Goal<P>... deps) {
-        super(project, GSGoalKey.REFSEQ_PROP, new File(project.getCommon().getRefSeqDir(), RELEASE_PROPS_FILE_NAME), deps);
+    public RefSeqRNumPropsGoal(P project, GoalKey key, ObjectGoal<CheckRefSeqRNumGoal.Result, P> checkRNum, Goal<P>... deps) {
+        super(project, key, new File(project.getCommon().getRefSeqDir(), RELEASE_PROPS_FILE_NAME), deps);
         this.checkRefSeqRNumGoal = checkRNum;
     }
 

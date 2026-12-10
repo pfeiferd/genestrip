@@ -28,9 +28,9 @@ import java.io.File;
 import java.util.Collections;
 import java.util.List;
 
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 
 /**
  * Download goal for the RefSeq {@code RELEASE_NUMBER} file, which identifies the current RefSeq
@@ -48,11 +48,12 @@ public class RefSeqRNumDownloadGoal<P extends GSProject> extends RefSeqDownloadG
 	 * Creates the download goal for the RefSeq release-number file.
 	 *
 	 * @param project the project this goal belongs to.
+	 * @param key     the key under which this goal is registered
 	 * @param deps the goals this goal depends on.
 	 */
 	@SafeVarargs
-	public RefSeqRNumDownloadGoal(P project, Goal<P>... deps) {
-		super(project, GSGoalKey.REFSEQRELEASE, deps);
+	public RefSeqRNumDownloadGoal(P project, GoalKey key, Goal<P>... deps) {
+		super(project, key, deps);
 		
 		files = Collections.singletonList(new File(project.getCommon().getRefSeqDir(), RELEASE_NUMBER_FILE_NAME));
 	}

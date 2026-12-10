@@ -29,9 +29,9 @@ import java.util.Set;
 
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSConfigKey.SeqType;
-import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AccessionMap;
 import org.metagene.genestrip.refseq.RefSeqCategory;
@@ -54,17 +54,18 @@ public class TaxNodesFromGenbankGoal<P extends GSProject> extends ObjectGoal<Set
 	 * Creates the goal, wiring the categories, tax nodes and accession-map goals it reads.
 	 *
 	 * @param project the project
+	 * @param key     the key under which this goal is registered
 	 * @param categoriesGoal goal providing the selected RefSeq categories
 	 * @param taxNodesGoal goal providing the requested tax id nodes
 	 * @param accessionMapGoal goal providing the accession-to-tax-id map
 	 * @param deps additional goal dependencies
 	 */
 	@SafeVarargs
-	public TaxNodesFromGenbankGoal(P project,
+	public TaxNodesFromGenbankGoal(P project, GoalKey key,
 			ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 			ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
 			ObjectGoal<AccessionMap, P> accessionMapGoal, Goal<P>... deps) {
-		super(project, GSGoalKey.TAXFROMGENBANK, Goal.append(deps, categoriesGoal, taxNodesGoal, accessionMapGoal));
+		super(project, key, Goal.append(deps, categoriesGoal, taxNodesGoal, accessionMapGoal));
 		this.categoriesGoal = categoriesGoal;
 		this.taxNodesGoal = taxNodesGoal;
 		this.accessionMapGoal = accessionMapGoal;

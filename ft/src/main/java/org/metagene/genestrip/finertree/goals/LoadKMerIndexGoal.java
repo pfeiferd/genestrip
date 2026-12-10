@@ -27,13 +27,13 @@ package org.metagene.genestrip.finertree.goals;
 import me.tongfei.progressbar.ProgressBar;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.probfilter.ProbFilter;
-import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.io.StreamingFileResource;
 import org.metagene.genestrip.io.StreamingResource;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
 
@@ -57,14 +57,15 @@ public class LoadKMerIndexGoal<P extends FTProject> extends ObjectGoal<ProbFilte
 	 * Creates the goal that loads or reuses the k-mer index bloom filter.
 	 *
 	 * @param project        the project this goal belongs to
+	 * @param key            the key under which this goal is registered
 	 * @param bloomIndex     goal supplying the freshly built in-memory filter, if available
 	 * @param storeIndexGoal file goal supplying the serialized filter file to load otherwise
 	 * @param dependencies   further goals this goal depends on
 	 */
 	@SafeVarargs
-	public LoadKMerIndexGoal(P project, ObjectGoal<ProbFilter, P> bloomIndex,
+	public LoadKMerIndexGoal(P project, GoalKey key, ObjectGoal<ProbFilter, P> bloomIndex,
                              FileGoal<P> storeIndexGoal, Goal<P>... dependencies) {
-		super(project, FTGoalKey.LOAD_KMER_INDEX, append(dependencies, bloomIndex, storeIndexGoal));
+		super(project, key, append(dependencies, bloomIndex, storeIndexGoal));
 		this.bloomIndex = bloomIndex;
 		this.dbFile = storeIndexGoal.getFile();
 	}
