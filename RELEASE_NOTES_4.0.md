@@ -18,9 +18,10 @@ Changes since version 3.0.
   they are, by NCBI's mark as reference genome, or both. It only filters. Which of the admitted genomes
   `maxGenomesPerTaxid` lets in first is decided by two separate keys: `refseq.preferReference` keeps a
   place for the reference genome, and `refseq.preferComplete` fills the places with complete genomes
-  before the rest. The new goal `assemblymeta` is what all of this rests on: it matches the RefSeq
-  accession catalog against NCBI's assembly summary and thereby ties each sequence to its assembly and
-  to that assembly's level.
+  before the rest. The new goal `assemblymeta` is what all of this rests on: it ties each sequence of
+  the release to its assembly and to that assembly's level, reading which sequences make up an
+  assembly off NCBI's assembly reports, which the new goal `assemblyreports` fetches once into the
+  common RefSeq directory.
 * **`refseq.updateScope` states which contigs of the RefSeq release the lowest common ancestor
   update takes into account**, with the values `all`, `ownTaxaOnly`, `otherTaxaOnly` and
   `allButExcluded`. It restricts the release alone: the fasta files a project supplies itself always
