@@ -304,6 +304,19 @@ public abstract class Project {
 	}
 
 	/**
+	 * Returns what to use instead of a configuration key that was renamed or replaced, or {@code null}
+	 * for any other key. Such a key is refused by {@link #checkConfigProperties(Properties, GoalKey)}
+	 * with this hint, independently of strict checking. A module adds its own retired keys by
+	 * overriding this and asking {@code super} for the rest.
+	 *
+	 * @param key the configuration key as written
+	 * @return the replacement to name, or {@code null}
+	 */
+	protected String getReplacementHint(String key) {
+		return null;
+	}
+
+	/**
 	 * Reports entries of the given properties that reference an unknown key, a key that is not valid
 	 * for the given goal, or an invalid or out-of-range value.
 	 * <p>
@@ -330,6 +343,13 @@ public abstract class Project {
 	 */
 	protected void checkConfigProperties(Properties properties, GoalKey forGoal) {
 		for (Object key : properties.keySet()) {
+			// A renamed or replaced key ends the run whatever the strictness: read as unknown it would
+			// only draw a warning, and the run would go on without the setting it was configured with.
+			String replacement = getReplacementHint((String) key);
+			if (replacement != null) {
+				throw new IllegalArgumentException("The configuration key " + key + " no longer exists: "
+						+ replacement);
+			}
 			ConfigKey param = configKeyFromName((String) key);
 			if (param == null) {
 				complain("Unknown key " + key + ".");

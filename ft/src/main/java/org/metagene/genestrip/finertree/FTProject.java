@@ -89,6 +89,14 @@ public class FTProject extends GSProject {
         super(config, name, key, fastqFiles, csvFile, csvDir, fastqResDir, taxids, commandLineProps, forGoal, dbPath, quietInit);
     }
 
+    @Override
+    protected String getReplacementHint(String key) {
+        if ("ft.tikzScaleFactor".equals(key)) {
+            return "multiply ft.xFactorLatex and ft.yFactorLatex by it instead, which is what it did.";
+        }
+        return super.getReplacementHint(key);
+    }
+
     /**
      * @return the base Genestrip configuration keys plus the FT-specific {@link FTConfigKey} values
      */

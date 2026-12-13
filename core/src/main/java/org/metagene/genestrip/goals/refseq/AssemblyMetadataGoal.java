@@ -391,6 +391,10 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 					runsFlushed++;
 					maxRun = Math.max(maxRun, n);
 				}
+				// The letters of the run, after the two-letter type and the underscore, name its WGS project
+				// where it is a draft's or a WGS-submitted genome's; such a run may only become an
+				// assembly of that project (see AssemblySizeIndex#nearest(int, long, int, long)).
+				long project = AssemblySizeIndex.wgsProject(runPrefix, 3, runPrefixLength);
 				int i = 0;
 				while (i < n) {
 					int bestLen = 0;
@@ -410,7 +414,7 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 						// afterwards instead would lose a run whose admitted assembly was in range
 						// but a draft happened to lie nearer.
 						lookups++;
-						AssemblySizeIndex.Match m = index.nearest(runTaxId, sum, gap);
+						AssemblySizeIndex.Match m = index.nearest(runTaxId, sum, gap, project);
 						if (m != null) {
 							hits++;
 						}

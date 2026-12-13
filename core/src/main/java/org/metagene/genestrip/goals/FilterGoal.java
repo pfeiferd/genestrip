@@ -86,8 +86,11 @@ public class FilterGoal<P extends GSProject> extends MultiFileGoal<P> {
 			File dumpFile = booleanConfigValue(GSConfigKey.WRITE_DUMPED_FASTQ)
 					? project.getOutputFile("dumped", null, file.getName(), GSFileType.FASTQ_RES, isUseGZip())
 					: null;
-			f = new FastqFilter(intConfigValue(GSConfigKey.KMER_SIZE), indexedGoal.get(), intConfigValue(GSConfigKey.MIN_POS_COUNT_FILTER),
-					doubleConfigValue(GSConfigKey.POS_RATIO_FILTER),
+			// One key, absolute from 1 up and a share of the read's k-mers below, as for
+			// maxReadTaxErrorCount. FastqFilter takes the two apart: a positive count, else the share.
+			double minPos = doubleConfigValue(GSConfigKey.MIN_POS_COUNT_FILTER);
+			f = new FastqFilter(intConfigValue(GSConfigKey.KMER_SIZE), indexedGoal.get(),
+					minPos >= 1 ? (int) Math.ceil(minPos) : 0, minPos >= 1 ? 0 : minPos,
 					intConfigValue(GSConfigKey.INITIAL_READ_SIZE_BYTES), intConfigValue(GSConfigKey.THREAD_QUEUE_SIZE),
 					executorServiceBundle, booleanConfigValue(GSConfigKey.WITH_PROBS)) {
 				@Override

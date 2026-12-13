@@ -97,8 +97,8 @@ public class SVGTaxTreeGoal<P extends GSProject> extends FileGoal<P> {
                 spacingFactor = doubleConfigValue(GSConfigKey.SVG_LINE_HEIGHT_FACTOR);
                 indentFactor = doubleConfigValue(GSConfigKey.SVG_INDENTATION_FACTOR);
                 xTextGap = (int) (fontSize * doubleConfigValue(GSConfigKey.SVG_TEXT_GAP_FACTOR));
-                nodeIndentFactor = doubleConfigValue(GSConfigKey.SVG_KMER_NODE_INDENT_FACTOR);
-                distanceIndent = booleanConfigValue(GSConfigKey.SVG_DISTANCE_INDENT);
+                nodeIndentFactor = doubleConfigValue(GSConfigKey.SVG_NODE_INDENT_FACTOR);
+                distanceIndent = configValue(GSConfigKey.SVG_NODE_INDENT_BASIS) == GSConfigKey.SVGIndentBasis.DISTANCE;
                 distanceIndentBelowRank = (Rank) configValue(GSConfigKey.SVG_DISTANCE_INDENT_BELOW_RANK);
                 markLongestPath = booleanConfigValue(GSConfigKey.SVG_MARK_LONGEST_PATH);
                 showRank = booleanConfigValue(GSConfigKey.SVG_SHOW_RANK);

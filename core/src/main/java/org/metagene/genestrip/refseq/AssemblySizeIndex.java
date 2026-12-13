@@ -106,6 +106,15 @@ public class AssemblySizeIndex {
 	 */
 	private final byte[] levels;
 
+	/**
+	 * Per entry, the WGS project of its assembly as {@link #wgsProject(byte[], int, int)} encodes it, or
+	 * {@link #NO_WGS_PROJECT} where the summary names no WGS master.
+	 */
+	private final long[] wgsProjects;
+
+	/** What {@link #wgsProject(byte[], int, int)} returns for an accession that is not a WGS one. */
+	public static final long NO_WGS_PROJECT = 0;
+
 	/** The enum constants, cached so that a lookup does not clone the array each time. */
 	private static final AssemblyQuality[] QUALITIES = AssemblyQuality.values();
 
@@ -197,6 +206,7 @@ public class AssemblySizeIndex {
 		// whether the summary marks it. Grown alongside the entry arrays but indexed by assembly.
 		int[] aSpecies = new int[1 << 12];
 		boolean[] aRef = new boolean[1 << 12];
+		long[] aWgs = new long[1 << 12];
 		byte[] q = new byte[1 << 16];
 		int n = 0;
 		// Parsed off the bytes rather than through split(): the file has half a million rows of
@@ -212,6 +222,7 @@ public class AssemblySizeIndex {
 				// The five fields wanted, by column: the taxon, the species, the level, and the two
 				// size columns. Walking the tabs once is cheaper than indexing to each separately.
 				int col = 0;
+				int wgsStart = -1, wgsEnd = -1;
 				int catStart = -1, catEnd = -1;
 				int taxStart = -1, taxEnd = -1, spStart = -1, spEnd = -1;
 				int lvlStart = -1, lvlEnd = -1, verStart = -1, verEnd = -1;
@@ -220,6 +231,7 @@ public class AssemblySizeIndex {
 				for (int i = 0; i <= size; i++) {
 					if (i == size || line[i] == '\t') {
 						switch (col) {
+						case 3: wgsStart = from; wgsEnd = i; break;
 						case 4: catStart = from; catEnd = i; break;
 						case 5: taxStart = from; taxEnd = i; break;
 						case 6: spStart = from; spEnd = i; break;
@@ -248,7 +260,9 @@ public class AssemblySizeIndex {
 				if (id == aSpecies.length) {
 					aSpecies = Arrays.copyOf(aSpecies, aSpecies.length * 2);
 					aRef = Arrays.copyOf(aRef, aRef.length * 2);
+					aWgs = Arrays.copyOf(aWgs, aWgs.length * 2);
 				}
+				aWgs[id] = wgsStart < 0 ? NO_WGS_PROJECT : wgsProject(line, wgsStart, wgsEnd);
 				aSpecies[id] = (int) parseLong(line, spStart, spEnd);
 				aRef[id] = equals(line, catStart, catEnd, "reference genome");
 				// Both the taxon and the species are indexed: the catalog files a sequence under
@@ -307,12 +321,15 @@ public class AssemblySizeIndex {
 				}
 			}
 			boolean[] rr = new boolean[kept];
+			long[] rw = new long[kept];
 			for (int i = 0; i < assembly; i++) {
 				if (remap[i] >= 0) {
 					rr[remap[i]] = aRef[i];
+					rw[remap[i]] = aWgs[i];
 				}
 			}
 			aRef = rr;
+			aWgs = rw;
 			n = m;
 			assembly = kept;
 		}
@@ -331,12 +348,14 @@ public class AssemblySizeIndex {
 		assemblyIds = new int[n];
 		levels = new byte[n];
 		references = new boolean[n];
+		wgsProjects = new long[n];
 		for (int i = 0; i < n; i++) {
 			taxids[i] = t[order[i]];
 			sizes[i] = z[order[i]];
 			assemblyIds[i] = ids[order[i]];
 			levels[i] = q[order[i]];
 			references[i] = aRef[assemblyIds[i]];
+			wgsProjects[i] = aWgs[assemblyIds[i]];
 		}
 		assemblyCount = assembly;
 	}
@@ -527,6 +546,75 @@ public class AssemblySizeIndex {
 			}
 		}
 		return best < 0 ? null : new Match(QUALITIES[best], bestDist, bestId, bestRef);
+	}
+
+	/**
+	 * Returns the nearest assembly of the given taxon whose recorded length is within {@code gap} of
+	 * the given sum and which belongs to the given WGS project, or null where there is none. With
+	 * {@link #NO_WGS_PROJECT} it is {@link #nearest(int, long, int)}.
+	 * <p>
+	 * The project is what keeps a run of a draft from taking an assembly it is not part of. The length
+	 * alone cannot: in a densely sequenced species complete genomes lie so close together that the
+	 * total length of a draft, which its WGS master record states, meets one of them within the gap
+	 * by chance - over the bacteria of release 236 it did for 8,371 drafts, and since an assembly is
+	 * taken only once, each of them also kept the complete genome it met from being recognised by its
+	 * own sequences. A WGS run is therefore matched only to an assembly whose WGS master names its
+	 * project, which is how a complete genome submitted as WGS is still found. A run of finished
+	 * replicons carries no project and is matched by length as before.
+	 * <p>
+	 * The project is tested in the search and not on its result, so that an assembly of another
+	 * project lying nearer cannot hide one of the run's own; the window the gap opens is scanned for
+	 * that, which is short for any gap a caller uses.
+	 *
+	 * @param taxid      the taxon the sequences were filed under
+	 * @param size       the sum of the lengths of the sequences taken to be one assembly
+	 * @param gap        how far the sum may be from an assembly's recorded length
+	 * @param wgsProject the WGS project of the sequences, see {@link #wgsProject(byte[], int, int)}
+	 * @return the nearest match, or null
+	 */
+	public Match nearest(int taxid, long size, int gap, long wgsProject) {
+		if (wgsProject == NO_WGS_PROJECT) {
+			return nearest(taxid, size, gap);
+		}
+		int best = -1;
+		long bestDist = Long.MAX_VALUE;
+		for (int j = firstAtLeast(taxid, Math.max(0, size - gap)); j < taxids.length; j++) {
+			if (taxids[j] != taxid || sizes[j] > size + gap) {
+				break;
+			}
+			long d = Math.abs(sizes[j] - size);
+			if (wgsProjects[j] == wgsProject && d < bestDist) {
+				bestDist = d;
+				best = j;
+			}
+		}
+		return best < 0 ? null
+				: new Match(QUALITIES[levels[best]], bestDist, assemblyIds[best], references[best]);
+	}
+
+	/**
+	 * Encodes the WGS project an accession belongs to: the letters it begins with, where they are a
+	 * WGS prefix - four or six letters in practice, as in {@code CABDXC010000001} or the master
+	 * {@code UFVV00000000}. Fewer than four letters, as in {@code CP012345}, or none, as in
+	 * {@code 000913}, make no WGS accession and give {@link #NO_WGS_PROJECT}. The bytes are expected
+	 * without the {@code NZ_} a RefSeq accession carries in front.
+	 *
+	 * @param seq   the buffer holding the accession
+	 * @param start where it begins, after any {@code NZ_}
+	 * @param end   where it ends
+	 * @return the encoded project, or {@link #NO_WGS_PROJECT}
+	 */
+	public static long wgsProject(byte[] seq, int start, int end) {
+		long code = 0;
+		int letters = 0;
+		for (int i = start; i < end && seq[i] >= 'A' && seq[i] <= 'Z'; i++) {
+			if (++letters > 12) {
+				// More letters than a long holds in base 27, and more than any WGS prefix has.
+				return NO_WGS_PROJECT;
+			}
+			code = code * 27 + (seq[i] - 'A' + 1);
+		}
+		return letters < 4 ? NO_WGS_PROJECT : code;
 	}
 
 	/**

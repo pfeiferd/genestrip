@@ -281,21 +281,21 @@ public enum GSConfigKey implements ConfigKey {
 			+ "contributes one per contig while a finished one contributes one per replicon, so a single draft genome can already "
 			+ "carry a taxon past a limit of a hundred. Where the intent is *genomes*, set the limit high and let "
 			+ "`genbank.maxPerTaxid` bound what comes back. "
-			+ "E.g. `refSeq.limitForGenbankAccess=1` would imply that Genbank is consulted if the RefSeq lists no contig at all for a requested tax id. "
-			+ "The default `refSeq.limitForGenbankAccess=0` essentially inactivates this feature. "
+			+ "E.g. `refseq.limitForGenbankAccess=1` would imply that Genbank is consulted if the RefSeq lists no contig at all for a requested tax id. "
+			+ "The default `refseq.limitForGenbankAccess=0` essentially inactivates this feature. "
 			+ "In addition, Genbank access is also influenced by the keys `genbank.fastaQualities`, `genbank.maxPerTaxid` and `genbank.referenceOnly` (see below). "
-			+ "Note that `refSeq.limitForGenbankAccess` is disregarded if `refseq.filldb=false`.")
-	REQ_SEQ_LIMIT_FOR_GENBANK("refSeq.limitForGenbankAccess", new IntConfigParamInfo(0, Integer.MAX_VALUE, 0),
+			+ "Note that `refseq.limitForGenbankAccess` is disregarded if `refseq.filldb=false`.")
+	REQ_SEQ_LIMIT_FOR_GENBANK("refseq.limitForGenbankAccess", new IntConfigParamInfo(0, Integer.MAX_VALUE, 0),
 			GSGoalKey.DB),
 	/** Rank at which the Genbank access limit is checked. */
-	@MDDescription("The rank for which to check the limit `refSeq.limitForGenbankAccess`. If `null`, then the limit applies to all requested tax ids and its descendants.")
-	REQ_SEQ_LIMIT_FOR_GENBANK_RANK("refSeq.limitForGenbankRank", new RankConfigParamInfo(Rank.SPECIES), GSGoalKey.DB),
+	@MDDescription("The rank for which to check the limit `refseq.limitForGenbankAccess`. If `null`, then the limit applies to all requested tax ids and its descendants.")
+	REQ_SEQ_LIMIT_FOR_GENBANK_RANK("refseq.limitForGenbankRank", new RankConfigParamInfo(Rank.SPECIES), GSGoalKey.DB),
 	/** RefSeq status values that restrict the considered genomic accessions. */
 	@MDDescription("The refseq status values restrict the considered genomic accessions with respect to the given values. By default all values are allowed / included.")
 	RES_SEQ_STATUS("refseq.status", new RefSeqStatusConfigInfo(Arrays.asList(RefSeqStatus.values())), GSGoalKey.DB),
 	/** Whether extracted fasta files are gzipped. */
 	@MDDescription("Whether to create gzipped extracted fasta files in goal `extractrefseqfasta`.")
-	EXTRACT_REFSEQ_GZIP("reqseq.extract.gzip", new BooleanConfigParamInfo(false)),
+	EXTRACT_REFSEQ_GZIP("refseq.extract.gzip", new BooleanConfigParamInfo(false)),
 	/** Whether fastq output of the filter and match goals is gzipped. */
 	@MDDescription("Gzip fastq output from goals `filter` and `match`.")
 	GZIP_FASTQ_OUTPUT("gzipFastqOutput", new BooleanConfigParamInfo(true), GSGoalKey.FILTER, GSGoalKey.MATCH, GSGoalKey.FASTA2FASTQ, GSGoalKey.DB2FASTQ),
@@ -304,19 +304,34 @@ public enum GSConfigKey implements ConfigKey {
 	/** Maximum number of Genbank fasta files used per tax id. */
 	@MDDescription("Determines the maximum number of fasta files used from Genbank per requested tax id. "
 			+ "If this value equals -1 then all fasta files will be used. "
-			+ "Otherwise, if the corresponding number of matching files exceeds `genbank.maxPerTaxid`, then  best ones according to `genbank.fastaQualities` will be retained while adhering to this maximum.")
+			+ "Otherwise, if more files qualify than `genbank.maxPerTaxid`, the ones kept are chosen by `genbank.preferReference` "
+			+ "and `genbank.preferComplete`.")
 	MAX_FROM_GENBANK("genbank.maxPerTaxid", new IntConfigParamInfo(-1, Integer.MAX_VALUE, 1), GSGoalKey.DB),
 	/** Allowed quality levels of Genbank fasta files. */
 	@MDDescription("Determines the allowed quality levels of fasta files from Genbank. "
 			+ "The values must be comma-separated. If a corresponding value is included in the list, "
 			+ "then a fasta file for a requested tax id on that quality level will be included, "
-			+ "otherwise not (while also respecting the conditions exerted via the keys `refSeq.limitForGenbankAccess` and `genbank.maxPerTaxid`). "
+			+ "otherwise not (while also respecting the conditions exerted via the keys `refseq.limitForGenbankAccess` and `genbank.maxPerTaxid`). "
 			+ "The quality levels are based on Genbank's [Assembly Summary File](https://ftp.ncbi.nlm.nih.gov/genomes/genbank/assembly_summary_genbank.txt) (columns `version_status` and `assembly_level`). "
-			+ "If the list is empty then no fasta files from Genbank will qualify.")
+			+ "If the list is empty then no fasta files from Genbank will qualify. "
+			+ "This key only filters; which of the qualifying files `genbank.maxPerTaxid` keeps is decided by "
+			+ "`genbank.preferReference` and `genbank.preferComplete`.")
 	FASTA_QUALITIES("genbank.fastaQualities", new FastaQualitiesConfigInfo(Arrays.asList(AssemblyQuality.COMPLETE_LATEST, AssemblyQuality.CHROMOSOME_LATEST)), GSGoalKey.DB),
 	/** Whether only reference genomes are accepted. */
 	@MDDescription("Whether only reference genomes are accepted or not. (Reference Genomes must be fetched from GenBank.)")
 	REF_GEN_ONLY("genbank.referenceOnly", new BooleanConfigParamInfo(false), false, GSGoalKey.DB),
+	/** Whether the Genbank limit keeps the reference genome first. */
+	@MDDescription("Whether `genbank.maxPerTaxid` keeps a tax id's reference genome before any other qualifying file. "
+			+ "It only orders and filters nothing; it has an effect only where more files qualify than the limit admits. "
+			+ "With `genbank.preferComplete` the order is: the reference genome, then the files by quality level.")
+	GENBANK_PREFER_REFERENCE("genbank.preferReference", new BooleanConfigParamInfo(false), GSGoalKey.DB),
+	/** Whether the Genbank limit keeps the files of better quality level first. */
+	@MDDescription("Whether `genbank.maxPerTaxid` keeps the qualifying files of better quality level first: complete before "
+			+ "chromosome before scaffold before contig, and the latest version of a level before an older one. Without it "
+			+ "the files are kept in the order of Genbank's assembly summary. Unlike `refseq.preferComplete` it orders by every "
+			+ "level, since the summary states each file's level. It only orders and filters nothing; it has an effect only "
+			+ "where more files qualify than the limit admits.")
+	GENBANK_PREFER_COMPLETE("genbank.preferComplete", new BooleanConfigParamInfo(true), GSGoalKey.DB),
 
 	// Database generation
 	/** Maximum dust value above which low-complexity k-mers are dropped. */
@@ -474,14 +489,17 @@ public enum GSConfigKey implements ConfigKey {
 	/** Gap between a node's connector line and its text, relative to font size. */
 	@MDDescription("Gap between horizontal line for child node and node text as a ratio of the font size.")
 	SVG_TEXT_GAP_FACTOR("svgTextGapFactor", new DoubleConfigParamInfo(0, 1, 0.25), false, GSGoalKey.SVG_TAX_TREE),
-	/** Additional indentation factor reflecting a node's k-mers. */
-	@MDDescription("Factor for additional indentation to reflect *k*-mers of node. The base value is normalized to [0,1], where 1 corresponds to the maximum *k*-mers per taxid as stored in the database.")
-	SVG_KMER_NODE_INDENT_FACTOR("svgKmerNodeIndentFactor", new DoubleConfigParamInfo(0, Double.MAX_VALUE, 0),false, GSGoalKey.SVG_TAX_TREE),
-	/** Whether node indentation is based on evolutionary distance. */
-	@MDDescription("Whether to perform indentation based on the evolutionary distance *d* for `svgKmerNodeIndentFactor` instead of the number of differing *k*-mers.")
-	SVG_DISTANCE_INDENT("svgDistanceIndent", new BooleanConfigParamInfo(false), false, GSGoalKey.SVG_TAX_TREE),
+	/** Additional indentation factor of a node, by the quantity {@code svgNodeIndentBasis} names. */
+	@MDDescription("Factor for additional indentation of a node by the quantity `svgNodeIndentBasis` names. The base value "
+			+ "is normalized to [0,1]: for `kmers` 1 corresponds to the maximum *k*-mers per taxid as stored in the database, "
+			+ "for `distance` it is the node's distance portion. `0` adds no indentation.")
+	SVG_NODE_INDENT_FACTOR("svgNodeIndentFactor", new DoubleConfigParamInfo(0, Double.MAX_VALUE, 0),false, GSGoalKey.SVG_TAX_TREE),
+	/** What the additional indentation of a node reflects. */
+	@MDDescription("What the additional indentation `svgNodeIndentFactor` reflects: `kmers`, the node's stored *k*-mers, or "
+			+ "`distance`, its evolutionary distance *d*.")
+	SVG_NODE_INDENT_BASIS("svgNodeIndentBasis", new SVGIndentBasisConfigParamInfo(SVGIndentBasis.KMERS), false, GSGoalKey.SVG_TAX_TREE),
 	/** Rank at or above which distance-based indentation is suppressed in favor of the standard indent. */
-	@MDDescription("Only relevant if `svgDistanceIndent=true`: The taxonomic rank up to which (inclusively) high-level "
+	@MDDescription("Only relevant if `svgNodeIndentBasis=distance`: The taxonomic rank up to which (inclusively) high-level "
 			+ "nodes are only indented by the minimal standard indentation instead of by their distance portion. Nodes "
 			+ "strictly below this rank keep the distance-based indentation. For example, setting this to `domain` indents "
 			+ "all nodes at rank `domain` and above by the standard indentation only. If unset, all nodes are indented by "
@@ -576,12 +594,13 @@ public enum GSConfigKey implements ConfigKey {
 	/** Whether the filter goal also writes a fastq file of dumped (unmatched) reads. */
 	@MDDescription("If `true`, then `filter` will also generate a fastq file `dumped_...` with all reads not written to the corresponding filtered fastq file.")
 	WRITE_DUMPED_FASTQ("writeDumpedFastq", new BooleanConfigParamInfo(false), GSGoalKey.FILTER),
-	/** Minimum number of a read's k-mers in the Bloom index for it to pass the filter. */
-	@MDDescription("The mininum number of a read's *k*-mers to be found in the bloom index such that the read is added to the filtered fastq file. If `minPosCountFilter=0`, then `posRatioFilter` becomes effective.")
-	MIN_POS_COUNT_FILTER("minPosCountFilter", new IntConfigParamInfo(0, 1024, 1), GSGoalKey.FILTER),
-	/** Minimum ratio of a read's k-mers in the Bloom index for it to pass the filter. */
-	@MDDescription("Only effective if `minPosCountFilter=0`: The mininum ratio of a read's *k*-mers to be found in the bloom index such that the read is added to the filtered fastq file.")
-	POS_RATIO_FILTER("posRatioFilter", new DoubleConfigParamInfo(0, 1, 0.2), GSGoalKey.FILTER),
+	/** Minimum number or share of a read's k-mers in the Bloom index for it to pass the filter. */
+	@MDDescription("The minimum absolute or relative number of a read's *k*-mers to be found in the bloom index such that the "
+			+ "read is added to the filtered fastq file. If `minPosCountFilter` is >= 1, it is interpreted as an absolute "
+			+ "number of *k*-mers, rounded up. If it is >= 0 and < 1, it is interpreted as the ratio between the *k*-mers "
+			+ "found and all *k*-mers of the read. This is the convention of `maxReadTaxErrorCount` and "
+			+ "`maxReadClassErrorCount`. It replaces the former pair `minPosCountFilter=0` with `posRatioFilter`.")
+	MIN_POS_COUNT_FILTER("minPosCountFilter", new DoubleConfigParamInfo(0, 1024, 1), GSGoalKey.FILTER),
 	/** Whether base-pair probabilities are processed and written. */
 	@MDDescription("Whether to process bp probabilities and potentially write them to filtered fastq files. (Takes slightly more memory if `true`.)")
 	WITH_PROBS("withProbs", new BooleanConfigParamInfo(false),  GSGoalKey.FILTER, GSGoalKey.MATCH, GSGoalKey.MATCHLR),
@@ -1029,6 +1048,90 @@ public enum GSConfigKey implements ConfigKey {
 	 * {@code additional.txt} and the genomes downloaded from Genbank. Those always take part; see
 	 * {@code DBGoal#isContigInScope} for why only the release is worth restricting.
 	 */
+	/** What the additional indentation of a node in the SVG tree reflects, for {@link GSConfigKey#SVG_NODE_INDENT_BASIS}. */
+	public enum SVGIndentBasis {
+		/** The node's stored k-mers, normalized by the maximum per tax id. */
+		KMERS("kmers"),
+		/** The node's evolutionary distance portion. */
+		DISTANCE("distance");
+
+		private final String name;
+
+		SVGIndentBasis(String name) {
+			this.name = name;
+		}
+
+		/**
+		 * Returns the name this value carries in a configuration file.
+		 *
+		 * @return the configuration name of this value
+		 */
+		public String getName() {
+			return name;
+		}
+
+		/**
+		 * Returns the value of the given configuration name, case insensitively, or {@code null}.
+		 *
+		 * @param name the configuration name to look up
+		 * @return the matching value, or {@code null}
+		 */
+		public static SVGIndentBasis byName(String name) {
+			for (SVGIndentBasis each : values()) {
+				if (each.name.equalsIgnoreCase(name)) {
+					return each;
+				}
+			}
+			return null;
+		}
+	}
+
+	/** Parameter info for {@link SVGIndentBasis}. */
+	public static class SVGIndentBasisConfigParamInfo extends ConfigParamInfo<SVGIndentBasis> {
+		/**
+		 * Creates parameter info for what the indentation of a node reflects.
+		 *
+		 * @param defaultValue the default value
+		 */
+		public SVGIndentBasisConfigParamInfo(SVGIndentBasis defaultValue) {
+			super(defaultValue);
+		}
+
+		@Override
+		public boolean isValueInRange(Object o) {
+			return o instanceof SVGIndentBasis;
+		}
+
+		@Override
+		protected SVGIndentBasis fromString(String s) {
+			return SVGIndentBasis.byName(s);
+		}
+
+		@Override
+		public String getMDDefaultValue() {
+			SVGIndentBasis value = defaultValue();
+			return value == null ? "" : value.getName();
+		}
+
+		@Override
+		public String getMDRangeDescriptor() {
+			StringBuilder builder = new StringBuilder();
+			SVGIndentBasis[] values = SVGIndentBasis.values();
+			for (int i = 0; i < values.length; i++) {
+				if (i > 0) {
+					builder.append(", ");
+				}
+				builder.append('`').append(values[i].getName()).append('`');
+			}
+			return builder.toString();
+		}
+
+		@Override
+		public String getTypeDescriptor() {
+			return "nominal";
+		}
+	}
+
 	/**
 	 * How finished an assembly must be for its sequences to enter the database, for
 	 * {@link GSConfigKey#GENOMES_ONLY}.

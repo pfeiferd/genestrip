@@ -413,4 +413,39 @@ public class AssemblySizeIndexTest {
 		assertNotNull(b);
 		assertEquals(a.getAssemblyId(), b.getAssemblyId());
 	}
+
+	private static long project(String accession) {
+		byte[] b = accession.getBytes();
+		return AssemblySizeIndex.wgsProject(b, 0, b.length);
+	}
+
+	/** A WGS project is the letter prefix; a replicon or an all-digit accession has none. */
+	@Test
+	public void testWgsProject() {
+		assertEquals("contig and master of one project", project("CABDXC010000001.1"), project("CABDXC000000000.1"));
+		assertTrue("another project", project("CABDXC010000001") != project("CABDXD010000001"));
+		assertTrue("an old four-letter project", project("UFVV01000001") != AssemblySizeIndex.NO_WGS_PROJECT);
+		assertEquals("a finished replicon", AssemblySizeIndex.NO_WGS_PROJECT, project("CP012345.1"));
+		assertEquals("no letters at all", AssemblySizeIndex.NO_WGS_PROJECT, project("000913.3"));
+	}
+
+	/**
+	 * The case that prompted the project test: the WGS master of a C. freundii draft (NZ_CABDXC, 5,260,813
+	 * bases) lies 63 bases from a complete C. freundii genome, so by length alone the draft is taken for
+	 * it. With its project it must find nothing, and a run of finished replicons must still find the
+	 * complete genome.
+	 */
+	@Test
+	public void testDraftMasterDoesNotTakeAForeignAssembly() {
+		if (index == null) {
+			return;
+		}
+		AssemblySizeIndex.Match byLength = index.nearest(546, 5260813, 100);
+		if (byLength == null) {
+			// Another release of the summary, without that pair: nothing to show here.
+			return;
+		}
+		assertNull(index.nearest(546, 5260813, 100, project("CABDXC000000000.1")));
+		assertNotNull(index.nearest(546, 5260813, 100, AssemblySizeIndex.NO_WGS_PROJECT));
+	}
 }

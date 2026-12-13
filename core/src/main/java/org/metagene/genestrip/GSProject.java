@@ -35,7 +35,9 @@ import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import org.metagene.genestrip.io.StreamingResourceStream;
@@ -311,6 +313,26 @@ public class GSProject extends Project {
     @Override
     protected ConfigKey[] getConfigKeys() {
         return GSConfigKey.values();
+    }
+
+    /**
+     * The keys of this module that were renamed or replaced, with what to use instead. They are refused
+     * rather than ignored, see {@link #getReplacementHint(String)}.
+     */
+    private static final Map<String, String> REPLACED_KEYS = new HashMap<>();
+    static {
+        REPLACED_KEYS.put("refSeq.limitForGenbankAccess", "use refseq.limitForGenbankAccess.");
+        REPLACED_KEYS.put("refSeq.limitForGenbankRank", "use refseq.limitForGenbankRank.");
+        REPLACED_KEYS.put("reqseq.extract.gzip", "use refseq.extract.gzip.");
+        REPLACED_KEYS.put("posRatioFilter", "set minPosCountFilter to the ratio instead, a value below 1.");
+        REPLACED_KEYS.put("svgKmerNodeIndentFactor", "use svgNodeIndentFactor.");
+        REPLACED_KEYS.put("svgDistanceIndent", "use svgNodeIndentBasis=distance.");
+    }
+
+    @Override
+    protected String getReplacementHint(String key) {
+        String hint = REPLACED_KEYS.get(key);
+        return hint != null ? hint : super.getReplacementHint(key);
     }
 
     /**

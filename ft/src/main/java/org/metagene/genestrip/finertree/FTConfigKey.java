@@ -65,9 +65,6 @@ public enum FTConfigKey implements ConfigKey {
     /** Stretch factor for the dendrogram in TikZ's native y coordinate. */
     @MDDescription("The factory for stretching the dendrogram in TikZ's native *y* coordinate.")
     Y_FACTOR_LATEX("yFactorLatex", new ConfigParamInfo.DoubleConfigParamInfo(0, Double.MAX_VALUE, 8), FTGoalKey.DENDRO_LATEX),
-    /** Value of {@code scale} in the {@code tikzpicture} environment of a LaTeX dendrogram. */
-    @MDDescription("The factor for `scale` in the 'tikzpicture' environment of a LaTex dendrogram.")
-    TIKZ_SCALE_FACTOR("tikzScaleFactor", new ConfigParamInfo.DoubleConfigParamInfo(0, Double.MAX_VALUE, 1), FTGoalKey.DENDRO_LATEX),
     /** Whether dendrogram similarities are scaled logarithmically. */
     @MDDescription("Whether to do logarithmic scaling of the similarity `sim` in dendrograms (via `1 - log (sim) / log (min_sim)`.")
     SIM_LOG_SCALING("simLogScaling", new ConfigParamInfo.BooleanConfigParamInfo(false), FTGoalKey.DENDRO_LATEX),

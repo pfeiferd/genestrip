@@ -310,7 +310,7 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
         // The additional fastas are passed here for the same reason as to the fill goals below: the
         // extraction must cover the Genbank downloads too, or it would misrepresent every database
-        // that draws on them - which for a project with `refSeq.limitForGenbankAccess' is most of it.
+        // that draws on them - which for a project with `refseq.limitForGenbankAccess' is most of it.
         ExtractRefSeqFastasGoal<P> extractFastasGoal = new ExtractRefSeqFastasGoal(project, GSGoalKey.EXTRACT_REFSEQ_FASTA, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
                 additionalFastasGoal, accessionMapGoal);
         registerGoal(extractFastasGoal);

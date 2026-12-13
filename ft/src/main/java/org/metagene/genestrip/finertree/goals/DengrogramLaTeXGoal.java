@@ -69,7 +69,6 @@ public class DengrogramLaTeXGoal<P extends FTProject> extends FileListGoal<P> {
     private final Map<File, SmallTaxTree.SmallTaxIdNode> fileToNodeMap;
     private final double yScaleFactor ;
     private final double xScaleFactor;
-    private final double tikzScale;
     private final boolean turn;
     private final boolean rescale;
     private Object2LongMap<String> stats;
@@ -93,7 +92,6 @@ public class DengrogramLaTeXGoal<P extends FTProject> extends FileListGoal<P> {
 
         yScaleFactor = doubleConfigValue(FTConfigKey.Y_FACTOR_LATEX);
         xScaleFactor = doubleConfigValue(FTConfigKey.X_FACTOR_LATEX);
-        tikzScale = doubleConfigValue(FTConfigKey.TIKZ_SCALE_FACTOR);
         turn = booleanConfigValue(FTConfigKey.TURN_LATEX);
         rescale = booleanConfigValue(FTConfigKey.SIM_LOG_SCALING);
     }
@@ -185,9 +183,7 @@ public class DengrogramLaTeXGoal<P extends FTProject> extends FileListGoal<P> {
         try (PrintStream out = new PrintStream(StreamProvider.getOutputStreamForFile(file))) {
             out.println("\\begin{figure}");
             out.println("\\begin{center}");
-            out.print("\\begin{tikzpicture}[sloped,scale=");
-            out.print(DF2.format(tikzScale));
-            out.println("]");
+            out.println("\\begin{tikzpicture}[sloped]");
             drawAxis(out, xScaleFactor, yScaleFactor, turn, minLogSim);
             drawDendrogram(out, parent, dendrogram, xScaleFactor, yScaleFactor, turn, minLogSim);
             out.println("\\end{tikzpicture}");
