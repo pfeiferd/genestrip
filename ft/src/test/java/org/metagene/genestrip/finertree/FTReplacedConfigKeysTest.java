@@ -27,14 +27,20 @@ package org.metagene.genestrip.finertree;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+
 import org.junit.Test;
+import org.metagene.genestrip.GSCommon;
 
 /** Tests that the retired FT key is refused with its replacement named. */
 public class FTReplacedConfigKeysTest {
 	@Test
 	public void testTikzScaleFactorIsRefused() throws Exception {
-		FTProject project = new FTProject(new org.metagene.genestrip.GSCommon(org.metagene.genestrip.APITest.getBaseDir()),
-				"human_virus", null, null, null, null, null, null, null, null, null, true);
+		// As in FTRefSeqDependencyTest: the core test classes, APITest among them, are not on the ft
+		// test classpath, only AbstractGenDocFiles from the core test jar is.
+		File baseDir = new File(System.getProperty("buildDirectory", "target"), "data");
+		FTProject project = new FTProject(new GSCommon(baseDir), "human_virus", null, null, null, null, null, null,
+				null, null, null, true);
 		String hint = project.getReplacementHint("ft.tikzScaleFactor");
 		assertTrue(hint, hint.contains("ft.xFactorLatex") && hint.contains("ft.yFactorLatex"));
 		assertTrue(project.getReplacementHint("refSeq.limitForGenbankAccess").contains("refseq.limitForGenbankAccess"));
