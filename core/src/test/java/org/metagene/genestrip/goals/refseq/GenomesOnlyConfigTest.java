@@ -78,7 +78,8 @@ public class GenomesOnlyConfigTest {
 		assertEquals("prefRef", GenomesOnly.PREF_REF.getName());
 		assertEquals("preferRefFirst", GenomesOnly.PREFER_REF_FIRST.getName());
 		assertEquals("refOnly", GenomesOnly.REF_ONLY.getName());
-		assertEquals("exactly six values", 6, GenomesOnly.values().length);
+		assertEquals("completeOrRef", GenomesOnly.COMPLETE_OR_REF.getName());
+		assertEquals("exactly seven values", 7, GenomesOnly.values().length);
 	}
 
 	/** A value is looked up by its configuration name, case insensitively, and an unknown one is null. */

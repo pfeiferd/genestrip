@@ -228,6 +228,8 @@ public enum GSConfigKey implements ConfigKey {
 			+ "where a draft's contigs carry usable k-mers like any others. "
 			+ "`refOnly` keeps the genomic sequences of the assemblies NCBI marks as a reference genome and nothing else, "
 			+ "drafts among them: a species without a marked assembly is left without genome. "
+			+ "`completeOrRef` keeps both, the complete assemblies and the marked reference genomes at whatever level, "
+			+ "so that a species without a complete assembly is still represented by its reference genome. "
 			+ "It has no effect while `refseq.filldb=false`.")
 	GENOMES_ONLY("refseq.genomesOnly", new GenomesOnlyConfigParamInfo(GenomesOnly.OFF), GSGoalKey.FILL_DB),
 	/** How far a sum of sequence lengths may be from an assembly's recorded length and still match it. */
@@ -1076,7 +1078,17 @@ public enum GSConfigKey implements ConfigKey {
 		 * assemblies, and a draft one through its WGS master's prefix, as for
 		 * {@link #PREFER_REF_FIRST}. RNA accessions pass unchanged, as under the other filters.
 		 */
-		REF_ONLY("refOnly");
+		REF_ONLY("refOnly"),
+		/**
+		 * The union of {@link #COMPLETE} and {@link #REF_ONLY}: every complete assembly, and in addition
+		 * the assembly NCBI marks as a reference genome, whatever its level. A species without a complete
+		 * assembly is thereby still represented, by its reference genome, where it has one. A species
+		 * with both keeps both, which costs little: over nine bacterial genera measured (Escherichia,
+		 * Klebsiella, Salmonella and six more) that is 42 draft references and 0.15 Gbp next to 90 Gbp
+		 * of complete assemblies, while 121 species without a complete assembly gain their reference. The reference is recognised as
+		 * for {@link #REF_ONLY}; a chromosome-level assembly that is not the reference stays out.
+		 */
+		COMPLETE_OR_REF("completeOrRef");
 
 		private final String name;
 

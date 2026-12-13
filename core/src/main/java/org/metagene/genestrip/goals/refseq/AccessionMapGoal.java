@@ -119,18 +119,23 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			// `refOnly' keeps the marked reference assemblies and nothing else, so it needs the same
 			// recognition as the preference but filters instead of ordering.
 			private final boolean referenceOnly = genomesOnly == GSConfigKey.GenomesOnly.REF_ONLY;
-			private final boolean completeOnly =
-					genomesOnly != GSConfigKey.GenomesOnly.OFF && !preferReference && !referenceOnly;
+			// `completeOrRef' keeps what `complete' keeps and what `refOnly' keeps, so it needs the
+			// recognition of both.
+			private final boolean completeOrReference = genomesOnly == GSConfigKey.GenomesOnly.COMPLETE_OR_REF;
+			private final boolean completeOnly = genomesOnly != GSConfigKey.GenomesOnly.OFF && !preferReference
+					&& !referenceOnly && !completeOrReference;
 			// The assembly metadata answers two different questions and is read for both: which
 			// sequences belong to a whole assembly, and which assembly a species is represented by.
-			private final boolean withAssemblyInfo = completeOnly || preferReference || referenceOnly;
+			private final boolean withAssemblyInfo = completeOnly || preferReference || referenceOnly
+					|| completeOrReference;
 			// Asked for only where the filter is on, which is what keeps the metadata goal from being
 			// made - and so the assembly summary from being read and the catalog from being walked a
 			// second time - in a build that does not want it.
 			private final AccessionTrie<AssemblyInfo> completeGenomes = withAssemblyInfo ? assemblyMetaGoal.get() : null;
 			// The marked reference assemblies, read once here: which taxa have one, so that a place can
 			// be kept, and the genome keys of the marked drafts, which the length index cannot name.
-			private final ReferenceGenomes references = preferReference || referenceOnly ? readReferences() : null;
+			private final ReferenceGenomes references = preferReference || referenceOnly || completeOrReference
+					? readReferences() : null;
 			// The limit nodes whose marked assembly has arrived. Until it has, one of their places is
 			// held back; afterwards they fill like any other.
 			private final Set<TaxIdNode> referenceAdmitted = preferReference ? new HashSet<>() : null;
@@ -198,6 +203,13 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 				if (referenceOnly && isGenomicAccession(target, accessionStart) && !isReference(target,
 						accessionStart, accessionEnd, assemblyOf(target, accessionStart, accessionEnd))) {
 					return;
+				}
+				if (completeOrReference && isGenomicAccession(target, accessionStart)) {
+					AssemblyInfo info = assemblyOf(target, accessionStart, accessionEnd);
+					if (!isCompleteOrReference(info,
+							references.isReferenceDraft(target, accessionStart, accessionEnd))) {
+						return;
+					}
 				}
 				TaxIdNode node = taxTree.getNodeByTaxId(target, 0, taxIdEnd);
 				if (node != null) {
@@ -352,5 +364,22 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			}
 		};
 		processor.processCatalog(new StreamingFileResource(catalogGoal.getCatalogFile()));
+	}
+
+	/**
+	 * Whether {@code refseq.genomesOnly=completeOrRef} keeps a genomic sequence: where it belongs to a
+	 * complete assembly, or to the assembly NCBI marks as a reference genome, whatever its level. The
+	 * metadata index of that setting also holds chromosome-level assemblies, so that a reference at
+	 * that level is found; a chromosome-level assembly that is not the reference is told apart here by
+	 * its level and stays out.
+	 *
+	 * @param info           the assembly the sequence belongs to according to the metadata index, or
+	 *                       {@code null} where it belongs to none the index holds
+	 * @param referenceDraft whether the sequence belongs to a draft marked as reference genome, which
+	 *                       the index cannot name
+	 * @return whether the sequence is kept
+	 */
+	static boolean isCompleteOrReference(AssemblyInfo info, boolean referenceDraft) {
+		return (info != null && (info.isComplete() || info.isReference())) || referenceDraft;
 	}
 }
