@@ -60,7 +60,7 @@ import java.util.Set;
  * where it has none among them the longest. The k-mers of the others get no position.
  * <p>
  * Which genome is a reference is read off RefSeq's assembly summary, as for
- * {@code refseq.genomesOnly=preferRefFirst}: a complete assembly through {@link AssemblyInfo#isReference()},
+ * {@code refseq.preferReference}: a complete assembly through {@link AssemblyInfo#isReference()},
  * a draft through its WGS prefix ({@link ReferenceGenomes}). Where the summary is not in the RefSeq
  * directory, no genome is known as a reference and the longest is taken. A complete assembly is also
  * taken as one genome, its chromosomes and plasmids together; otherwise a genome is what the genome key

@@ -112,7 +112,7 @@ public class AssemblyInfo {
 	 * It is a curatorial mark and not a quality one, and the two should not be confused: fewer than
 	 * three reference genomes in ten are complete, and a species may well have a complete assembly
 	 * that is not the one marked. What it is good for is choosing among assemblies that have already
-	 * passed a level test -- which is what {@code refseq.genomesOnly=prefRef} does with it.
+	 * passed a level test -- which is what {@code refseq.preferReference} does with it.
 	 *
 	 * @return whether the assembly is marked as a reference genome
 	 */

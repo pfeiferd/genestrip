@@ -26,7 +26,9 @@ package org.metagene.genestrip.goals.refseq;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.refseq.ReferenceGenomes;
 import java.util.List;
@@ -47,6 +49,9 @@ import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.refseq.GenomeKeyTrie;
 import org.metagene.genestrip.refseq.AccessionTrie;
 import org.metagene.genestrip.refseq.AssemblyInfo;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 
 import org.metagene.genestrip.tax.Rank;
@@ -111,26 +116,29 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			private final boolean assemblyOnly = booleanConfigValue(GSConfigKey.ASSEMBLY_ACCESSIONS_ONLY);
 			private final GSConfigKey.GenomesOnly genomesOnly =
 					(GSConfigKey.GenomesOnly) configValue(GSConfigKey.GENOMES_ONLY);
-			// `preferRefFirst' restricts nothing -- drafts enter as they do while the filter is off --
-			// and only decides which genomes a limit lets in. Every other setting but off restricts to
-			// whole assemblies; which levels count as whole is decided where the index is built, so
-			// that whatever it holds is something to keep.
-			private final boolean preferReference = genomesOnly == GSConfigKey.GenomesOnly.PREFER_REF_FIRST;
-			// `refOnly' keeps the marked reference assemblies and nothing else, so it needs the same
-			// recognition as the preference but filters instead of ordering.
+			// The filter: which genomes may enter at all. `complete' and `chromosome' admit by level;
+			// which levels count is decided where the index is built, so that whatever it holds is
+			// something to keep. `refOnly' keeps the marked reference assemblies and nothing else, and
+			// `completeOrRef' keeps what `complete' keeps and what `refOnly' keeps.
+			private final boolean completeOnly = genomesOnly == GSConfigKey.GenomesOnly.COMPLETE
+					|| genomesOnly == GSConfigKey.GenomesOnly.CHROMOSOME;
 			private final boolean referenceOnly = genomesOnly == GSConfigKey.GenomesOnly.REF_ONLY;
-			// `completeOrRef' keeps what `complete' keeps and what `refOnly' keeps, so it needs the
-			// recognition of both.
 			private final boolean completeOrReference = genomesOnly == GSConfigKey.GenomesOnly.COMPLETE_OR_REF;
-			private final boolean completeOnly = genomesOnly != GSConfigKey.GenomesOnly.OFF && !preferReference
-					&& !referenceOnly && !completeOrReference;
-			// The assembly metadata answers two different questions and is read for both: which
-			// sequences belong to a whole assembly, and which assembly a species is represented by.
-			private final boolean withAssemblyInfo = completeOnly || preferReference || referenceOnly
-					|| completeOrReference;
-			// Asked for only where the filter is on, which is what keeps the metadata goal from being
-			// made - and so the assembly summary from being read and the catalog from being walked a
-			// second time - in a build that does not want it.
+			// The order: which of the admitted genomes a limit lets in first. Neither filters anything, so
+			// both act only where a limit is set, and `refseq.preferComplete' has nothing to order where
+			// `complete' admits complete genomes only.
+			private final boolean limited = maxGenomes != Integer.MAX_VALUE;
+			private final boolean preferReference = limited && booleanConfigValue(GSConfigKey.PREFER_REFERENCE);
+			private final boolean preferComplete = limited && booleanConfigValue(GSConfigKey.PREFER_COMPLETE)
+					&& genomesOnly != GSConfigKey.GenomesOnly.COMPLETE;
+			// The assembly metadata answers three different questions and is read for all of them: which
+			// sequences belong to a whole assembly, which assembly a species is represented by, and how
+			// many complete genomes a taxon still has to come.
+			private final boolean withAssemblyInfo = completeOnly || referenceOnly || completeOrReference
+					|| preferReference || preferComplete;
+			// Asked for only where it is needed, which is what keeps the metadata goal from being made -
+			// and so the assembly summary from being read and the catalog from being walked a second
+			// time - in a build that does not want it.
 			private final AccessionTrie<AssemblyInfo> completeGenomes = withAssemblyInfo ? assemblyMetaGoal.get() : null;
 			// The marked reference assemblies, read once here: which taxa have one, so that a place can
 			// be kept, and the genome keys of the marked drafts, which the length index cannot name.
@@ -152,6 +160,17 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 					admittedGenomes == null ? null : new Object2IntOpenHashMap<>();
 			private final Set<TaxIdNode> requested =
 					admittedGenomes == null ? null : taxNodesGoal.get().getSelected();
+			// For the order, built on the first admission, when the selection of requested taxa is at
+			// hand: how many complete genomes each limit node still has to come, the limit nodes whose
+			// reference genome is one of them, and - for a filter by level - the limit nodes whose
+			// reference the filter admits at all. The complete genomes already seen are kept by
+			// identity: the metadata goal makes one record per assembly, shared by all of its sequences,
+			// so a genome turned away is not counted down again by its next sequence.
+			private Object2IntOpenHashMap<TaxIdNode> pendingComplete;
+			private Set<TaxIdNode> completeReferencePending;
+			private Set<TaxIdNode> referenceInIndex;
+			private final Set<AssemblyInfo> completeSeen =
+					preferComplete ? Collections.newSetFromMap(new IdentityHashMap<>()) : null;
 
 			/**
 			 * Reads the marked reference assemblies off the assembly summary, which is where the
@@ -254,8 +273,20 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 				// standing for themselves, so a limit counted on it would admit a quarter of what it
 				// was asked for wherever finished genomes carry plasmids.
 				AssemblyInfo info = withAssemblyInfo ? assemblyOf(target, accessionStart, accessionEnd) : null;
+				if ((preferReference || preferComplete) && pendingComplete == null) {
+					initOrder();
+				}
 				boolean marked = preferReference && isReference(target, accessionStart, accessionEnd, info);
-				if (genomesPerNode.getInt(limitNode) < roomFor(limitNode, marked)) {
+				boolean complete = preferComplete && info != null && info.isComplete();
+				if (complete && completeSeen.add(info)) {
+					pendingComplete.addTo(limitNode, -1);
+				}
+				boolean referencePending = preferReference && !referenceAdmitted.contains(limitNode)
+						&& hasAdmittedReference(limitNode);
+				int room = roomFor(maxGenomes, marked, complete, referencePending,
+						preferComplete && completeReferencePending.contains(limitNode),
+						preferComplete ? pendingComplete.getInt(limitNode) : 0);
+				if (genomesPerNode.getInt(limitNode) < room) {
 					byte[] key = info == null ? null : info.getKey();
 					if (key != null) {
 						admittedGenomes.admitKey(key, 0, key.length);
@@ -270,20 +301,52 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			}
 
 			/**
-			 * How many genomes this limit node may hold before the genome in hand is turned away. It is
-			 * the limit itself, except that a taxon whose reference assembly is still to come keeps one
-			 * place back for it: without that the limit would be full by the time the marked assembly
-			 * arrives, and which genomes got in would again be a matter of the order the catalog states
-			 * them in. The place is held for the marked assembly alone, so a taxon whose marked
-			 * assembly the release does not carry ends one genome short -- the price of holding the
-			 * limit exactly rather than exceeding it by one.
+			 * Whether this limit node has a reference genome the filter admits, which is what a place is
+			 * kept for. Under a filter by level only a reference at an admitted level qualifies, which is
+			 * one the metadata index holds; a place kept for any other would stay empty for good. Every
+			 * other filter admits every reference.
 			 */
-			private int roomFor(TaxIdNode limitNode, boolean marked) {
-				if (!preferReference) {
-					return maxGenomes;
+			private boolean hasAdmittedReference(TaxIdNode limitNode) {
+				return completeOnly ? referenceInIndex.contains(limitNode)
+						: references.hasReference(limitNode.getTaxId());
+			}
+
+			/**
+			 * Counts, per limit node, the complete genomes and the references the metadata goal has
+			 * recognised, over the requested taxa only - the same taxa {@link #admit} counts genomes for.
+			 */
+			private void initOrder() {
+				pendingComplete = new Object2IntOpenHashMap<>();
+				completeReferencePending = new HashSet<>();
+				referenceInIndex = new HashSet<>();
+				IntSet completeReferences = assemblyMetaGoal.getTaxIdsWithCompleteReference();
+				long total = 0;
+				for (Int2IntMap.Entry e : assemblyMetaGoal.getCompleteAssembliesPerTaxId().int2IntEntrySet()) {
+					TaxIdNode limitNode = requestedLimitNode(e.getIntKey());
+					if (limitNode != null) {
+						pendingComplete.addTo(limitNode, e.getIntValue());
+						total += e.getIntValue();
+						if (completeReferences.contains(e.getIntKey())) {
+							completeReferencePending.add(limitNode);
+						}
+					}
 				}
-				return ReferenceGenomes.roomFor(maxGenomes, marked, referenceAdmitted.contains(limitNode),
-						references.hasReference(limitNode.getTaxId()));
+				for (IntIterator it = assemblyMetaGoal.getTaxIdsWithReference().iterator(); it.hasNext();) {
+					TaxIdNode limitNode = requestedLimitNode(it.nextInt());
+					if (limitNode != null) {
+						referenceInIndex.add(limitNode);
+					}
+				}
+				if (preferComplete && getLogger().isInfoEnabled()) {
+					getLogger().info("Complete genomes given precedence: " + total + " in "
+							+ pendingComplete.size() + " taxa.");
+				}
+			}
+
+			/** The limit node of a catalog tax id, or null where the taxon is unknown or not requested. */
+			private TaxIdNode requestedLimitNode(int taxId) {
+				TaxIdNode node = taxTree.getNodeByTaxId(Integer.toString(taxId));
+				return node != null && (requested.isEmpty() || requested.contains(node)) ? limitNodeOf(node) : null;
 			}
 
 			/**
@@ -381,5 +444,45 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 	 */
 	static boolean isCompleteOrReference(AssemblyInfo info, boolean referenceDraft) {
 		return (info != null && (info.isComplete() || info.isReference())) || referenceDraft;
+	}
+
+	/**
+	 * How many genomes a limit node may hold before the genome in hand is turned away, which is how
+	 * {@code refseq.preferReference} and {@code refseq.preferComplete} order what
+	 * {@code maxGenomesPerTaxid} lets in: first the reference genome, then the complete genomes, then
+	 * the rest.
+	 * <p>
+	 * The reference genome is turned away only by a full limit. A complete genome leaves one place for
+	 * a reference still to come. Any other genome leaves a place for each complete genome still to
+	 * come, and one for a reference still to come unless that reference is one of those complete
+	 * genomes already. A place is held for a genome that is expected and does not arrive after all,
+	 * which leaves it empty: the price of holding the limit exactly rather than exceeding it.
+	 *
+	 * @param maxGenomes                 the limit
+	 * @param marked                     whether the genome in hand is the reference genome, and its
+	 *                                   place is kept
+	 * @param complete                   whether the genome in hand is complete and complete genomes go
+	 *                                   first
+	 * @param referencePending           whether a place is kept for a reference genome that has not
+	 *                                   arrived yet
+	 * @param referencePendingIsComplete whether that reference is one of the complete genomes still
+	 *                                   to come, so that its place is counted among theirs
+	 * @param completePending            how many complete genomes are still to come, where they go
+	 *                                   first, else 0
+	 * @return how many genomes the limit node may hold
+	 */
+	static int roomFor(int maxGenomes, boolean marked, boolean complete, boolean referencePending,
+			boolean referencePendingIsComplete, int completePending) {
+		if (marked) {
+			return maxGenomes;
+		}
+		if (complete) {
+			return referencePending ? maxGenomes - 1 : maxGenomes;
+		}
+		int room = maxGenomes - completePending;
+		if (referencePending && !referencePendingIsComplete) {
+			room--;
+		}
+		return room;
 	}
 }

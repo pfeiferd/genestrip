@@ -37,7 +37,7 @@ import org.metagene.genestrip.io.BufferedLineReader;
  * in the terms the genome selection works in.
  * <p>
  * The mark is curatorial: it names the assembly to use for a species, and it is what
- * {@code refseq.genomesOnly=preferRefFirst} keeps a place for when a per-taxon limit admits only a
+ * {@code refseq.preferReference} keeps a place for when a per-taxon limit admits only a
  * few of the genomes on offer. Which assembly carries it has nothing to do with how finished it is
  * -- of the 25,308 marked assemblies of one release only 27.1 per cent are complete -- so a
  * selection that wants the marked one has to recognise drafts as well.

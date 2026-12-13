@@ -221,17 +221,38 @@ public enum GSConfigKey implements ConfigKey {
 			+ "Scaffold and contig assemblies are admitted by neither setting: what they are missing is not represented at "
 			+ "all, so nothing in the summary says how much of the organism they hold. "
 			+ "RNA and mRNA accessions pass unchanged, so that setting this cannot empty a database of transcripts. "
-			+ "`preferRefFirst` restricts nothing and only orders the selection: it keeps a place among the genomes "
-			+ "`maxGenomesPerTaxid` admits for the assembly NCBI marks as the taxon's reference genome, so that which "
-			+ "genomes a limit lets in stops depending on the order the readers reach them. "
-			+ "Use it where a clean reference set matters more than breadth, and leave it `off` for read classification, "
-			+ "where a draft's contigs carry usable k-mers like any others. "
 			+ "`refOnly` keeps the genomic sequences of the assemblies NCBI marks as a reference genome and nothing else, "
 			+ "drafts among them: a species without a marked assembly is left without genome. "
 			+ "`completeOrRef` keeps both, the complete assemblies and the marked reference genomes at whatever level, "
 			+ "so that a species without a complete assembly is still represented by its reference genome. "
+			+ "This setting only filters. Which of the admitted genomes `maxGenomesPerTaxid` lets in first is decided "
+			+ "by `refseq.preferReference` and `refseq.preferComplete`. The former values `preferRefFirst` and "
+			+ "`prefRef` are refused: `preferRefFirst` is `off` with `refseq.preferReference=true`, and `prefRef` is, "
+			+ "near enough, `complete` with `refseq.preferReference=true` and `maxGenomesPerTaxid=1`. "
 			+ "It has no effect while `refseq.filldb=false`.")
 	GENOMES_ONLY("refseq.genomesOnly", new GenomesOnlyConfigParamInfo(GenomesOnly.OFF), GSGoalKey.FILL_DB),
+	/** Whether the per-taxon genome limit keeps a place for the taxon's reference genome. */
+	@MDDescription("Whether `maxGenomesPerTaxid` keeps one of a taxon's places for the assembly NCBI marks as its reference "
+			+ "genome, so that which genomes a limit lets in stops depending on the order the catalog lists them. Where a "
+			+ "taxon has a marked assembly that `refseq.genomesOnly` admits, one place is held back until it arrives; the "
+			+ "limit stays what it was and only the choice of which genomes fill it changes. A marked assembly is usually a "
+			+ "draft, so it is recognised both through the assembly metadata, for a finished one, and through the WGS "
+			+ "master's prefix, for a draft. A taxon whose marked assembly the release does not carry keeps one place "
+			+ "empty, which is the price of holding the limit exactly. It only orders and filters nothing; it has an effect "
+			+ "only while `maxGenomesPerTaxid` is set. With `refseq.preferComplete` the order is: the reference genome, "
+			+ "then the complete genomes, then the rest.")
+	PREFER_REFERENCE("refseq.preferReference", new BooleanConfigParamInfo(false), GSGoalKey.FILL_DB),
+	/** Whether the per-taxon genome limit fills its places with complete genomes before the rest. */
+	@MDDescription("Whether `maxGenomesPerTaxid` fills a taxon's places with its complete genomes before it admits any "
+			+ "other genome that `refseq.genomesOnly` lets through - a draft, or a chromosome-level assembly. Without it "
+			+ "the places go to the genomes in the order the catalog lists them, so a draft can take the place of a "
+			+ "complete genome. With it, as many places as the taxon still has complete genomes to come are held back "
+			+ "from the rest; the complete genomes are counted beforehand, as the assembly metadata recognises them. "
+			+ "A taxon with more complete genomes than places gets nothing else. It only orders and filters nothing; it "
+			+ "has an effect only while `maxGenomesPerTaxid` is set, and none where `refseq.genomesOnly=complete` admits "
+			+ "complete genomes only anyway. With `refseq.preferReference` the order is: the reference genome, then the "
+			+ "complete genomes, then the rest.")
+	PREFER_COMPLETE("refseq.preferComplete", new BooleanConfigParamInfo(false), GSGoalKey.FILL_DB),
 	/** How far a sum of sequence lengths may be from an assembly's recorded length and still match it. */
 	@MDDescription("How many bases a sum of sequence lengths taken from the accession catalog may differ from an "
 			+ "assembly's recorded length in NCBI's assembly summary and still be taken for that assembly. The catalog "
@@ -1033,50 +1054,11 @@ public enum GSConfigKey implements ConfigKey {
 		 */
 		CHROMOSOME("chromosome"),
 		/**
-		 * Complete assemblies, with NCBI's own choice taken where it has made one. A species often has
-		 * several complete assemblies - four on average, for bacteria - which repeat each other closely,
-		 * and where one of them is marked {@code reference genome} in the summary that one alone
-		 * represents the species here. The mark is NCBI's statement of which assembly to use for the
-		 * species, and it is unique where it exists: for 6,268 of the 6,269 bacterial species that have
-		 * a complete reference assembly there is exactly one. A species with no such mark keeps all of
-		 * its complete assemblies and nothing chooses among them.
-		 * <p>
-		 * This is a preference and not a way of finding complete assemblies, which it would be bad at:
-		 * under three in ten reference genomes are complete at all, and 7,634 bacterial species have a
-		 * complete assembly that is not the one marked.
-		 * <p>
-		 * It is meant to be combined with {@code maxGenomesPerTaxid=1} and
-		 * {@code maxPerTaxidRank=species}, which is what actually limits the count; what this setting
-		 * adds is that the one genome kept for a species is chosen rather than whichever the reading
-		 * threads reached first. For bacteria the pair gives 13,903 genomes and about 60 Gbp where all
-		 * complete assemblies would give 57,845 and 251 Gbp.
-		 */
-		PREF_REF("prefRef"),
-		/**
-		 * No restriction on how finished an assembly is -- drafts enter as under {@link #OFF} -- but
-		 * the assembly NCBI marks as a species' reference genome is kept a place among the genomes
-		 * {@code maxGenomesPerTaxid} admits. Where a taxon has a marked assembly, one of its places
-		 * is held back until that assembly arrives, so the limit stays what it was and only the
-		 * choice of which genomes fill it changes.
-		 * <p>
-		 * It answers a different question from {@link #PREF_REF}, which selects: that one keeps
-		 * complete assemblies and lets a marked one stand for its species alone, so a species with a
-		 * reference ends up with a single genome. This one only orders, and the count stays at the
-		 * limit.
-		 * <p>
-		 * A marked assembly is usually a draft -- 27.1 per cent of them are complete in the release
-		 * measured -- so recognising it takes both routes of {@link ReferenceGenomes}: the length
-		 * index for a finished one and the WGS master's accession prefix for a draft. A taxon whose
-		 * marked assembly the release does not carry keeps one place empty, which is the price of
-		 * holding the limit exactly.
-		 */
-		PREFER_REF_FIRST("preferRefFirst"),
-		/**
 		 * Only the assemblies NCBI marks as a reference genome, whatever their level: a taxon
 		 * without a marked assembly contributes no genomic sequence at all. A finished reference is
 		 * recognised through the length index, which here covers complete and chromosome-level
 		 * assemblies, and a draft one through its WGS master's prefix, as for
-		 * {@link #PREFER_REF_FIRST}. RNA accessions pass unchanged, as under the other filters.
+		 * {@link GSConfigKey#PREFER_REFERENCE}. RNA accessions pass unchanged, as under the other filters.
 		 */
 		REF_ONLY("refOnly"),
 		/**
@@ -1085,8 +1067,9 @@ public enum GSConfigKey implements ConfigKey {
 		 * assembly is thereby still represented, by its reference genome, where it has one. A species
 		 * with both keeps both, which costs little: over nine bacterial genera measured (Escherichia,
 		 * Klebsiella, Salmonella and six more) that is 42 draft references and 0.15 Gbp next to 90 Gbp
-		 * of complete assemblies, while 121 species without a complete assembly gain their reference. The reference is recognised as
-		 * for {@link #REF_ONLY}; a chromosome-level assembly that is not the reference stays out.
+		 * of complete assemblies, while 121 species without a complete assembly gain their reference.
+		 * The reference is recognised as for {@link #REF_ONLY}; a chromosome-level assembly that is not
+		 * the reference stays out.
 		 */
 		COMPLETE_OR_REF("completeOrRef");
 
@@ -1139,6 +1122,18 @@ public enum GSConfigKey implements ConfigKey {
 
 		@Override
 		protected GenomesOnly fromString(String s) {
+			// The two values that used to order rather than filter are refused outright, not read as
+			// unknown: an unknown value only draws a warning unless the check is strict, and the build
+			// would then run as `off' without the ordering it was configured for.
+			if ("preferRefFirst".equalsIgnoreCase(s)) {
+				throw new IllegalArgumentException(GENOMES_ONLY.getName() + "=preferRefFirst no longer exists: use "
+						+ GENOMES_ONLY.getName() + "=off with " + PREFER_REFERENCE.getName() + "=true.");
+			}
+			if ("prefRef".equalsIgnoreCase(s)) {
+				throw new IllegalArgumentException(GENOMES_ONLY.getName() + "=prefRef no longer exists: use "
+						+ GENOMES_ONLY.getName() + "=complete with " + PREFER_REFERENCE.getName()
+						+ "=true and maxGenomesPerTaxid=1.");
+			}
 			return GenomesOnly.byName(s);
 		}
 

@@ -29,6 +29,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 
@@ -40,7 +41,7 @@ import org.metagene.genestrip.GSConfigKey.GenomesOnly;
 import org.metagene.genestrip.GSProject;
 
 /**
- * Tests the three-valued setting that says how finished an assembly must be to enter the database.
+ * Tests the setting that says which assemblies may enter the database at all.
  */
 public class GenomesOnlyConfigTest {
 
@@ -55,7 +56,7 @@ public class GenomesOnlyConfigTest {
 		assertSame(GenomesOnly.OFF, project().configValue(GSConfigKey.GENOMES_ONLY));
 	}
 
-	/** Each of the three values must be settable and must arrive unchanged. */
+	/** Each value must be settable and must arrive unchanged. */
 	@Test
 	public void testEachValueIsConfigurable() throws Exception {
 		for (GenomesOnly value : GenomesOnly.values()) {
@@ -75,11 +76,11 @@ public class GenomesOnlyConfigTest {
 		assertEquals("off", GenomesOnly.OFF.getName());
 		assertEquals("complete", GenomesOnly.COMPLETE.getName());
 		assertEquals("chromosome", GenomesOnly.CHROMOSOME.getName());
-		assertEquals("prefRef", GenomesOnly.PREF_REF.getName());
-		assertEquals("preferRefFirst", GenomesOnly.PREFER_REF_FIRST.getName());
 		assertEquals("refOnly", GenomesOnly.REF_ONLY.getName());
 		assertEquals("completeOrRef", GenomesOnly.COMPLETE_OR_REF.getName());
-		assertEquals("exactly seven values", 7, GenomesOnly.values().length);
+		assertEquals("exactly five values", 5, GenomesOnly.values().length);
+		assertEquals("refseq.preferReference", GSConfigKey.PREFER_REFERENCE.getName());
+		assertEquals("refseq.preferComplete", GSConfigKey.PREFER_COMPLETE.getName());
 	}
 
 	/** A value is looked up by its configuration name, case insensitively, and an unknown one is null. */
@@ -91,6 +92,27 @@ public class GenomesOnlyConfigTest {
 		}
 		assertNull(GenomesOnly.byName("nearlyComplete"));
 		assertNull(GenomesOnly.byName(""));
+	}
+
+	/**
+	 * The two former values that ordered rather than filtered must be refused with the replacement
+	 * named, not read as unknown: an unknown value is only a warning unless the check is strict, and
+	 * the build would then run as {@code off} without the ordering it was configured for.
+	 */
+	@Test
+	public void testFormerOrderingValuesAreRefused() {
+		assertRefused("preferRefFirst", "refseq.preferReference=true");
+		assertRefused("PREFERREFFIRST", "refseq.preferReference=true");
+		assertRefused("prefRef", "maxGenomesPerTaxid=1");
+	}
+
+	private static void assertRefused(String value, String replacement) {
+		try {
+			GSConfigKey.GENOMES_ONLY.getInfo().isValid(value);
+			fail(value + " must be refused");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(replacement));
+		}
 	}
 
 	/** The old boolean key must be gone rather than left beside its replacement. */

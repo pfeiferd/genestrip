@@ -50,6 +50,13 @@ import org.metagene.genestrip.io.StreamingFileResource;
 import org.metagene.genestrip.io.StreamingResource;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntMaps;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntSets;
+
 /**
  * Provides what NCBI's assembly summary knows about the assemblies a database is built from.
  * <p>
@@ -108,6 +115,12 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 
 	private final RefSeqCatalogDownloadGoal catalogGoal;
 	private final ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal;
+	/** The complete assemblies recognised per catalog tax id, each assembly counted once. */
+	private Int2IntOpenHashMap completePerTaxId;
+	/** The catalog tax ids of the recognised complete assemblies marked as reference genome. */
+	private IntOpenHashSet completeReferenceTaxIds;
+	/** The catalog tax ids of all recognised assemblies marked as reference genome, at any indexed level. */
+	private IntOpenHashSet referenceTaxIds;
 
 	/**
 	 * Creates the goal, wiring the catalog and categories goals it reads.
@@ -163,6 +176,42 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 	}
 
 	/**
+	 * Returns how many complete assemblies were recognised per tax id, as the catalog states it for
+	 * their sequences, each assembly counted once. This is what the genome limit of
+	 * {@code refseq.preferComplete} holds places back for, so it counts exactly what the limit will see
+	 * arrive: the assemblies this goal has matched, not those the summary lists.
+	 *
+	 * @return the counts per tax id, unmodifiable
+	 */
+	public Int2IntMap getCompleteAssembliesPerTaxId() {
+		get();
+		return Int2IntMaps.unmodifiable(completePerTaxId);
+	}
+
+	/**
+	 * Returns the tax ids, as the catalog states them, of the recognised complete assemblies that are
+	 * marked as reference genome.
+	 *
+	 * @return the tax ids, unmodifiable
+	 */
+	public IntSet getTaxIdsWithCompleteReference() {
+		get();
+		return IntSets.unmodifiable(completeReferenceTaxIds);
+	}
+
+	/**
+	 * Returns the tax ids, as the catalog states them, of the recognised assemblies that are marked as
+	 * reference genome, at whatever level the index holds - complete, or chromosome-level as well where
+	 * {@code refseq.genomesOnly} admits that level. A draft is in no index and so in none of these.
+	 *
+	 * @return the tax ids, unmodifiable
+	 */
+	public IntSet getTaxIdsWithReference() {
+		get();
+		return IntSets.unmodifiable(referenceTaxIds);
+	}
+
+	/**
 	 * Returns what is known about the assembly the given accession belongs to, or {@code null} where
 	 * none was matched. See {@link #getAssemblyInfo(byte[], int, int)} for what {@code null} means.
 	 * <p>
@@ -207,14 +256,16 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 							|| genomesOnly == GSConfigKey.GenomesOnly.REF_ONLY
 							|| genomesOnly == GSConfigKey.GenomesOnly.COMPLETE_OR_REF
 							? AssemblySizeIndex.COMPLETE_OR_CHROMOSOME
-							: AssemblySizeIndex.COMPLETE_ONLY,
-					genomesOnly == GSConfigKey.GenomesOnly.PREF_REF);
+							: AssemblySizeIndex.COMPLETE_ONLY);
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
 		// An accession-keyed trie, not a plain DigitTrie: the keys are accessions, and a DigitTrie
 		// maps every letter outside its range, so a write would find no node and fail.
 		final AccessionTrie<AssemblyInfo> complete = new AccessionTrie<AssemblyInfo>();
+		final Int2IntOpenHashMap completeCounts = new Int2IntOpenHashMap();
+		final IntOpenHashSet completeReferences = new IntOpenHashSet();
+		final IntOpenHashSet references = new IntOpenHashSet();
 		final int gap = getGap();
 
 		AccessionFileProcessor processor = new AccessionFileProcessor(categoriesGoal.get(),
@@ -386,6 +437,15 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 							GenomeKeyTrie.genomeKeyLength(leader.accession, 0, leader.length0)), bestLevel, bestRef);
 					assemblies++;
 					sequences += bestLen;
+					if (bestRef) {
+						references.add(runTaxId);
+					}
+					if (info.isComplete()) {
+						completeCounts.addTo(runTaxId, 1);
+						if (bestRef) {
+							completeReferences.add(runTaxId);
+						}
+					}
 					for (int j = i; j < i + bestLen; j++) {
 						Entry e = run[j];
 						int keyEnd = GenomeKeyTrie.genomeKeyLength(e.accession, 0, e.length0);
@@ -413,6 +473,9 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 			}
 		};
 		processor.processCatalog(new StreamingFileResource(catalogGoal.getCatalogFile()));
+		completePerTaxId = completeCounts;
+		completeReferenceTaxIds = completeReferences;
+		referenceTaxIds = references;
 		set(complete);
 	}
 }
