@@ -327,6 +327,8 @@ public class GSProject extends Project {
         REPLACED_KEYS.put("posRatioFilter", "set minPosCountFilter to the ratio instead, a value below 1.");
         REPLACED_KEYS.put("svgKmerNodeIndentFactor", "use svgNodeIndentFactor.");
         REPLACED_KEYS.put("svgDistanceIndent", "use svgNodeIndentBasis=distance.");
+        REPLACED_KEYS.put("refseq.assemblyMetadataGap", "no longer used: which sequences make up an assembly is "
+                + "now read off NCBI's assembly reports instead of being matched by length.");
     }
 
     @Override

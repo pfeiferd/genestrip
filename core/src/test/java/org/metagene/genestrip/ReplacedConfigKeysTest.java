@@ -63,6 +63,7 @@ public class ReplacedConfigKeysTest {
 		assertRefused("posRatioFilter", "0.2", "minPosCountFilter");
 		assertRefused("svgKmerNodeIndentFactor", "100", "svgNodeIndentFactor");
 		assertRefused("svgDistanceIndent", "true", "svgNodeIndentBasis=distance");
+		assertRefused("refseq.assemblyMetadataGap", "100", "assembly reports");
 	}
 
 	/** The new names are taken. */

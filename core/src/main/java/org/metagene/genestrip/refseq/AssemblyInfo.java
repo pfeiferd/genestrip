@@ -24,6 +24,10 @@
  */
 package org.metagene.genestrip.refseq;
 
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyQuality;
 
 /**
@@ -41,6 +45,31 @@ import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyQuality;
  * complete needs the answer itself, and the same pass produces both.
  */
 public class AssemblyInfo {
+	/**
+	 * Complete and chromosome-level assemblies, the levels {@code genbank.fastaQualities} admits by
+	 * default.
+	 * <p>
+	 * A complete assembly is gapless by definition - of the summary's seventy-three thousand of them,
+	 * not one has a {@code genome_size} differing from its {@code genome_size_ungapped}. A
+	 * chromosome-level assembly falls about one per cent short of the complete genomes of its own
+	 * species, which is little enough to admit it. That one per cent is not what the two size columns
+	 * say: their ratio counts only the gaps the assembler declared, a median of 0.02 per cent against
+	 * the 1.18 per cent the same-species comparison implies, so the columns are not a completeness and
+	 * are not used as one here. A scaffold or contig assembly does not represent what it is missing at
+	 * all, which is why those are left out.
+	 */
+	public static final Set<AssemblyQuality> COMPLETE_OR_CHROMOSOME = Collections.unmodifiableSet(EnumSet.of(
+			AssemblyQuality.COMPLETE_LATEST, AssemblyQuality.COMPLETE, AssemblyQuality.CHROMOSOME_LATEST,
+			AssemblyQuality.CHROMOSOME));
+
+	/** Complete assemblies only, which are gapless by definition. */
+	public static final Set<AssemblyQuality> COMPLETE_ONLY = Collections
+			.unmodifiableSet(EnumSet.of(AssemblyQuality.COMPLETE_LATEST, AssemblyQuality.COMPLETE));
+
+	/** Chromosome-level assemblies, which usually carry gaps of about one per cent of the genome. */
+	public static final Set<AssemblyQuality> CHROMOSOME_LEVEL = Collections
+			.unmodifiableSet(EnumSet.of(AssemblyQuality.CHROMOSOME_LATEST, AssemblyQuality.CHROMOSOME));
+
 
 	private final byte[] key;
 
@@ -87,7 +116,7 @@ public class AssemblyInfo {
 	 * @return whether the assembly is complete
 	 */
 	public boolean isComplete() {
-		return AssemblySizeIndex.COMPLETE_ONLY.contains(level);
+		return COMPLETE_ONLY.contains(level);
 	}
 
 	/**
@@ -102,7 +131,7 @@ public class AssemblyInfo {
 	 * @return whether the assembly is chromosome-level
 	 */
 	public boolean isChromosome() {
-		return AssemblySizeIndex.CHROMOSOME_LEVEL.contains(level);
+		return CHROMOSOME_LEVEL.contains(level);
 	}
 
 	/**

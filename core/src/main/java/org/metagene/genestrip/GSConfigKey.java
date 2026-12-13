@@ -194,12 +194,12 @@ public enum GSConfigKey implements ConfigKey {
 			+ "accession is kept only where it belongs to an assembly of the required level, and everything belonging to a "
 			+ "draft is dropped; either such setting implies `refseq.assemblyAccessionsOnly` and is strictly stronger than "
 			+ "it, so the two need not be combined. "
-			+ "The accession catalog names sequences and carries no assembly accession, so an assembly is recognised by its "
-			+ "length instead: the catalog is ordered by taxon and, within a taxon, by accession, so a run of consecutive "
-			+ "accessions is summed and the sum looked up in NCBI's assembly summary by taxon and number of bases, within "
-			+ "`refseq.assemblyMetadataGap`. Every sequence of a matched assembly is then filed under one key, so that a "
+			+ "The accession catalog names sequences and carries no assembly accession, so which sequences make up an "
+			+ "assembly is read off NCBI's assembly report of that assembly, which the goal `assemblyreports` fetches once "
+			+ "and keeps in the common RefSeq directory. Every sequence of an assembly is then filed under one key, so that a "
 			+ "chromosome and its plasmids count as one genome against `maxGenomesPerTaxid` rather than as three. This costs "
-			+ "the assembly summary being read and one pass over the catalog; a build that leaves this `off` pays neither. "
+			+ "the assembly summary and the reports being read and one pass over the catalog; a build that leaves this "
+			+ "`off` pays none of it. An assembly whose report NCBI does not have counts as unknown, like a draft. "
 			+ "At `complete` only complete assemblies are admitted. A complete assembly is gapless by definition, and the "
 			+ "summary bears that out: in the release measured, not one of its 73,778 complete assemblies had a `genome_size` "
 			+ "differing from its `genome_size_ungapped`, so such an assembly's sequence is the organism's genome entire. "
@@ -253,33 +253,6 @@ public enum GSConfigKey implements ConfigKey {
 			+ "complete genomes only anyway. With `refseq.preferReference` the order is: the reference genome, then the "
 			+ "complete genomes, then the rest.")
 	PREFER_COMPLETE("refseq.preferComplete", new BooleanConfigParamInfo(false), GSGoalKey.FILL_DB),
-	/** How far a sum of sequence lengths may be from an assembly's recorded length and still match it. */
-	@MDDescription("How many bases a sum of sequence lengths taken from the accession catalog may differ from an "
-			+ "assembly's recorded length in NCBI's assembly summary and still be taken for that assembly. The catalog "
-			+ "names sequences and carries no assembly accession, so the two files are joined on the taxon and the number "
-			+ "of bases instead; a submitted total and the sum of the released sequences differ by a few bases often "
-			+ "enough that an exact match loses assemblies. Measured on release 236 over *E. coli*, "
-			+ "*K. pneumoniae*, *V. cholerae* and *P. aeruginosa*, an exact join locates 78.8 per cent of the complete "
-			+ "assemblies, a gap of 10 locates 79.8 per cent and a gap of 100 locates 84.0 per cent. Over the whole "
-			+ "release, all 80,669 complete assemblies, the figures are 89.7, 89.9 and 90.6 per cent. "
-			+ "A run of draft contigs, or the WGS master record that states a draft's total length, is matched only to "
-			+ "an assembly of its own WGS project: by length alone a draft meets a complete genome of its species within "
-			+ "the gap often enough that a wider gap seemed to find far more - the same measurement without that check "
-			+ "gave 97.0 per cent for the four species at a gap of 100 - when much of the gain was drafts taken for "
-			+ "complete genomes and complete genomes kept from being found by their own sequences. "
-			+ "These are shares of the assemblies *reachable*, i.e. of those whose taxon appears in the RefSeq categories "
-			+ "the database reads: a project asking for a bacterial genus never sees the viral, fungal and plant assemblies "
-			+ "the summary also lists, and counting those in the denominator understates the figure badly - for a "
-			+ "*Streptococcus* database only 64,594 of the summary's 82,211 complete and chromosome-level assemblies are "
-			+ "reachable at all. "
-			+ "Where several assemblies fall within the gap the nearest is taken, and an assembly already accounted for is "
-			+ "not taken a second time, so a wider gap finds more assemblies rather than the same ones repeatedly: between "
-			+ "a gap of 10 and one of 100 the share moves by about 4 points for the four species and by under 1 for the "
-			+ "release. What the remaining per cent are is "
-			+ "structural rather than a matter of tolerance - about 2 per cent are assemblies of more replicons than a run "
-			+ "may hold, and the rest are assemblies whose accessions are not consecutive in the catalog or which the "
-			+ "downloaded release does not contain.")
-	ASSEMBLY_METADATA_GAP("refseq.assemblyMetadataGap", new IntConfigParamInfo(0, Integer.MAX_VALUE, 100), GSGoalKey.ASSEMBLYMETA),
 	/** Threshold below which Genbank is consulted for additional genomes. */
 	@MDDescription("Determines whether Genestrip should try to lookup genomic fasta files from Genbank, "
 			+ "if the number of RefSeq **contigs** for a requested tax id, its descendants included, is below the given limit. "
@@ -1165,7 +1138,7 @@ public enum GSConfigKey implements ConfigKey {
 		/**
 		 * Only the assemblies NCBI marks as a reference genome, whatever their level: a taxon
 		 * without a marked assembly contributes no genomic sequence at all. A finished reference is
-		 * recognised through the length index, which here covers complete and chromosome-level
+		 * recognised through its assembly report, which here is read for complete and chromosome-level
 		 * assemblies, and a draft one through its WGS master's prefix, as for
 		 * {@link GSConfigKey#PREFER_REFERENCE}. RNA accessions pass unchanged, as under the other filters.
 		 */

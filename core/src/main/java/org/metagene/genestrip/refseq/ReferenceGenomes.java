@@ -42,10 +42,11 @@ import org.metagene.genestrip.io.BufferedLineReader;
  * -- of the 25,308 marked assemblies of one release only 27.1 per cent are complete -- so a
  * selection that wants the marked one has to recognise drafts as well.
  * <p>
- * Two things are needed for that, and they are found in different places. A complete assembly is
- * already matched to its sequences by {@link AssemblySizeIndex}, so {@link AssemblyInfo#isReference}
- * answers for it. A draft is not in that index, and the join by length would be unsound there
- * anyway; what the summary gives instead is its WGS master accession, whose letter prefix every
+ * Two things are needed for that, and they are found in different places. A complete or
+ * chromosome-level assembly is already tied to its sequences by its assembly report (see
+ * {@link AssemblyReports}), so {@link AssemblyInfo#isReference} answers for it. Drafts are not among
+ * the assemblies whose reports are read; what the summary gives for one instead is its WGS master
+ * accession, whose letter prefix every
  * contig of the assembly carries. RefSeq writes that prefix with {@code NZ_} in front of the
  * GenBank form the summary states -- the summary's {@code AEVD00000000.1} is the catalog's
  * {@code NZ_AEVD00000000.1} and its contigs are {@code NZ_AEVD01000001.1} and so on -- so the
@@ -54,12 +55,12 @@ import org.metagene.genestrip.io.BufferedLineReader;
  * 88 are found in the catalog this way, the one miss being a record the release does not carry.
  * <p>
  * This is deliberately not the accession-prefix join that was tried and withdrawn twice for
- * <em>locating assemblies</em>. It does not locate anything: the length-based index stays what
- * finds an assembly, and the prefix is used for the one question the index cannot answer, namely
- * whether a draft is the one its species is represented by.
+ * <em>locating assemblies</em>. It does not locate anything: the assembly reports are what tie an
+ * assembly to its sequences, and the prefix is used for the one question they are not read for,
+ * namely whether a draft is the one its species is represented by.
  */
 public class ReferenceGenomes {
-	/** Longest summary row taken; the same bound {@link AssemblySizeIndex} uses. */
+	/** Longest summary row taken. */
 	private static final int MAX_LINE_SIZE = 8192;
 
 	/** Taxa with a marked reference, by tax id and by species tax id, as the summary states both. */
@@ -191,7 +192,7 @@ public class ReferenceGenomes {
 	/**
 	 * Adds the genome key of a marked draft. The summary states the WGS master in its GenBank form
 	 * and the catalog carries the RefSeq one, so the key is cut from {@code NZ_} plus that form; a
-	 * row without a WGS master is a finished assembly and is left to the length index.
+	 * row without a WGS master is a finished assembly and is left to its assembly report.
 	 */
 	private void addKey(byte[] line, int start, int end) {
 		if (start < 0 || end <= start || equals(line, start, end, "na")) {

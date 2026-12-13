@@ -141,7 +141,7 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			// time - in a build that does not want it.
 			private final AccessionTrie<AssemblyInfo> completeGenomes = withAssemblyInfo ? assemblyMetaGoal.get() : null;
 			// The marked reference assemblies, read once here: which taxa have one, so that a place can
-			// be kept, and the genome keys of the marked drafts, which the length index cannot name.
+			// be kept, and the genome keys of the marked drafts, whose reports are not read.
 			private final ReferenceGenomes references = preferReference || referenceOnly || completeOrReference
 					? readReferences() : null;
 			// The limit nodes whose marked assembly has arrived. Until it has, one of their places is
@@ -303,7 +303,7 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			/**
 			 * Whether this limit node has a reference genome the filter admits, which is what a place is
 			 * kept for. Under a filter by level only a reference at an admitted level qualifies, which is
-			 * one the metadata index holds; a place kept for any other would stay empty for good. Every
+			 * one the assembly metadata files; a place kept for any other would stay empty for good. Every
 			 * other filter admits every reference.
 			 */
 			private boolean hasAdmittedReference(TaxIdNode limitNode) {
@@ -351,8 +351,8 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 
 			/**
 			 * Whether this accession's genome is the assembly its taxon is represented by. A finished
-			 * one is known from the length index, which has matched it to its sequences; a draft is not
-			 * in that index and is recognised by the WGS prefix its contigs carry.
+			 * one is known from the assembly metadata, which its report has tied to its sequences; a draft
+			 * is not filed there and is recognised by the WGS prefix its contigs carry.
 			 */
 			private boolean isReference(byte[] target, int accessionStart, int accessionEnd, AssemblyInfo info) {
 				return (info != null && info.isReference())
@@ -432,12 +432,12 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 	/**
 	 * Whether {@code refseq.genomesOnly=completeOrRef} keeps a genomic sequence: where it belongs to a
 	 * complete assembly, or to the assembly NCBI marks as a reference genome, whatever its level. The
-	 * metadata index of that setting also holds chromosome-level assemblies, so that a reference at
+	 * assembly metadata of that setting also files chromosome-level assemblies, so that a reference at
 	 * that level is found; a chromosome-level assembly that is not the reference is told apart here by
 	 * its level and stays out.
 	 *
-	 * @param info           the assembly the sequence belongs to according to the metadata index, or
-	 *                       {@code null} where it belongs to none the index holds
+	 * @param info           the assembly the sequence belongs to according to the assembly metadata, or
+	 *                       {@code null} where it belongs to none filed there
 	 * @param referenceDraft whether the sequence belongs to a draft marked as reference genome, which
 	 *                       the index cannot name
 	 * @return whether the sequence is kept

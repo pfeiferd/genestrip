@@ -474,14 +474,13 @@ under, so a chromosome and its plasmids answer with the same key and can be coun
 rather than three. `getLevel()` is the level NCBI records, with `isComplete()` and `isChromosome()` for
 the two questions usually asked of it.
 
-**A `null` answer does not mean the genome is incomplete.** It means no admitted assembly was matched,
-which happens in three quite different cases: the genome is a draft; its sequences summed to a length
-that met no assembly within `refseq.assemblyMetadataGap`, which is a few per cent of genomes; or the
-accession is not genomic at all. Code selecting genomes should read `null` as *not established as
+**A `null` answer does not mean the genome is incomplete.** It means the accession belongs to no
+assembly the goal files, which happens in three quite different cases: the genome is a draft; NCBI has
+no assembly report for its assembly, which is what ties an assembly to its sequences (see the goal
+`assemblyreports`); or the accession is not genomic at all. Code selecting genomes should read `null` as *not established as
 complete* rather than as *established as not complete* -- the first merely passes over a few genomes,
 while the second would take drafts for finished genomes.
 
-Which levels the goal can report depends on `refseq.genomesOnly`. Complete assemblies are always
-indexed, since that is the question asked even when nothing is being filtered; chromosome-level ones
-are reported only where that setting admits them, because indexing a level the build will not keep
-would let it win a lookup from the level the build does keep.
+Which levels the goal can report depends on `refseq.genomesOnly`. Complete assemblies always, since
+that is the question asked even when nothing is being filtered; chromosome-level ones only where that
+setting admits them or looks for reference genomes, which saves fetching their reports otherwise.

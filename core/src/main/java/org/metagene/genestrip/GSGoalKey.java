@@ -161,6 +161,14 @@ public enum GSGoalKey implements GoalKey {
 	/** Downloads Genbank's assembly catalog file. */
 	@MDDescription("Download Genbank's assembly catalog file.")
 	ASSEMBLYDOWNLOAD("assemblydownload", false, false),
+	/** Downloads NCBI's assembly report of every assembly the assembly metadata needs. */
+	@MDDescription("Download NCBI's assembly report of every RefSeq assembly `assemblymeta` needs: the complete ones, "
+			+ "and the chromosome-level ones too where `refseq.genomesOnly` admits that level or looks for reference "
+			+ "genomes, of the groups the project's RefSeq categories cover. A report lists the RefSeq accession of each "
+			+ "of the assembly's sequences, which is what ties a sequence to its assembly. The reports are kept in the "
+			+ "common RefSeq directory and shared by all projects; only those not there yet are fetched, so after the first "
+			+ "run a new release costs the reports of its new assemblies.")
+	ASSEMBLY_REPORTS("assemblyreports", false, false),
 	/** Determines the fasta files to be downloaded from Genbank. */
 	@MDDescription("Determine the fasta files to be downloaded from Genbank.")
 	FASTAGSENBANK("fastasgenbank"),

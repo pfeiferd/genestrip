@@ -272,11 +272,16 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
                 refSeqCatalogGoal, checkSumMapGoal, checkRefSeqRNumGoal);
         registerGoal(refSeqFnaFilesGoal);
 
-        // Made only when something asks for it, which is when refseq.genomesOnly is not off: it
-        // reads the assembly summary and walks the catalog, and a build that does not need it pays
-        // neither.
+        // Made only when something asks for it, which is when refseq.genomesOnly is not off or a
+        // preference orders the genome limit: it reads the assembly summary and the assembly reports,
+        // the latter fetched on first use, and walks the catalog. A build that does not need it pays
+        // for none of that.
+        AssemblyReportsDownloadGoal<P> assemblyReportsGoal = new AssemblyReportsDownloadGoal<P>(project,
+                GSGoalKey.ASSEMBLY_REPORTS, categoriesGoal, commonSetupGoal);
+        registerGoal(assemblyReportsGoal);
+
         AssemblyMetadataGoal<P> assemblyMetaGoal = new AssemblyMetadataGoal<P>(project, GSGoalKey.ASSEMBLYMETA, categoriesGoal,
-                refSeqCatalogGoal);
+                refSeqCatalogGoal, assemblyReportsGoal);
         registerGoal(assemblyMetaGoal);
 
         ObjectGoal<AccessionMap, P> accessionMapGoal = new AccessionMapGoal(project, GSGoalKey.ACCMAP, categoriesGoal, taxTreeGoal, taxNodesGoal,
