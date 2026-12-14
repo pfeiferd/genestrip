@@ -1,4 +1,4 @@
-[comment]: # (Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer)
+[comment]: # (Software: genestrip, module gdist. Public domain: CC0 1.0 Universal, see LICENSE.txt.)
 
 # Anchoring the genomes of a data node (draft)
 

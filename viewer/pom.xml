@@ -1,24 +1,9 @@
 <!--
- “Commons Clause” License Condition v1.0
-  
- The Software is provided to you by the Licensor under the License, 
- as defined below, subject to the following condition.
-  
- Without limiting other conditions in the License, the grant of rights under the License 
- will not include, and the License does not grant to you, the right to Sell the Software.
-  
- For purposes of the foregoing, “Sell” means practicing any or all of the rights granted 
- to you under the License to provide to third parties, for a fee or other consideration 
- (including without limitation fees for hosting or consulting/ support services related to 
- the Software), a product or service whose value derives, entirely or substantially, from the 
- functionality of the Software. Any license notice or attribution required by the License 
- must also include this Commons Clause License Condition notice.
-  
- Software: genestrip
-  
- License: Apache 2.0
-  
- Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) 
+ Software: genestrip, module viewer
+
+ To the extent possible under law, the author(s) have dedicated all copyright and related and
+ neighboring rights to this software to the public domain worldwide (CC0 1.0 Universal, see
+ LICENSE.txt in this module). This software is distributed without any warranty.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
@@ -34,8 +19,20 @@
 	<packaging>jar</packaging>
 	<version>4.0</version>
 	<name>genestrip-viewer</name>
+	<licenses>
+		<license>
+			<name>CC0 1.0 Universal</name>
+			<url>https://creativecommons.org/publicdomain/zero/1.0/legalcode</url>
+		</license>
+		<license>
+			<name>The Apache Software License, Version 2.0 subject to Commons Clause License Condition 1.0 (logo.svg only)</name>
+			<url>https://raw.githubusercontent.com/pfeiferd/genestrip/master/LICENSE.txt</url>
+		</license>
+	</licenses>
 	<properties>
-		<licensedir>${maven.multiModuleProjectDirectory}</licensedir>
+		<!-- The viewer is in the public domain (CC0), unlike the rest of Genestrip, except for logo.svg,
+		     see NOTICE.txt. -->
+		<licensedir>${project.basedir}</licensedir>
 	</properties>
 	<build>
 		<resources>
@@ -53,6 +50,7 @@
 				<directory>${licensedir}</directory>
 				<includes>
 					<include>LICENSE.txt</include>
+					<include>NOTICE.txt</include>
 				</includes>
 				<targetPath>META-INF</targetPath>
 			</resource>

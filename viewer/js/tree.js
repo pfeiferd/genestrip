@@ -1,4 +1,4 @@
-/* Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) */
+/* Software: genestrip, module viewer. Public domain: CC0 1.0 Universal, see LICENSE.txt. */
 // Builds the taxonomy of a CSV file from its columns "taxid" and "parent taxid". Files without "parent
 // taxid" are in tree order (pre-order), so there the parent of a row is the last row before it with a
 // lower "level".

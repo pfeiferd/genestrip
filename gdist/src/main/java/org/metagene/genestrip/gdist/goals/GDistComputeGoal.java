@@ -1,26 +1,12 @@
 /*
- * 
- * “Commons Clause” License Condition v1.0
- * 
- * The Software is provided to you by the Licensor under the License, 
- * as defined below, subject to the following condition.
- * 
- * Without limiting other conditions in the License, the grant of rights under the License 
- * will not include, and the License does not grant to you, the right to Sell the Software.
- * 
- * For purposes of the foregoing, “Sell” means practicing any or all of the rights granted 
- * to you under the License to provide to third parties, for a fee or other consideration 
- * (including without limitation fees for hosting or consulting/ support services related to 
- * the Software), a product or service whose value derives, entirely or substantially, from the 
- * functionality of the Software. Any license notice or attribution required by the License 
- * must also include this Commons Clause License Condition notice.
- * 
- * Software: genestrip
- * 
- * License: Apache 2.0
- * 
- * Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de)
- * 
+ * Software: genestrip, module gdist
+ *
+ * To the extent possible under law, the author(s) have dedicated all copyright and related and
+ * neighboring rights to this software to the public domain worldwide. This software is distributed
+ * without any warranty.
+ *
+ * You should have received a copy of the CC0 Public Domain Dedication along with this software
+ * (LICENSE.txt in the module). If not, see <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
 package org.metagene.genestrip.gdist.goals;
 
@@ -115,8 +101,9 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
      *
      * @param layoutGoal       the goal laying out the genomes for the positions; asked only if the
      *                         positions are computed in this pass
-     * @param assemblyMetaGoal the goal reading the assembly summary, asked only for the rows and only if
-     *                         the summary is there
+     * @param assemblyMetaGoal the goal providing the assemblies, asked only for the rows and only if a
+     *                         category holds genomes that are not one per taxon: there it tells the
+     *                         replicons of a complete assembly to be one genome
      * @param positionsFile    the database file whose positions are taken if it holds them: the
      *                         database's own, or for the FT database that of the database of Genestrip
      * @param fallbackGoal     for the FT database, the pass on the database of Genestrip, asked for the
@@ -142,6 +129,18 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
         this.fallbackGoal = fallbackGoal;
         positionsOn = project.booleanConfigValue(GDistConfigKey.GD_POSITIONS);
         rowsOn = project.booleanConfigValue(GDistConfigKey.GD_TOPIC_ROWS);
+    }
+
+    // Whether a row can be keyed by its assembly: only in a category whose genomes are not one per
+    // taxon, as there the replicons of a complete assembly have keys of their own. Elsewhere the taxon
+    // is the genome, and the assembly reports are not fetched.
+    private boolean isAssembliesNeeded() {
+        for (RefSeqCategory category : categoriesGoal.get()) {
+            if (!category.isOneGenomePerTaxon()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The rows read the contigs as the update does.
@@ -192,8 +191,7 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
                 positions = new GDistPositions(intConfigValue(GDistConfigKey.GD_BINS), kMerSortedArray.getEntries());
             }
             if (rowsOn) {
-                File summary = assemblyMetaGoal.getSummaryFile();
-                assemblies = summary.exists() ? assemblyMetaGoal.get() : null;
+                assemblies = isAssembliesNeeded() ? assemblyMetaGoal.get() : null;
                 updateScope = (GSConfigKey.UpdateScope) configValue(GSConfigKey.UPDATE_SCOPE);
                 TaxNodeSelection selection = taxNodesGoal.get();
                 selectedTaxNodes = selection.getSelected();

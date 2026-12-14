@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +48,9 @@ import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AssemblyReports;
 import org.metagene.genestrip.refseq.RefSeqCategory;
+import org.metagene.genestrip.tax.TaxNodeSelection;
+import org.metagene.genestrip.tax.TaxTree;
+import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 
 import me.tongfei.progressbar.ProgressBar;
 
@@ -54,6 +58,13 @@ import me.tongfei.progressbar.ProgressBar;
  * Downloads NCBI's assembly report of every assembly {@link AssemblyMetadataGoal} needs, see
  * {@link AssemblyReports}. The reports are kept in the common RefSeq directory and shared by all
  * projects, and only the ones not there yet are fetched.
+ * <p>
+ * Needed are the assemblies of the project's taxa only: a project of one genus does not fetch the
+ * reports of every complete bacterial genome. An assembly is wanted if its tax id in the summary, or
+ * one of its ancestors, is selected and it is not excluded. One whose tax id the taxonomy does not know
+ * is wanted as well: the summary may be newer than the taxonomy, and a report too many costs a few
+ * kilobytes, while one too few loses the assembly. A reader of genomes beyond the project's taxa -
+ * the topic rows of gdist, which read what the update reads - has the goal made for all taxa instead.
  * <p>
  * There are tens of thousands of them, each a few kilobytes, so they are fetched over HTTP several at a
  * time rather than one after the other. A report NCBI does not have is stored as
@@ -68,6 +79,9 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	private static final int PARALLEL_DOWNLOADS = 6;
 
 	private final ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal;
+	private final ObjectGoal<TaxTree, P> taxTreeGoal;
+	private final ObjectGoal<TaxNodeSelection, P> taxNodesGoal;
+	private final boolean allTaxa;
 	private final RefSeqAssemblySummaryGoal<P> summaryGoal;
 	private List<File> files;
 	private Map<String, String> fileToDir;
@@ -78,14 +92,21 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	 * @param project        the project
 	 * @param key            the key under which this goal is registered
 	 * @param categoriesGoal the goal providing the RefSeq categories, which decide the summary groups
+	 * @param taxTreeGoal    the goal providing the taxonomy, to place the summary's tax ids
+	 * @param taxNodesGoal   the goal providing the project's taxa, whose assemblies are the ones wanted
+	 * @param allTaxa        whether the assemblies of all taxa are wanted instead
 	 * @param summaryGoal    the goal providing the assembly summary of the installed release
 	 * @param deps           further goals this goal depends on
 	 */
 	@SafeVarargs
 	public AssemblyReportsDownloadGoal(P project, GoalKey key, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+			ObjectGoal<TaxTree, P> taxTreeGoal, ObjectGoal<TaxNodeSelection, P> taxNodesGoal, boolean allTaxa,
 			RefSeqAssemblySummaryGoal<P> summaryGoal, Goal<P>... deps) {
-		super(project, key, append(deps, categoriesGoal, summaryGoal));
+		super(project, key, append(deps, categoriesGoal, taxTreeGoal, taxNodesGoal, summaryGoal));
 		this.categoriesGoal = categoriesGoal;
+		this.taxTreeGoal = taxTreeGoal;
+		this.taxNodesGoal = taxNodesGoal;
+		this.allTaxa = allTaxa;
 		this.summaryGoal = summaryGoal;
 	}
 
@@ -111,21 +132,69 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 
 	/**
 	 * Returns the summary rows a report is wanted for: the levels {@code refseq.genomesOnly} needs, of the
-	 * groups the project's categories cover.
+	 * groups the project's categories cover, of the project's taxa unless all taxa are wanted.
 	 *
 	 * @return the rows
 	 */
 	public List<AssemblyReports.Entry> getEntries() {
 		summaryGoal.make();
 		File summary = summaryGoal.getFile();
+		List<AssemblyReports.Entry> entries;
 		try {
-			return AssemblyReports.readSummary(summary,
+			entries = AssemblyReports.readSummary(summary,
 					AssemblyMetadataGoal.admittedLevels(
 							(GSConfigKey.GenomesOnly) configValue(GSConfigKey.GENOMES_ONLY)),
 					AssemblyReports.summaryGroups(categoriesGoal.get()));
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
+		if (allTaxa) {
+			return entries;
+		}
+		TaxNodeSelection selection = taxNodesGoal.get();
+		if (selection.getSelected().isEmpty()) {
+			return entries;
+		}
+		// Compared by tax id: the tree may have been read again since the selection was made, and its
+		// nodes are then not the selection's.
+		Set<String> selected = taxIds(selection.getSelected());
+		Set<String> excluded = taxIds(selection.getExcluded());
+		TaxTree taxTree = taxTreeGoal.get();
+		List<AssemblyReports.Entry> wanted = new ArrayList<>();
+		for (AssemblyReports.Entry entry : entries) {
+			if (isWanted(taxTree.getNodeByTaxId(Integer.toString(entry.getTaxId())), selected, excluded)) {
+				wanted.add(entry);
+			}
+		}
+		if (getLogger().isInfoEnabled()) {
+			getLogger().info("Assemblies of the project's taxa: " + wanted.size() + " of " + entries.size());
+		}
+		return wanted;
+	}
+
+	private static Set<String> taxIds(Set<TaxIdNode> nodes) {
+		Set<String> ids = new HashSet<>();
+		for (TaxIdNode node : nodes) {
+			ids.add(node.getTaxId());
+		}
+		return ids;
+	}
+
+	// Whether the assembly of a taxon is one of the project's: the taxon or an ancestor is selected and
+	// it is not excluded. A tax id the taxonomy does not know is kept, see the class comment.
+	private static boolean isWanted(TaxIdNode node, Set<String> selected, Set<String> excluded) {
+		if (node == null) {
+			return true;
+		}
+		if (excluded.contains(node.getTaxId())) {
+			return false;
+		}
+		for (TaxIdNode n = node; n != null; n = n.getParent()) {
+			if (selected.contains(n.getTaxId())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override

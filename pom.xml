@@ -34,6 +34,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javapackager.jdkPath>C:/java/jdk-25</javapackager.jdkPath>
         <main.class>org.metagene.genestrip.Main</main.class>
+        <!-- The header spotless checks; a module under another license names its own. -->
+        <license.header>${maven.multiModuleProjectDirectory}/license-header</license.header>
     </properties>
 
     <name>genestrip</name>
@@ -317,7 +319,7 @@
                                     <include>**/src/test/java/**/*.java</include>
                                 </includes>
                                 <licenseHeader>
-                                    <file>${maven.multiModuleProjectDirectory}/license-header</file>
+                                    <file>${license.header}</file>
                                 </licenseHeader>
                             </java>
                         </configuration>

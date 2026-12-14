@@ -1,4 +1,4 @@
-/* Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) */
+/* Software: genestrip, module viewer. Public domain: CC0 1.0 Universal, see LICENSE.txt. */
 // The histograms of gdmatch, the reads per part of a genome: coarsening, a small chart for a table cell
 // and a large one shown on mouse-over.
 

@@ -1,0 +1,8 @@
+Genestrip viewer
+
+The viewer is in the public domain: its authors have dedicated it to the public domain under
+CC0 1.0 Universal, see LICENSE.txt.
+
+One file is excepted: logo.svg, the Genestrip logo (as in gweb-ui/src/main/webapp/logo.svg). It stays
+under Genestrip's license, the Apache License 2.0 subject to the "Commons Clause" License Condition
+v1.0, Licensor: Daniel Pfeifer (https://github.com/pfeiferd/genestrip/blob/master/LICENSE.txt).

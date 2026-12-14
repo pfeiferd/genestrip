@@ -1,4 +1,4 @@
-/* Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) */
+/* Software: genestrip, module viewer. Public domain: CC0 1.0 Universal, see LICENSE.txt. */
 // Reads the CSV files of Genestrip's match and ftmatch goals: ';'-separated, one header line, each line
 // ending in ';'. The columns are taken from the header, so files of any Genestrip version can be read.
 

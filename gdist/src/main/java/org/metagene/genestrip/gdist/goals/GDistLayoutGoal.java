@@ -1,26 +1,12 @@
 /*
- * 
- * “Commons Clause” License Condition v1.0
- * 
- * The Software is provided to you by the Licensor under the License, 
- * as defined below, subject to the following condition.
- * 
- * Without limiting other conditions in the License, the grant of rights under the License 
- * will not include, and the License does not grant to you, the right to Sell the Software.
- * 
- * For purposes of the foregoing, “Sell” means practicing any or all of the rights granted 
- * to you under the License to provide to third parties, for a fee or other consideration 
- * (including without limitation fees for hosting or consulting/ support services related to 
- * the Software), a product or service whose value derives, entirely or substantially, from the 
- * functionality of the Software. Any license notice or attribution required by the License 
- * must also include this Commons Clause License Condition notice.
- * 
- * Software: genestrip
- * 
- * License: Apache 2.0
- * 
- * Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de)
- * 
+ * Software: genestrip, module gdist
+ *
+ * To the extent possible under law, the author(s) have dedicated all copyright and related and
+ * neighboring rights to this software to the public domain worldwide. This software is distributed
+ * without any warranty.
+ *
+ * You should have received a copy of the CC0 Public Domain Dedication along with this software
+ * (LICENSE.txt in the module). If not, see <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
 package org.metagene.genestrip.gdist.goals;
 
@@ -61,9 +47,9 @@ import java.util.Set;
  * <p>
  * Which genome is a reference is read off RefSeq's assembly summary, as for
  * {@code refseq.preferReference}: a complete assembly through {@link AssemblyInfo#isReference()},
- * a draft through its WGS prefix ({@link ReferenceGenomes}). Where the summary of the installed release
- * has not been fetched (goal {@code assemblysummary}), no genome is known as a reference and the longest
- * is taken. A complete assembly is also
+ * a draft through its WGS prefix ({@link ReferenceGenomes}); the summary of the installed release and
+ * the assembly reports of the project's assemblies are fetched for it where they are not there yet
+ * (goals {@code assemblysummary} and {@code assemblyreports}). A complete assembly is also
  * taken as one genome, its chromosomes and plasmids together; otherwise a genome is what the genome key
  * of {@link GenomeKeyTrie} groups.
  * <p>
@@ -88,7 +74,7 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
     }
 
     private final AssemblyMetadataGoal<P> assemblyMetaGoal;
-    // Read before the pass, null where the assembly summary is missing.
+    // Read before the pass.
     private AccessionTrie<AssemblyInfo> assemblies;
     private ReferenceGenomes references;
 
@@ -202,16 +188,8 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
     }
 
     private void readReferences() throws IOException {
-        File summary = assemblyMetaGoal.getSummaryFile();
-        if (summary.exists()) {
-            assemblies = assemblyMetaGoal.get();
-            references = new ReferenceGenomes(summary);
-        } else if (getLogger().isWarnEnabled()) {
-            getLogger().warn("No assembly summary " + summary + ": no genome is known as a reference genome, "
-                    + "every species is laid out by its longest genome, and the replicons of a complete assembly "
-                    + "- its chromosomes and plasmids - count as genomes of their own, so only the longest of "
-                    + "them is laid out.");
-        }
+        assemblies = assemblyMetaGoal.get();
+        references = new ReferenceGenomes(assemblyMetaGoal.getSummaryFile());
     }
 
     // Groups the contigs by genome, keeps per node the distribution is measured at one genome - the

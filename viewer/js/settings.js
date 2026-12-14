@@ -1,4 +1,4 @@
-/* Software: genestrip, License: Apache 2.0 subject to “Commons Clause” License Condition v1.0, Licensor: Daniel Pfeifer (daniel.pfeifer@progotec.de) */
+/* Software: genestrip, module viewer. Public domain: CC0 1.0 Universal, see LICENSE.txt. */
 // Keeps the settings of the viewer in a cookie. Browsers that take no cookies for pages opened as a
 // local file (file://), such as Chrome, get them in the local storage instead.
 

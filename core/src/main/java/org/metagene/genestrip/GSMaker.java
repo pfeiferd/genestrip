@@ -283,7 +283,8 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         registerGoal(assemblySummaryGoal);
 
         AssemblyReportsDownloadGoal<P> assemblyReportsGoal = new AssemblyReportsDownloadGoal<P>(project,
-                GSGoalKey.ASSEMBLY_REPORTS, categoriesGoal, assemblySummaryGoal, commonSetupGoal);
+                GSGoalKey.ASSEMBLY_REPORTS, categoriesGoal, taxTreeGoal, taxNodesGoal, isAssemblyReportsForAllTaxa(),
+                assemblySummaryGoal, commonSetupGoal);
         registerGoal(assemblyReportsGoal);
 
         AssemblyMetadataGoal<P> assemblyMetaGoal = new AssemblyMetadataGoal<P>(project, GSGoalKey.ASSEMBLYMETA, categoriesGoal,
@@ -504,6 +505,18 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
         Goal<P> fastq2fastaGoal = new Fasta2FastqGoal(project, GSGoalKey.FASTA2FASTQ, fastaMapTransfGoal, projectSetupGoal, fastaDownloadsGoal);
         registerGoal(fastq2fastaGoal);
+    }
+
+    /**
+     * Returns whether the assembly reports of all taxa are wanted rather than those of the project's
+     * taxa (goal {@code assemblyreports}). Genestrip itself reads assemblies only of the taxa it fills
+     * the database with; a maker whose goals read genomes beyond them says so here. It is called while
+     * the goals are created.
+     *
+     * @return {@code false} here
+     */
+    protected boolean isAssemblyReportsForAllTaxa() {
+        return false;
     }
 
     /**
