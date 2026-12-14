@@ -82,7 +82,7 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	private final ObjectGoal<TaxTree, P> taxTreeGoal;
 	private final ObjectGoal<TaxNodeSelection, P> taxNodesGoal;
 	private final boolean allTaxa;
-	private final RefSeqAssemblySummaryGoal<P> summaryGoal;
+	private final RefSeqRNumDownloadGoal<P> releaseGoal;
 	private List<File> files;
 	private Map<String, String> fileToDir;
 
@@ -95,19 +95,19 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	 * @param taxTreeGoal    the goal providing the taxonomy, to place the summary's tax ids
 	 * @param taxNodesGoal   the goal providing the project's taxa, whose assemblies are the ones wanted
 	 * @param allTaxa        whether the assemblies of all taxa are wanted instead
-	 * @param summaryGoal    the goal providing the assembly summary of the installed release
+	 * @param releaseGoal    the goal providing the installed release and its assembly summary
 	 * @param deps           further goals this goal depends on
 	 */
 	@SafeVarargs
 	public AssemblyReportsDownloadGoal(P project, GoalKey key, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 			ObjectGoal<TaxTree, P> taxTreeGoal, ObjectGoal<TaxNodeSelection, P> taxNodesGoal, boolean allTaxa,
-			RefSeqAssemblySummaryGoal<P> summaryGoal, Goal<P>... deps) {
-		super(project, key, append(deps, categoriesGoal, taxTreeGoal, taxNodesGoal, summaryGoal));
+			RefSeqRNumDownloadGoal<P> releaseGoal, Goal<P>... deps) {
+		super(project, key, append(deps, categoriesGoal, taxTreeGoal, taxNodesGoal, releaseGoal));
 		this.categoriesGoal = categoriesGoal;
 		this.taxTreeGoal = taxTreeGoal;
 		this.taxNodesGoal = taxNodesGoal;
 		this.allTaxa = allTaxa;
-		this.summaryGoal = summaryGoal;
+		this.releaseGoal = releaseGoal;
 	}
 
 	/**
@@ -117,7 +117,7 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	 * @return the summary file
 	 */
 	public File getSummaryFile() {
-		return summaryGoal.getFile();
+		return releaseGoal.getAssemblySummaryFile();
 	}
 
 	/**
@@ -137,8 +137,8 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	 * @return the rows
 	 */
 	public List<AssemblyReports.Entry> getEntries() {
-		summaryGoal.make();
-		File summary = summaryGoal.getFile();
+		releaseGoal.make();
+		File summary = releaseGoal.getAssemblySummaryFile();
 		List<AssemblyReports.Entry> entries;
 		try {
 			entries = AssemblyReports.readSummary(summary,

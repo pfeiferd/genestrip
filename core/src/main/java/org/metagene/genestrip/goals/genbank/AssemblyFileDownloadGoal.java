@@ -36,7 +36,7 @@ import org.metagene.genestrip.make.GoalKey;
 
 /**
  * Downloads GenBank's assembly summary file into the project's common genbank directory. RefSeq's is
- * fetched per release by {@link org.metagene.genestrip.goals.refseq.RefSeqAssemblySummaryGoal}.
+ * fetched per release by {@link org.metagene.genestrip.goals.refseq.RefSeqRNumDownloadGoal}, with the release number.
  *
  * @param <P> the project type
  */
@@ -58,8 +58,8 @@ public class AssemblyFileDownloadGoal<P extends GSProject> extends GSFileDownloa
 	@SafeVarargs
 	public AssemblyFileDownloadGoal(P project, GoalKey key, Goal<P>... deps) {
 		super(project, key, deps);
-		// Genbank's summary only. RefSeq's is fetched per release by RefSeqAssemblySummaryGoal, which is
-		// the one place that knows where it lies.
+		// Genbank's summary only. RefSeq's is fetched with the release number by RefSeqRNumDownloadGoal,
+		// which is the one place that knows where it lies.
 		files = Collections.singletonList(
 				new File(project.getCommon().getGenbankDir(), AssemblySummaryReader.ASSEMLY_SUM_GENBANK));
 	}

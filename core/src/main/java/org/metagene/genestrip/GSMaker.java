@@ -207,7 +207,8 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
         // General stuff from RefSeq
 
-        FileGoal<P> releaseNumberGoal = new RefSeqRNumDownloadGoal(project, GSGoalKey.REFSEQRELEASE, commonSetupGoal);
+        RefSeqRNumDownloadGoal<P> releaseNumberGoal = new RefSeqRNumDownloadGoal<P>(project, GSGoalKey.REFSEQRELEASE,
+                commonSetupGoal);
         registerGoal(releaseNumberGoal);
 
 
@@ -273,18 +274,12 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         registerGoal(refSeqFnaFilesGoal);
 
         // Made only when something asks for it, which is when refseq.genomesOnly is not off or a
-        // preference orders the genome limit: it reads the assembly summary and the assembly reports,
-        // the latter fetched on first use, and walks the catalog. A build that does not need it pays
-        // for none of that.
-        // RefSeq's assembly summary, stored under the installed release so that a new release brings a
-        // new one, as it brings a new catalog.
-        RefSeqAssemblySummaryGoal<P> assemblySummaryGoal = new RefSeqAssemblySummaryGoal<P>(project,
-                GSGoalKey.ASSEMBLY_SUMMARY, releaseNumberGoal, commonSetupGoal);
-        registerGoal(assemblySummaryGoal);
-
+        // preference orders the genome limit: it reads the assembly summary, fetched with the release
+        // number, and the assembly reports, fetched on first use, and walks the catalog. A build that
+        // does not need it fetches no report.
         AssemblyReportsDownloadGoal<P> assemblyReportsGoal = new AssemblyReportsDownloadGoal<P>(project,
                 GSGoalKey.ASSEMBLY_REPORTS, categoriesGoal, taxTreeGoal, taxNodesGoal, isAssemblyReportsForAllTaxa(),
-                assemblySummaryGoal, commonSetupGoal);
+                releaseNumberGoal, commonSetupGoal);
         registerGoal(assemblyReportsGoal);
 
         AssemblyMetadataGoal<P> assemblyMetaGoal = new AssemblyMetadataGoal<P>(project, GSGoalKey.ASSEMBLYMETA, categoriesGoal,

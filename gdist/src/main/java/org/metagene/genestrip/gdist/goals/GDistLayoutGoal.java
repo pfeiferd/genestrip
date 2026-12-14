@@ -49,7 +49,7 @@ import java.util.Set;
  * {@code refseq.preferReference}: a complete assembly through {@link AssemblyInfo#isReference()},
  * a draft through its WGS prefix ({@link ReferenceGenomes}); the summary of the installed release and
  * the assembly reports of the project's assemblies are fetched for it where they are not there yet
- * (goals {@code assemblysummary} and {@code assemblyreports}). A complete assembly is also
+ * (goals {@code refseqrelease} and {@code assemblyreports}). A complete assembly is also
  * taken as one genome, its chromosomes and plasmids together; otherwise a genome is what the genome key
  * of {@link GenomeKeyTrie} groups.
  * <p>

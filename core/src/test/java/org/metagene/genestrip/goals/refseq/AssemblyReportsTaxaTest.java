@@ -29,7 +29,7 @@ import static org.junit.Assert.assertEquals;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -41,7 +41,6 @@ import org.metagene.genestrip.GSCommon;
 import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSMaker;
 import org.metagene.genestrip.GSProject;
-import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AssemblyReports;
 import org.metagene.genestrip.refseq.RefSeqCategory;
@@ -84,18 +83,25 @@ public class AssemblyReportsTaxaTest {
 				.concat("\n").getBytes());
 		GSProject project = new GSProject(new GSCommon(APITest.getBaseDir()), "human_virus", true);
 		GSMaker<GSProject> maker = new GSMaker<>(project);
-		FileGoal<GSProject> releaseNumberGoal = (FileGoal<GSProject>) maker.getGoal(GSGoalKey.REFSEQRELEASE);
-		RefSeqAssemblySummaryGoal<GSProject> summaryGoal = new RefSeqAssemblySummaryGoal<GSProject>(project,
-				GSGoalKey.ASSEMBLY_SUMMARY, releaseNumberGoal) {
+		File releaseNumber = tmp.newFile("RELEASE_NUMBER" + allTaxa);
+		Files.write(releaseNumber.toPath(), "236\n".getBytes());
+		// Both files there, so that making the goal fetches nothing.
+		RefSeqRNumDownloadGoal<GSProject> releaseGoal = new RefSeqRNumDownloadGoal<GSProject>(project,
+				GSGoalKey.REFSEQRELEASE) {
+			@Override
+			public File getAssemblySummaryFile() {
+				return summary;
+			}
+
 			@Override
 			public List<File> getFiles() {
-				return Collections.singletonList(summary);
+				return Arrays.asList(releaseNumber, summary);
 			}
 		};
 		AssemblyReportsDownloadGoal<GSProject> goal = new AssemblyReportsDownloadGoal<>(project,
 				GSGoalKey.ASSEMBLY_REPORTS, (ObjectGoal<Set<RefSeqCategory>, GSProject>) maker.getGoal(GSGoalKey.CATEGORIES),
 				(ObjectGoal<TaxTree, GSProject>) maker.getGoal(GSGoalKey.TAXTREE),
-				(ObjectGoal<TaxNodeSelection, GSProject>) maker.getGoal(GSGoalKey.TAXNODES), allTaxa, summaryGoal);
+				(ObjectGoal<TaxNodeSelection, GSProject>) maker.getGoal(GSGoalKey.TAXNODES), allTaxa, releaseGoal);
 		List<Integer> taxIds = new ArrayList<>();
 		for (AssemblyReports.Entry e : goal.getEntries()) {
 			taxIds.add(e.getTaxId());
