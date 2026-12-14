@@ -161,6 +161,12 @@ public enum GSGoalKey implements GoalKey {
 	/** Downloads Genbank's assembly catalog file. */
 	@MDDescription("Download Genbank's assembly catalog file.")
 	ASSEMBLYDOWNLOAD("assemblydownload", false, false),
+	/** Downloads RefSeq's assembly summary for the installed release. */
+	@MDDescription("Download RefSeq's assembly summary `assembly_summary_refseq.txt` for the installed release. NCBI keeps "
+			+ "only one summary, overwritten as assemblies are added, renamed and withdrawn, and does not version it. It is "
+			+ "therefore stored under the release it was fetched with, `refseq/release<n>/`, the way the catalog carries the "
+			+ "release in its name, so that a new release brings a new summary and the two stay in step.")
+	ASSEMBLY_SUMMARY("assemblysummary", false, false),
 	/** Downloads NCBI's assembly report of every assembly the assembly metadata needs. */
 	@MDDescription("Download NCBI's assembly report of every RefSeq assembly `assemblymeta` needs: the complete ones, "
 			+ "and the chromosome-level ones too where `refseq.genomesOnly` admits that level or looks for reference "

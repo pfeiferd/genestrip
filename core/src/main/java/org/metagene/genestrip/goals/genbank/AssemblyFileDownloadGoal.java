@@ -25,7 +25,7 @@
 package org.metagene.genestrip.goals.genbank;
 
 import java.io.File;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.metagene.genestrip.GSProject;
@@ -35,8 +35,8 @@ import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 
 /**
- * Downloads the GenBank and RefSeq assembly summary files into the project's common genbank and refseq
- * directories.
+ * Downloads GenBank's assembly summary file into the project's common genbank directory. RefSeq's is
+ * fetched per release by {@link org.metagene.genestrip.goals.refseq.RefSeqAssemblySummaryGoal}.
  *
  * @param <P> the project type
  */
@@ -58,9 +58,10 @@ public class AssemblyFileDownloadGoal<P extends GSProject> extends GSFileDownloa
 	@SafeVarargs
 	public AssemblyFileDownloadGoal(P project, GoalKey key, Goal<P>... deps) {
 		super(project, key, deps);
-		files = Arrays.asList(
-				new File(project.getCommon().getGenbankDir(), AssemblySummaryReader.ASSEMLY_SUM_GENBANK),
-				new File(project.getCommon().getRefSeqDir(), AssemblySummaryReader.ASSEMLY_SUM_REFSEQ));
+		// Genbank's summary only. RefSeq's is fetched per release by RefSeqAssemblySummaryGoal, which is
+		// the one place that knows where it lies.
+		files = Collections.singletonList(
+				new File(project.getCommon().getGenbankDir(), AssemblySummaryReader.ASSEMLY_SUM_GENBANK));
 	}
 
 	@Override
@@ -70,6 +71,6 @@ public class AssemblyFileDownloadGoal<P extends GSProject> extends GSFileDownloa
 
 	@Override
 	protected String getFTPDir(File file) {
-		return file.getName().endsWith(AssemblySummaryReader.ASSEMLY_SUM_GENBANK) ? FTP_DIR_GENBANK : FTP_DIR_REFSEQ;
+		return FTP_DIR_GENBANK;
 	}
 }

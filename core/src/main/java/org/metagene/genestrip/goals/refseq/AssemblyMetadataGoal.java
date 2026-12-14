@@ -122,6 +122,17 @@ public class AssemblyMetadataGoal<P extends GSProject> extends ObjectGoal<Access
 	}
 
 	/**
+	 * Returns the assembly summary of the installed release, the one the goal reads. It is only there
+	 * once the goal's dependencies are made, so a caller that merely wants to know whether there is one
+	 * can test it without having anything fetched.
+	 *
+	 * @return the summary file
+	 */
+	public File getSummaryFile() {
+		return reportsGoal.getSummaryFile();
+	}
+
+	/**
 	 * Returns what is known about the assembly the given accession belongs to, or {@code null} where
 	 * it belongs to none the goal files. The goal is made if it has not been already, so this may be
 	 * called without calling {@link #get()} first.

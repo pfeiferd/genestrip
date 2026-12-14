@@ -21,7 +21,9 @@ Changes since version 3.0.
   before the rest. The new goal `assemblymeta` is what all of this rests on: it ties each sequence of
   the release to its assembly and to that assembly's level, reading which sequences make up an
   assembly off NCBI's assembly reports, which the new goal `assemblyreports` fetches once into the
-  common RefSeq directory.
+  common RefSeq directory. RefSeq's assembly summary, which NCBI does not version, is fetched by the new
+  goal `assemblysummary` and stored under the installed release, `refseq/release<n>/`, so that a new
+  release brings a new summary, as it brings a new catalog.
 * **`refseq.updateScope` states which contigs of the RefSeq release the lowest common ancestor
   update takes into account**, with the values `all`, `ownTaxaOnly`, `otherTaxaOnly` and
   `allButExcluded`. It restricts the release alone: the fasta files a project supplies itself always

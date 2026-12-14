@@ -276,8 +276,14 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         // preference orders the genome limit: it reads the assembly summary and the assembly reports,
         // the latter fetched on first use, and walks the catalog. A build that does not need it pays
         // for none of that.
+        // RefSeq's assembly summary, stored under the installed release so that a new release brings a
+        // new one, as it brings a new catalog.
+        RefSeqAssemblySummaryGoal<P> assemblySummaryGoal = new RefSeqAssemblySummaryGoal<P>(project,
+                GSGoalKey.ASSEMBLY_SUMMARY, releaseNumberGoal, commonSetupGoal);
+        registerGoal(assemblySummaryGoal);
+
         AssemblyReportsDownloadGoal<P> assemblyReportsGoal = new AssemblyReportsDownloadGoal<P>(project,
-                GSGoalKey.ASSEMBLY_REPORTS, categoriesGoal, commonSetupGoal);
+                GSGoalKey.ASSEMBLY_REPORTS, categoriesGoal, assemblySummaryGoal, commonSetupGoal);
         registerGoal(assemblyReportsGoal);
 
         AssemblyMetadataGoal<P> assemblyMetaGoal = new AssemblyMetadataGoal<P>(project, GSGoalKey.ASSEMBLYMETA, categoriesGoal,

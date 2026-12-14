@@ -24,6 +24,7 @@
  */
 package org.metagene.genestrip.gdist;
 
+import org.metagene.genestrip.goals.refseq.AssemblyMetadataGoal;
 import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.GSGoalKey;
@@ -44,8 +45,6 @@ import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.MatchingResult;
 import org.metagene.genestrip.refseq.AccessionMap;
-import org.metagene.genestrip.refseq.AccessionTrie;
-import org.metagene.genestrip.refseq.AssemblyInfo;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.TaxNodeSelection;
@@ -86,7 +85,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         // The positions are determined on the database of Genestrip. The tax tree goal is only there so
         // that the tree is not dropped too early, as with the quality goals of FT.
         // The assembly metadata tells which genome of a data node is its reference genome.
-        ObjectGoal<AccessionTrie<AssemblyInfo>, P> assemblyMetaGoal = (ObjectGoal<AccessionTrie<AssemblyInfo>, P>) getGoal(GSGoalKey.ASSEMBLYMETA);
+        AssemblyMetadataGoal<P> assemblyMetaGoal = (AssemblyMetadataGoal<P>) getGoal(GSGoalKey.ASSEMBLYMETA);
         GDistLayoutGoal<P> layoutGoal = new GDistLayoutGoal<>(project, GDistGoalKey.GD_LAYOUT,
                 getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
                 accessionMapGoal, loadDBGoal, assemblyMetaGoal, taxTreeGoal);

@@ -24,9 +24,9 @@
  */
 package org.metagene.genestrip.gdist.goals;
 
+import org.metagene.genestrip.goals.refseq.AssemblyMetadataGoal;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.finertree.FTProject;
-import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.gdist.store.GDistLayout;
 import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
@@ -61,8 +61,9 @@ import java.util.Set;
  * <p>
  * Which genome is a reference is read off RefSeq's assembly summary, as for
  * {@code refseq.preferReference}: a complete assembly through {@link AssemblyInfo#isReference()},
- * a draft through its WGS prefix ({@link ReferenceGenomes}). Where the summary is not in the RefSeq
- * directory, no genome is known as a reference and the longest is taken. A complete assembly is also
+ * a draft through its WGS prefix ({@link ReferenceGenomes}). Where the summary of the installed release
+ * has not been fetched (goal {@code assemblysummary}), no genome is known as a reference and the longest
+ * is taken. A complete assembly is also
  * taken as one genome, its chromosomes and plasmids together; otherwise a genome is what the genome key
  * of {@link GenomeKeyTrie} groups.
  * <p>
@@ -80,13 +81,13 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
                            ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                            ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                            ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
-                           ObjectGoal<AccessionTrie<AssemblyInfo>, P> assemblyMetaGoal, Goal<P>... deps) {
+                           AssemblyMetadataGoal<P> assemblyMetaGoal, Goal<P>... deps) {
         super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, accessionMapGoal,
                 storeGoal, Goal.append(deps, assemblyMetaGoal));
         this.assemblyMetaGoal = assemblyMetaGoal;
     }
 
-    private final ObjectGoal<AccessionTrie<AssemblyInfo>, P> assemblyMetaGoal;
+    private final AssemblyMetadataGoal<P> assemblyMetaGoal;
     // Read before the pass, null where the assembly summary is missing.
     private AccessionTrie<AssemblyInfo> assemblies;
     private ReferenceGenomes references;
@@ -201,7 +202,7 @@ public class GDistLayoutGoal<P extends FTProject> extends AbstractGDistGoal<GDis
     }
 
     private void readReferences() throws IOException {
-        File summary = new File(getProject().getCommon().getRefSeqDir(), AssemblySummaryReader.ASSEMLY_SUM_REFSEQ);
+        File summary = assemblyMetaGoal.getSummaryFile();
         if (summary.exists()) {
             assemblies = assemblyMetaGoal.get();
             references = new ReferenceGenomes(summary);

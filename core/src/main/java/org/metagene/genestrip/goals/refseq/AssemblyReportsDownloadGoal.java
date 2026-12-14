@@ -41,7 +41,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
-import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.goals.GSFileDownloadGoal;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
@@ -69,6 +68,7 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	private static final int PARALLEL_DOWNLOADS = 6;
 
 	private final ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal;
+	private final RefSeqAssemblySummaryGoal<P> summaryGoal;
 	private List<File> files;
 	private Map<String, String> fileToDir;
 
@@ -78,13 +78,25 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	 * @param project        the project
 	 * @param key            the key under which this goal is registered
 	 * @param categoriesGoal the goal providing the RefSeq categories, which decide the summary groups
+	 * @param summaryGoal    the goal providing the assembly summary of the installed release
 	 * @param deps           further goals this goal depends on
 	 */
 	@SafeVarargs
 	public AssemblyReportsDownloadGoal(P project, GoalKey key, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
-			Goal<P>... deps) {
-		super(project, key, append(deps, categoriesGoal));
+			RefSeqAssemblySummaryGoal<P> summaryGoal, Goal<P>... deps) {
+		super(project, key, append(deps, categoriesGoal, summaryGoal));
 		this.categoriesGoal = categoriesGoal;
+		this.summaryGoal = summaryGoal;
+	}
+
+	/**
+	 * Returns the assembly summary of the installed release, which says which reports are wanted. It is
+	 * only there once this goal's dependencies are made.
+	 *
+	 * @return the summary file
+	 */
+	public File getSummaryFile() {
+		return summaryGoal.getFile();
 	}
 
 	/**
@@ -104,11 +116,8 @@ public class AssemblyReportsDownloadGoal<P extends GSProject> extends GSFileDown
 	 * @return the rows
 	 */
 	public List<AssemblyReports.Entry> getEntries() {
-		File summary = new File(getProject().getCommon().getRefSeqDir(), AssemblySummaryReader.ASSEMLY_SUM_REFSEQ);
-		if (!summary.exists()) {
-			throw new IllegalStateException(
-					"The assembly summary " + summary + " is needed for assembly metadata but is not there.");
-		}
+		summaryGoal.make();
+		File summary = summaryGoal.getFile();
 		try {
 			return AssemblyReports.readSummary(summary,
 					AssemblyMetadataGoal.admittedLevels(

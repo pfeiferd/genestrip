@@ -29,7 +29,6 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.refseq.ReferenceGenomes;
 import java.util.List;
 import java.util.Set;
@@ -179,8 +178,9 @@ public class AccessionMapGoal<P extends GSProject> extends ObjectGoal<AccessionM
 			 * shape has nothing to say about which assembly a species is represented by.
 			 */
 			private ReferenceGenomes readReferences() {
-				File summary = new File(getProject().getCommon().getRefSeqDir(),
-						AssemblySummaryReader.ASSEMLY_SUM_REFSEQ);
+				// The summary of the installed release, which the metadata goal has fetched: every
+				// setting that reads the references reads the assembly metadata too.
+				File summary = assemblyMetaGoal.getSummaryFile();
 				try {
 					ReferenceGenomes result = new ReferenceGenomes(summary);
 					if (getLogger().isInfoEnabled()) {

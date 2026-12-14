@@ -24,6 +24,7 @@
  */
 package org.metagene.genestrip.gdist.goals;
 
+import org.metagene.genestrip.goals.refseq.AssemblyMetadataGoal;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.finertree.FTProject;
@@ -32,7 +33,6 @@ import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.gdist.store.GDistLayout;
 import org.metagene.genestrip.gdist.store.GDistPositions;
-import org.metagene.genestrip.genbank.AssemblySummaryReader;
 import org.metagene.genestrip.goals.refseq.DBGoal;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
@@ -94,7 +94,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDistData, P> {
     private final ObjectGoal<GDistLayout, P> layoutGoal;
-    private final ObjectGoal<AccessionTrie<AssemblyInfo>, P> assemblyMetaGoal;
+    private final AssemblyMetadataGoal<P> assemblyMetaGoal;
     private final File positionsFile;
     private final ObjectGoal<GDistData, P> fallbackGoal;
     private final boolean positionsOn;
@@ -130,7 +130,7 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
                             ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                             ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
                             ObjectGoal<GDistLayout, P> layoutGoal,
-                            ObjectGoal<AccessionTrie<AssemblyInfo>, P> assemblyMetaGoal,
+                            AssemblyMetadataGoal<P> assemblyMetaGoal,
                             File positionsFile, ObjectGoal<GDistData, P> fallbackGoal, Goal<P>... deps) {
         // The update reads the release whether or not the database was filled from it, and so do the rows.
         super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, accessionMapGoal,
@@ -192,7 +192,7 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
                 positions = new GDistPositions(intConfigValue(GDistConfigKey.GD_BINS), kMerSortedArray.getEntries());
             }
             if (rowsOn) {
-                File summary = new File(getProject().getCommon().getRefSeqDir(), AssemblySummaryReader.ASSEMLY_SUM_REFSEQ);
+                File summary = assemblyMetaGoal.getSummaryFile();
                 assemblies = summary.exists() ? assemblyMetaGoal.get() : null;
                 updateScope = (GSConfigKey.UpdateScope) configValue(GSConfigKey.UPDATE_SCOPE);
                 TaxNodeSelection selection = taxNodesGoal.get();
