@@ -241,7 +241,8 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
 
             @Override
             protected void makeFile(File file) throws IOException {
-                file.mkdir();
+                // mkdirs, since the project directory itself need not exist, e.g. with -db.
+                file.mkdirs();
             }
         };
         registerGoal(projectSetupGoal);
