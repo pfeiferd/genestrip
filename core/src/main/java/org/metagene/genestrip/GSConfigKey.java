@@ -38,6 +38,7 @@ import org.metagene.genestrip.make.ConfigParamInfo.IntConfigParamInfo;
 import org.metagene.genestrip.make.ConfigParamInfo.ListConfigParamInfo;
 import org.metagene.genestrip.make.ConfigParamInfo.LongConfigParamInfo;
 import org.metagene.genestrip.make.ConfigParamInfo.StringConfigParamInfo;
+import org.metagene.genestrip.goals.AdapterFastaGoal;
 import org.metagene.genestrip.refseq.ReferenceGenomes;
 import org.metagene.genestrip.tax.Rank;
 
@@ -326,6 +327,38 @@ public enum GSConfigKey implements ConfigKey {
 			+ "For practical concerns `maxDust = 500` may be suitable. In this case, if *31*-mers were uniformly, randomly generated, "
 			+ "then less than 0.00002 % of them would be dropped. If `maxDust = -1`, then dust-filtering is inactive.")
 	MAX_DUST("maxDust", new IntConfigParamInfo(-1, Integer.MAX_VALUE, -1), GSGoalKey.DB),
+	/** The fasta files of adapters whose k-mers a database leaves out. */
+	@MDDescription("Fasta files of adapters, separated by `,`, whose *k*-mers are left out of the database, as dusty ones are, "
+			+ "whatever genome also carries them. A read with an adapter in it then does not count for the taxon of a genome "
+			+ "contaminated with that adapter; at matching, such a *k*-mer is not found, like any other missing one. "
+			+ "A file is looked up as a path, then in the project's and then in the common fasta directory. "
+			+ "Two files the goal `adapterfasta` provides itself in the common fasta directory: `" + AdapterFastaGoal.UNIVEC_FILE_NAME
+			+ "`, the adapters and primers of NCBI's UniVec_Core, and `" + AdapterFastaGoal.PORECHOP_FILE_NAME
+			+ "`, the adapters and barcodes of Oxford Nanopore's kits, taken from the tool Porechop and shipped with Genestrip. "
+			+ "Further adapter files may be named in `additional.txt`, with `" + AdapterFastaGoal.ADAPTER_KEYWORD
+			+ "` in place of the tax id. "
+			+ "If the value is empty and `additional.txt` names none, no *k*-mer is left out as an adapter's.")
+	ADAPTER_FASTAS("adapterFastas", new ListConfigParamInfo<String>(
+			Arrays.asList(AdapterFastaGoal.UNIVEC_FILE_NAME, AdapterFastaGoal.PORECHOP_FILE_NAME)) {
+		@Override
+		protected List<String> fromString(String s) {
+			List<String> res = new ArrayList<>();
+			if (s != null && !s.isEmpty()) {
+				for (String t : s.split(",")) {
+					t = t.trim();
+					if (!t.isEmpty()) {
+						res.add(t);
+					}
+				}
+			}
+			return res;
+		}
+
+		@Override
+		public String getTypeDescriptor() {
+			return "list of Strings";
+		}
+	}, GSGoalKey.DB),
 	/** False positive probability of the temporary Bloom filter used by the tempindex goal. */
 	TEMP_BLOOM_FILTER_FPP("tempBloomFilterFpp", new DoubleConfigParamInfo(0, 1, 0.001d, true), true, GSGoalKey.TEMPINDEX),
 	/** Which of the two k-mer counts the temporary Bloom filter is sized from. */

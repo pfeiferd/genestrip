@@ -311,9 +311,12 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         AdditionalDownloadsGoal<P> additionalDownloadsGoal = new AdditionalDownloadsGoal(project, GSGoalKey.ADD_DOWNLOADS, projectSetupGoal);
         registerGoal(additionalDownloadsGoal);
 
+        AdapterFastaGoal<P> adapterFastaGoal = new AdapterFastaGoal<P>(project, GSGoalKey.ADAPTER_FASTA, commonSetupGoal);
+        registerGoal(adapterFastaGoal);
+
         ObjectGoal<Map<File, TaxIdNode>, P> additionalFastasGoal = new AdditionalFastasGoal(project, GSGoalKey.ADD_FASTAS,
                 taxTreeGoal, fastaFilesFromGenbankGoal, fastaFilesGenbankDownloadGoal, projectSetupGoal,
-                additionalDownloadsGoal);
+                additionalDownloadsGoal, adapterFastaGoal);
         registerGoal(additionalFastasGoal);
 
         // The additional fastas are passed here for the same reason as to the fill goals below: the

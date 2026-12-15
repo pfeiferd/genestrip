@@ -153,6 +153,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 			readFastas();
 			long counter = 0;
 			long dustSum = 0;
+			long adapterSum = 0;
 			long totalKmerSum = 0;
 
 			// Each reader sketched its own k-mers without any locking; merging the sketches afterwards
@@ -163,6 +164,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 			for (MyFastaReader reader : readers) {
 				counter += reader.getIncludedKmers();
 				dustSum += reader.getDustCounter();
+				adapterSum += reader.getAdapterCounter();
 				totalKmerSum += reader.getTotalKmers();
 				distinctSketch.union(reader.getDistinctSketch());
 			}
@@ -178,6 +180,9 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 				getLogger().info("Estimated DB size in MB (without Bloom filter, distinct only): " + (distinct * 10) / (1024 * 1024) );
 				if (intConfigValue(GSConfigKey.MAX_DUST) >= 0) {
 					getLogger().info("Dust ratio: " + ((double) dustSum) / totalKmerSum);
+				}
+				if (getAdapterKMers() != null) {
+					getLogger().info("Adapter k-mers left out, with duplicates: " + adapterSum);
 				}
 			}
 		} catch (IOException e) {

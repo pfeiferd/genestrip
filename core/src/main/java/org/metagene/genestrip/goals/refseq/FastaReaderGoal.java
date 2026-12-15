@@ -31,7 +31,10 @@ import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
+import org.metagene.genestrip.goals.AdditionalFastasGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
+import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
+import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.util.SimpleBlockingQueue;
@@ -166,7 +169,7 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
                 bundle.execute(createFastaReaderRunnable(i, blockingQueue, contigsPerTaxid));
             }
         }
-        AbstractRefSeqFastaReader fastaReader = createFastaReader(contigsPerTaxid);
+        AbstractRefSeqFastaReader fastaReader = newFastaReader(contigsPerTaxid);
 
         int sumFiles = 0;
         List<File> refSeqFiles = isIncludeRefSeqFna() ? fnaFilesGoal.getFiles() : Collections.emptyList();
@@ -366,6 +369,27 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
         }
     }
 
+    // Creates a reader and hands it the adapter k-mers to leave out, if it stores k-mers.
+    private AbstractRefSeqFastaReader newFastaReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
+        AbstractRefSeqFastaReader fastaReader = createFastaReader(contigsPerTaxid);
+        if (fastaReader instanceof AbstractStoreFastaReader) {
+            ((AbstractStoreFastaReader) fastaReader).setAdapterKMers(getAdapterKMers());
+        }
+        return fastaReader;
+    }
+
+    /**
+     * Returns the <i>k</i>-mers of the project's adapter files, which every reader that stores or
+     * counts <i>k</i>-mers leaves out, as it leaves out dusty ones. Leaving them out in every pass, and
+     * not in the fill alone, keeps the counting passes that size the store in line with the fill.
+     *
+     * @return the adapter <i>k</i>-mers, or {@code null} for none
+     */
+    protected AdapterKMers getAdapterKMers() {
+        return additionalGoal instanceof AdditionalFastasGoal
+                ? ((AdditionalFastasGoal<?>) additionalGoal).getAdapterKMers() : null;
+    }
+
     /**
      * Creates a consumer {@link Runnable} that takes files from the queue and reads them with its
      * own FASTA reader.
@@ -378,7 +402,7 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
     protected Runnable createFastaReaderRunnable(int i,
                                                  BlockingQueue<FileAndNode> blockingQueue,
                                                  AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
-        AbstractRefSeqFastaReader fastaReader = createFastaReader(contigsPerTaxid);
+        AbstractRefSeqFastaReader fastaReader = newFastaReader(contigsPerTaxid);
         return new Runnable() {
             @Override
             public void run() {

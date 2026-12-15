@@ -34,8 +34,8 @@ import org.metagene.genestrip.util.KMerSampling;
 
 /**
  * Abstract RefSeq FASTA reader that streams each contig's bases through a {@link CGATLongBuffer}
- * (applying the sampling rate and DUST low-complexity filter) and hands every qualifying k-mer to
- * {@link #handleStore(long)}.
+ * (applying the sampling rate, the DUST low-complexity filter and the adapter filter) and hands every
+ * qualifying k-mer to {@link #handleStore(long)}.
  */
 public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader {
 	/** The ring buffer accumulating bases into k-mers. */
@@ -44,6 +44,10 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 	protected long dustCounter;
 	/** The total number of filled k-mers seen. */
 	protected long totalKmers;
+	/** The number of k-mers dropped as adapter k-mers. */
+	protected long adapterCounter;
+	// The adapter k-mers to leave out, or null for none.
+	private AdapterKMers adapterKMers;
 
 	private boolean enableLowerCaseBases;
 	/**
@@ -72,6 +76,34 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 		dustCounter = 0;
 		this.enableLowerCaseBases = enableLowerCaseBases;
 		this.samplingThreshold = KMerSampling.thresholdForOneIn(kMerSampling);
+	}
+
+	/**
+	 * Sets the adapter <i>k</i>-mers this reader leaves out, as it leaves out dusty ones.
+	 *
+	 * @param adapterKMers the adapter <i>k</i>-mers, or {@code null} for none
+	 */
+	public void setAdapterKMers(AdapterKMers adapterKMers) {
+		this.adapterKMers = adapterKMers;
+	}
+
+	/**
+	 * Returns whether the given <i>k</i>-mer is one of an adapter, and is therefore left out.
+	 *
+	 * @param kmer the canonical <i>k</i>-mer
+	 * @return whether it is an adapter <i>k</i>-mer
+	 */
+	protected final boolean isAdapter(long kmer) {
+		return adapterKMers != null && adapterKMers.contains(kmer);
+	}
+
+	/**
+	 * Returns the number of <i>k</i>-mers left out as adapter <i>k</i>-mers.
+	 *
+	 * @return the number
+	 */
+	public long getAdapterCounter() {
+		return adapterCounter;
 	}
 
 	/**
@@ -109,6 +141,8 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 					if (KMerSampling.isSampled(kmer, samplingThreshold)) {
 						if (byteRingBuffer.isDust()) {
 							dustCounter++;
+						} else if (isAdapter(kmer)) {
+							adapterCounter++;
 						} else if (handleStore(kmer)) {
 							kmersInContig++;
 						}

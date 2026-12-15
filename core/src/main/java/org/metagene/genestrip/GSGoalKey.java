@@ -181,6 +181,11 @@ public enum GSGoalKey implements GoalKey {
 	/** Downloads additionally requested fasta files. */
 	@MDDescription("Download additionally requested fasta files.")
 	ADD_DOWNLOADS("adddownloads", false, false),
+	/** Derives fasta files of adapters from NCBI's UniVec_Core and from the adapters shipped with Genestrip. */
+	@MDDescription("Derive the adapter fasta files that `adapterFastas` or `additional.txt` names and that are not there yet: "
+			+ "`UniVec_adapters.fa` with the adapters and primers of NCBI's UniVec_Core, and `Porechop_adapters.fa` with the "
+			+ "adapters and barcodes of Oxford Nanopore's kits, taken from the tool Porechop and shipped with Genestrip.")
+	ADAPTER_FASTA("adapterfasta", true, false),
 	/** Associates additional fasta files with tax ids in memory. */
 	@MDDescription("Associate additional fasta files with tax ids in memory.")
 	ADD_FASTAS("addfastas"),
