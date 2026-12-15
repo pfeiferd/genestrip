@@ -23,10 +23,11 @@
  * 
  */
 package org.metagene.genestrip.fastqgen;
-import java.nio.charset.StandardCharsets;
 
+import java.io.IOException;
 import java.io.OutputStream;
-import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 
 import org.apache.commons.logging.Log;
 import org.metagene.genestrip.util.GSLogFactory;
@@ -34,13 +35,27 @@ import org.metagene.genestrip.util.GSLogFactory;
 /**
  * Writes reads to an output stream in FASTQ format, generating a descriptor line (with an id and
  * optional tax id) and a placeholder quality line ('~') for each read.
+ * <p>
+ * The reads are assembled as bytes in a buffer of the writer's own, which goes to the stream in large
+ * blocks. Printing them character by character through a {@link java.io.PrintStream}, as was done
+ * before, cost a lock and a charset encoding per character, which dominated the writing of databases
+ * with billions of <i>k</i>-mers. {@link #done()} must be called to write out what is left in the
+ * buffer.
  */
 public class FastQWriter {
+	private static final int BUFFER_SIZE = 1 << 16;
+
 	private final Log logger = GSLogFactory.getLog("fastqwriter");
 
-	private final String id;
-	private PrintStream printStream;
+	private final byte[] id;
+	private final OutputStream out;
+	private byte[] buffer;
+	private int pos;
 	private long added;
+
+	// The last tax id seen and its bytes, as consecutive reads mostly share the tax id.
+	private String lastTaxid;
+	private byte[] lastTaxidBytes;
 
 	/**
 	 * Creates a writer that emits reads with the given id prefix to the given output stream.
@@ -49,8 +64,9 @@ public class FastQWriter {
 	 * @param out the output stream to write the FASTQ data to
 	 */
 	public FastQWriter(String id, OutputStream out) {
-		this.id = id;
-		printStream = new PrintStream(out, false, StandardCharsets.UTF_8);
+		this.id = id.getBytes(StandardCharsets.UTF_8);
+		this.out = out;
+		buffer = new byte[BUFFER_SIZE];
 	}
 
 	/**
@@ -76,21 +92,28 @@ public class FastQWriter {
 	 *
 	 * @param taxid the tax id to tag the read with, or {@code null} for none
 	 * @param data  the read's base bytes
+	 * @throws UncheckedIOException if writing to the stream fails
 	 */
 	public void addRead(String taxid, byte[] data) {
 		added++;
 		printBeforeRead(taxid);
-		for (int i = 0; i < data.length; i++) {
-			printStream.print((char) data[i]);
-		}
-		printStream.println();
+		ensure(data.length + 1);
+		System.arraycopy(data, 0, buffer, pos, data.length);
+		pos += data.length;
+		buffer[pos++] = '\n';
 		printAfterRead(data.length);
 	}
 
 	/**
-	 * Finishes writing, logging the total number of reads added.
+	 * Finishes writing: writes out what is left in the buffer, flushes the stream and logs the total
+	 * number of reads added. The stream is not closed.
+	 *
+	 * @throws IOException if writing to the stream fails
 	 */
-	public void done() {
+	public void done() throws IOException {
+		out.write(buffer, 0, pos);
+		pos = 0;
+		out.flush();
 		if (getLogger().isDebugEnabled()) {
 			logger.debug("Total added reads: " + added);
 		}
@@ -109,16 +132,27 @@ public class FastQWriter {
 	 * @param taxid the tax id to include, or {@code null} to omit it
 	 */
 	protected void printBeforeRead(String taxid) {
-		printStream.print(id);
+		byte[] taxidBytes = null;
 		if (taxid != null) {
-			printStream.print(':');
-			printStream.print(taxid);
+			if (!taxid.equals(lastTaxid)) {
+				lastTaxid = taxid;
+				lastTaxidBytes = taxid.getBytes(StandardCharsets.UTF_8);
+			}
+			taxidBytes = lastTaxidBytes;
 		}
-		printStream.print(':');
-		printStream.print(added);
-		printStream.println();
+		// id, ':' taxid, ':' and at most 20 characters of the read number, '\n'.
+		ensure(id.length + (taxidBytes == null ? 0 : taxidBytes.length + 1) + 22);
+		System.arraycopy(id, 0, buffer, pos, id.length);
+		pos += id.length;
+		if (taxidBytes != null) {
+			buffer[pos++] = ':';
+			System.arraycopy(taxidBytes, 0, buffer, pos, taxidBytes.length);
+			pos += taxidBytes.length;
+		}
+		buffer[pos++] = ':';
+		putLong(added);
+		buffer[pos++] = '\n';
 	}
-
 
 	/**
 	 * Writes a read's separator ('+') line and a placeholder quality line of '~' of the given length.
@@ -126,10 +160,46 @@ public class FastQWriter {
 	 * @param readLength the length of the read (number of quality characters to write)
 	 */
 	protected void printAfterRead(int readLength) {
-		printStream.println("+");
+		ensure(readLength + 3);
+		buffer[pos++] = '+';
+		buffer[pos++] = '\n';
 		for (int i = 0; i < readLength; i++) {
-			printStream.print('~');
+			buffer[pos++] = '~';
 		}
-		printStream.println();
+		buffer[pos++] = '\n';
+	}
+
+	// Writes the decimal digits of a non-negative number; the caller has ensured room for 20.
+	private void putLong(long value) {
+		if (value == 0) {
+			buffer[pos++] = '0';
+			return;
+		}
+		int start = pos;
+		while (value > 0) {
+			buffer[pos++] = (byte) ('0' + (int) (value % 10));
+			value /= 10;
+		}
+		for (int i = start, j = pos - 1; i < j; i++, j--) {
+			byte b = buffer[i];
+			buffer[i] = buffer[j];
+			buffer[j] = b;
+		}
+	}
+
+	// Makes room for n more bytes: writes the buffer out if they do not fit, or grows it for a read
+	// longer than the buffer.
+	private void ensure(int n) {
+		if (pos + n > buffer.length) {
+			try {
+				out.write(buffer, 0, pos);
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+			pos = 0;
+			if (n > buffer.length) {
+				buffer = new byte[n];
+			}
+		}
 	}
 }
