@@ -30,6 +30,7 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 
@@ -47,6 +48,13 @@ import org.metagene.genestrip.util.SimpleBlockingQueue;
  */
 public abstract class AbstractFastqReader {
     private static final byte[] LINE_3 = new byte[]{'+', '\n'};
+
+    // The quality line of a read without qualities is written from this block of '~'.
+    private static final byte[] QUALITIES = new byte[1024];
+
+    static {
+        Arrays.fill(QUALITIES, (byte) '~');
+    }
 
     /** The logger used by this reader. */
     protected final Log logger = GSLogFactory.getLog("fastqreader");
@@ -697,8 +705,8 @@ public abstract class AbstractFastqReader {
             if (readProbs != null && readProbsSize >= 0) {
                 out.write(readProbs, 0, readProbsSize);
             } else {
-                for (int i = 0; i < readSize; i++) {
-                    out.write('~');
+                for (int rest = readSize; rest > 0; rest -= QUALITIES.length) {
+                    out.write(QUALITIES, 0, Math.min(rest, QUALITIES.length));
                 }
             }
             out.write('\n');

@@ -23,7 +23,6 @@
  * 
  */
 package org.metagene.genestrip.goals;
-import java.nio.charset.StandardCharsets;
 
 import me.tongfei.progressbar.ProgressBar;
 import org.metagene.genestrip.GSConfigKey;
@@ -36,10 +35,10 @@ import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
-import org.metagene.genestrip.util.ByteArrayUtil;
 import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
 
 import java.io.*;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,7 +90,7 @@ public class Fasta2FastqGoal<P extends GSProject> extends FileListGoal<P> {
     @Override
     protected void makeFile(File file) throws IOException {
         StreamingResourceStream fastas = getFastasForFile(file);
-        try (PrintStream out = new PrintStream(StreamProvider.getOutputStreamForFile(file), false, StandardCharsets.UTF_8)) {
+        try (OutputStream out = StreamProvider.getOutputStreamForFile(file)) {
             FastqWriter writer = new FastqWriter(out, 65535);
             for (StreamingResource rs : fastas) {
                 try (StreamingResource.StreamAccess byteCountAccess = rs.openStream()) {
@@ -116,8 +115,17 @@ public class Fasta2FastqGoal<P extends GSProject> extends FileListGoal<P> {
      * Reads FASTA input and writes it out as FASTQ, using {@code '~'} (maximal quality) for every base.
      */
     protected static class FastqWriter extends AbstractFastaReader {
+        // The quality line is written from this block of '~' rather than character by character.
+        private static final byte[] QUALITIES = new byte[8192];
+
+        static {
+            Arrays.fill(QUALITIES, (byte) '~');
+        }
+
+        private static final byte[] LINE_3 = new byte[]{'\n', '+', '\n'};
+
         private int dataSize;
-        private final PrintStream out;
+        private final OutputStream out;
 
         /**
          * Creates a FASTQ writer over the given output stream.
@@ -125,15 +133,20 @@ public class Fasta2FastqGoal<P extends GSProject> extends FileListGoal<P> {
          * @param out the stream to write FASTQ output to
          * @param bufferSize the read buffer size in bytes
          */
-        public FastqWriter(PrintStream out, int bufferSize) {
+        public FastqWriter(OutputStream out, int bufferSize) {
             super(bufferSize);
             this.out = out;
         }
 
         @Override
         protected void infoLine() {
-            out.print("@");
-            ByteArrayUtil.println(target, (size > 0 && target[0] == '>') ? 1 : 0, size - 1, out);
+            try {
+                out.write('@');
+                write(target, (size > 0 && target[0] == '>') ? 1 : 0, size - 1);
+                out.write('\n');
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
 
         @Override
@@ -149,18 +162,39 @@ public class Fasta2FastqGoal<P extends GSProject> extends FileListGoal<P> {
             while (end > 0 && (target[end - 1] == '\n' || target[end - 1] == '\r')) {
                 end--;
             }
-            ByteArrayUtil.print(target, 0, end, out);
+            try {
+                write(target, 0, end);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
             dataSize += end;
         }
 
         @Override
         protected void endContig() {
-            out.println();
-            out.println("+");
-            for (int i = 0; i < dataSize; i++) {
-                out.print('~');
+            try {
+                out.write(LINE_3);
+                for (int rest = dataSize; rest > 0; rest -= QUALITIES.length) {
+                    out.write(QUALITIES, 0, Math.min(rest, QUALITIES.length));
+                }
+                out.write('\n');
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
             }
-            out.println();
+        }
+
+        // Writes the bytes in [start, end) up to the first null byte, as ByteArrayUtil.print did.
+        private void write(byte[] array, int start, int end) throws IOException {
+            int stop = Math.min(end, array.length);
+            for (int i = start; i < stop; i++) {
+                if (array[i] == 0) {
+                    stop = i;
+                    break;
+                }
+            }
+            if (stop > start) {
+                out.write(array, start, stop - start);
+            }
         }
     }
 }
