@@ -52,23 +52,13 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
  * query instead of 13 ns. Only what the filter lets through - the adapter <i>k</i>-mers and some three
  * in a thousand others - is looked up in the set.
  */
-public final class AdapterKMers {
+public class AdapterKMers {
 	// Bits per key of the filter: 16 gives a false positive rate of about 0.3 %.
 	private static final int FILTER_BITS_PER_KEY = 16;
 
 	private final int k;
 	private final LongOpenHashSet kmers;
 	private final BlockedBloomFilter filter;
-
-	private AdapterKMers(int k, LongOpenHashSet kmers) {
-		this.k = k;
-		this.kmers = kmers;
-		filter = new BlockedBloomFilter(Math.max(1, kmers.size()), FILTER_BITS_PER_KEY);
-		LongIterator it = kmers.iterator();
-		while (it.hasNext()) {
-			filter.putLong(it.nextLong());
-		}
-	}
 
 	/**
 	 * Reads the <i>k</i>-mers of all sequences of the given fasta files, in their canonical encoding.
@@ -78,11 +68,29 @@ public final class AdapterKMers {
 	 * @param files                the adapter fasta files
 	 * @param k                    the <i>k</i>-mer length
 	 * @param enableLowerCaseBases whether lower-case bases count as bases, as for the genomes
-	 * @return the set
 	 * @throws IOException if a file cannot be read
 	 */
-	public static AdapterKMers read(Collection<File> files, int k, boolean enableLowerCaseBases) throws IOException {
-		LongOpenHashSet kmers = new LongOpenHashSet();
+	public AdapterKMers(Collection<File> files, int k, boolean enableLowerCaseBases) throws IOException {
+		this.k = k;
+		this.kmers = new LongOpenHashSet();
+		readKMers(files, enableLowerCaseBases);
+		kmers.trim();
+		filter = new BlockedBloomFilter(Math.max(1, kmers.size()), FILTER_BITS_PER_KEY);
+		LongIterator it = kmers.iterator();
+		while (it.hasNext()) {
+			filter.putLong(it.nextLong());
+		}
+	}
+
+	/**
+	 * Adds the <i>k</i>-mers of the given fasta files to the set. Private, as the constructor calls it:
+	 * an override would run before the subclass's own fields are set.
+	 *
+	 * @param files                the adapter fasta files
+	 * @param enableLowerCaseBases whether lower-case bases count as bases
+	 * @throws IOException if a file cannot be read
+	 */
+	private void readKMers(Collection<File> files, boolean enableLowerCaseBases) throws IOException {
 		CGATLongBuffer buffer = new CGATLongBuffer(k, -1);
 		AbstractFastaReader reader = new AbstractFastaReader(4096) {
 			@Override
@@ -107,8 +115,6 @@ public final class AdapterKMers {
 		for (File file : files) {
 			reader.readFasta(file);
 		}
-		kmers.trim();
-		return new AdapterKMers(k, kmers);
 	}
 
 	/**
@@ -120,6 +126,15 @@ public final class AdapterKMers {
 	 */
 	public boolean contains(long kmer) {
 		return filter.containsLong(kmer) && kmers.contains(kmer);
+	}
+
+	/**
+	 * Returns whether there are no adapter <i>k</i>-mers at all.
+	 *
+	 * @return whether the set is empty
+	 */
+	public boolean isEmpty() {
+		return kmers.isEmpty();
 	}
 
 	/**

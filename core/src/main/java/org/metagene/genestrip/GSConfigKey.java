@@ -39,6 +39,7 @@ import org.metagene.genestrip.make.ConfigParamInfo.ListConfigParamInfo;
 import org.metagene.genestrip.make.ConfigParamInfo.LongConfigParamInfo;
 import org.metagene.genestrip.make.ConfigParamInfo.StringConfigParamInfo;
 import org.metagene.genestrip.goals.AdapterFastaGoal;
+import org.metagene.genestrip.goals.AdditionalFastasGoal;
 import org.metagene.genestrip.refseq.ReferenceGenomes;
 import org.metagene.genestrip.tax.Rank;
 
@@ -335,7 +336,7 @@ public enum GSConfigKey implements ConfigKey {
 			+ "Two files the goal `adapterfasta` provides itself in the common fasta directory: `" + AdapterFastaGoal.UNIVEC_FILE_NAME
 			+ "`, the adapters and primers of NCBI's UniVec_Core, and `" + AdapterFastaGoal.PORECHOP_FILE_NAME
 			+ "`, the adapters and barcodes of Oxford Nanopore's kits, taken from the tool Porechop and shipped with Genestrip. "
-			+ "Further adapter files may be named in `additional.txt`, with `" + AdapterFastaGoal.ADAPTER_KEYWORD
+			+ "Further adapter files may be named in `additional.txt`, with `" + AdditionalFastasGoal.ADAPTER_KEY
 			+ "` in place of the tax id. "
 			+ "If the value is empty and `additional.txt` names none, no *k*-mer is left out as an adapter's.")
 	ADAPTER_FASTAS("adapterFastas", new ListConfigParamInfo<String>(

@@ -67,19 +67,13 @@ import org.metagene.genestrip.make.GoalKey;
  * give no <i>k</i>-mer at the default <i>k</i>; at {@code kMerSize} 24 or less they do.</li>
  * </ul>
  * A file is provided only if {@code adapterFastas} or a line of {@code additional.txt} with
- * {@value #ADAPTER_KEYWORD} in place of the tax id names it, which by default {@code adapterFastas} does for both, and the project's fasta
+ * {@value AdditionalFastasGoal#ADAPTER_KEY} in place of the tax id names it, which by default {@code adapterFastas} does for both, and the project's fasta
  * directory does not hold a file of that name. It then goes to the common
  * fasta directory, where every project finds it.
  *
  * @param <P> the project type
  */
 public class AdapterFastaGoal<P extends GSProject> extends FileListGoal<P> {
-	/**
-	 * What a line of {@code additional.txt} has in place of the tax id to name an adapter file rather
-	 * than a genome.
-	 */
-	public static final String ADAPTER_KEYWORD = "adapter";
-
 	/** The name of the adapter file derived from UniVec_Core. */
 	public static final String UNIVEC_FILE_NAME = "UniVec_adapters.fa";
 
@@ -112,13 +106,13 @@ public class AdapterFastaGoal<P extends GSProject> extends FileListGoal<P> {
 
 	/**
 	 * Returns the names of the project's adapter fasta files: those {@code adapterFastas} names, then those
-	 * the lines of {@code additional.txt} with {@value #ADAPTER_KEYWORD} in place of the tax id name, each
+	 * the lines of {@code additional.txt} with {@value AdditionalFastasGoal#ADAPTER_KEY} in place of the tax id name, each
 	 * once.
 	 *
-	 * @param project the project
 	 * @return the names or paths, as given
 	 */
-	public static List<String> adapterFileNames(GSProject project) {
+	public List<String> getAdapterFileNames() {
+		GSProject project = getProject();
 		Set<String> names = new LinkedHashSet<>();
 		@SuppressWarnings("unchecked")
 		List<String> configured = (List<String>) project.configValue(GSConfigKey.ADAPTER_FASTAS);
@@ -130,7 +124,7 @@ public class AdapterFastaGoal<P extends GSProject> extends FileListGoal<P> {
 			try (CSVParser parser = FORMAT.parse(new InputStreamReader(
 					StreamProvider.getInputStreamForFile(additionalFile), StandardCharsets.UTF_8))) {
 				for (CSVRecord record : parser) {
-					if (record.size() >= 2 && ADAPTER_KEYWORD.equals(record.get(0))) {
+					if (record.size() >= 2 && AdditionalFastasGoal.ADAPTER_KEY.equals(record.get(0))) {
 						names.add(record.get(1));
 					}
 				}
@@ -143,7 +137,7 @@ public class AdapterFastaGoal<P extends GSProject> extends FileListGoal<P> {
 
 	@Override
 	protected void provideFiles() {
-		for (String name : adapterFileNames(getProject())) {
+		for (String name : getAdapterFileNames()) {
 			if ((UNIVEC_FILE_NAME.equals(name) || PORECHOP_FILE_NAME.equals(name))
 					&& !new File(getProject().getFastaDir(), name).exists()) {
 				addFile(new File(getProject().getCommon().getFastaDir(), name));
@@ -172,7 +166,7 @@ public class AdapterFastaGoal<P extends GSProject> extends FileListGoal<P> {
 				if (in == null) {
 					throw new IOException("Missing resource " + PORECHOP_RESOURCE);
 				}
-				kept = filterAdapters(in, out, null);
+				kept = copyEntries(in, out, null);
 			}
 		}
 		Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -189,12 +183,20 @@ public class AdapterFastaGoal<P extends GSProject> extends FileListGoal<P> {
 	 * @return the number of entries kept
 	 * @throws IOException if reading or writing fails
 	 */
-	public static int filterAdapters(InputStream in, OutputStream out) throws IOException {
-		return filterAdapters(in, out, ADAPTER_DESCRIPTION);
+	public int filterAdapters(InputStream in, OutputStream out) throws IOException {
+		return copyEntries(in, out, ADAPTER_DESCRIPTION);
 	}
 
-	// Copies the entries whose description the pattern finds, or all of them for no pattern.
-	private static int filterAdapters(InputStream in, OutputStream out, Pattern description) throws IOException {
+	/**
+	 * Copies the entries of a fasta stream whose description the pattern finds.
+	 *
+	 * @param in          the fasta
+	 * @param out         where the copied entries go
+	 * @param description what the description of a copied entry contains, or {@code null} to copy all
+	 * @return the number of entries copied
+	 * @throws IOException if reading or writing fails
+	 */
+	protected int copyEntries(InputStream in, OutputStream out, Pattern description) throws IOException {
 		int kept = 0;
 		BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.US_ASCII));
 		PrintStream ps = new PrintStream(out, false, StandardCharsets.US_ASCII);

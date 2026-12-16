@@ -37,6 +37,7 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
 import org.metagene.genestrip.refseq.AccessionMap;
+import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.refseq.ReworkingStoreFastaReader;
 import org.metagene.genestrip.store.Database;
@@ -60,6 +61,7 @@ import org.metagene.genestrip.tax.TaxNodeSelection;
  */
 public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P>  implements Goal.LogHeapInfo {
 	private final ObjectGoal<AccessionMap, P> accessionMapGoal;
+	private final ObjectGoal<AdapterKMers, P> adapterKMersGoal;
 	private final ObjectGoal<FillBloomFilterGoal.DBSize, P> sizeGoal;
 	private final ObjectGoal<TaxTree, P> taxTreeGoal;
 	private final List<MyFastaReader> readers;
@@ -78,6 +80,7 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 	 * @param taxTreeGoal the goal providing the taxonomy tree
 	 * @param fnaFilesGoal the goal providing the downloaded fna files
 	 * @param additionalGoal the goal providing additional files mapped to tax nodes
+	 * @param adapterKMersGoal the goal providing the adapter k-mers to leave out
 	 * @param accessionMapGoal the goal providing the accession map
 	 * @param sizeGoal the goal providing the estimated database size
 	 * @param deps additional goal dependencies
@@ -88,14 +91,21 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 					  ObjectGoal<TaxTree, P> taxTreeGoal,
 					  RefSeqFnaFilesDownloadGoal<P> fnaFilesGoal,
 					  ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
+					  ObjectGoal<AdapterKMers, P> adapterKMersGoal,
 					  ObjectGoal<AccessionMap, P> accessionMapGoal,
 					  ObjectGoal<FillBloomFilterGoal.DBSize, P> sizeGoal,
 					  Goal<P>... deps) {
-		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, taxTreeGoal, accessionMapGoal, sizeGoal));
+		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, adapterKMersGoal, taxTreeGoal, accessionMapGoal, sizeGoal));
 		this.accessionMapGoal = accessionMapGoal;
+		this.adapterKMersGoal = adapterKMersGoal;
 		this.sizeGoal = sizeGoal;
 		this.taxTreeGoal = taxTreeGoal;
 		readers = new ArrayList<>();
+	}
+
+	@Override
+	protected AdapterKMers getAdapterKMers() {
+		return adapterKMersGoal.get();
 	}
 
 	@Override

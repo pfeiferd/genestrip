@@ -44,6 +44,7 @@ import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.util.MurmurHash3DropIn;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
 import org.metagene.genestrip.refseq.AccessionMap;
+import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
@@ -122,6 +123,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	private static final int HLL_REGISTER_WIDTH = 6;
 
 	private final ObjectGoal<AccessionMap, P> accessionMapGoal;
+	private final ObjectGoal<AdapterKMers, P> adapterKMersGoal;
 	private final List<MyFastaReader> readers;
 
 	/**
@@ -134,6 +136,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	 * @param taxNodesGoal goal providing the tax id nodes to include
 	 * @param fnaFilesGoal goal providing the downloaded RefSeq FASTA files
 	 * @param additionalGoal goal providing additional FASTA files mapped to tax id nodes
+	 * @param adapterKMersGoal the goal providing the adapter k-mers to leave out
 	 * @param accessionMapGoal goal providing the accession-to-tax-id map
 	 * @param deps additional goal dependencies
 	 */
@@ -141,10 +144,17 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	public FillSizeGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
 						ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
 						ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
+						ObjectGoal<AdapterKMers, P> adapterKMersGoal,
 						ObjectGoal<AccessionMap, P> accessionMapGoal, Goal<P>... deps) {
-		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal));
+		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, adapterKMersGoal, accessionMapGoal));
 		this.accessionMapGoal = accessionMapGoal;
+		this.adapterKMersGoal = adapterKMersGoal;
 		readers = new ArrayList<>();
+	}
+
+	@Override
+	protected AdapterKMers getAdapterKMers() {
+		return adapterKMersGoal.get();
 	}
 
 	@Override
@@ -181,7 +191,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 				if (intConfigValue(GSConfigKey.MAX_DUST) >= 0) {
 					getLogger().info("Dust ratio: " + ((double) dustSum) / totalKmerSum);
 				}
-				if (getAdapterKMers() != null) {
+				if (!getAdapterKMers().isEmpty()) {
 					getLogger().info("Adapter k-mers left out, with duplicates: " + adapterSum);
 				}
 			}

@@ -39,7 +39,6 @@ import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
-import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
 import org.metagene.genestrip.refseq.AccessionMap;
 import org.metagene.genestrip.refseq.RefSeqCategory;
@@ -212,16 +211,6 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 			selectedTaxNodes = null;
 			excludedTaxNodes = null;
 		}
-	}
-
-	/**
-	 * Returns {@code null}: the update needs no adapter check. An adapter <i>k</i>-mer was left out of
-	 * the fill and is not in the store, so the update finds nothing to move for it anyway; asking for it
-	 * would only cost time in the most expensive pass, the one over the whole release.
-	 */
-	@Override
-	protected AdapterKMers getAdapterKMers() {
-		return null;
 	}
 
 	protected AbstractStoreFastaReader createFastaReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {

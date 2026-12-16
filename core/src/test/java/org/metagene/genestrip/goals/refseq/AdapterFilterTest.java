@@ -39,7 +39,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.Test;
 import org.metagene.genestrip.GSConfigKey;
@@ -52,6 +55,7 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
+import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 import org.metagene.genestrip.util.CGATLongBuffer;
 
 /**
@@ -65,7 +69,7 @@ public class AdapterFilterTest extends DBGoalTest {
 			+ "AGAGCAGATCTCTGATGAACAACCAACGGAAAAAGACGGGTCGACCGTCTTTCAATATGCTGAAACGCGCGAGAAACCGC"
 			+ "GTGTCAACTGTTTCACAGTTGGCGAAGAGATTCTCAAAAGGATTGCTTTCAGGCCAAGGACCCATGAAATTGGTGATGGC";
 
-	private static List<Long> kmers(String seq, int k) {
+	private List<Long> kmers(String seq, int k) {
 		CGATLongBuffer buffer = new CGATLongBuffer(k, -1);
 		List<Long> res = new ArrayList<>();
 		for (int i = 0; i < seq.length(); i++) {
@@ -77,7 +81,7 @@ public class AdapterFilterTest extends DBGoalTest {
 		return res;
 	}
 
-	private static String reverseComplement(String seq) {
+	private String reverseComplement(String seq) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = seq.length() - 1; i >= 0; i--) {
 			char c = seq.charAt(i);
@@ -93,7 +97,7 @@ public class AdapterFilterTest extends DBGoalTest {
 		// Two lines, so the k-mers across the line break must be there too.
 		Files.write(fasta.toPath(), (">a1 some adapter\n" + ADAPTER.substring(0, 50) + "\n" + ADAPTER.substring(50, 90)
 				+ "\n").getBytes(StandardCharsets.US_ASCII));
-		AdapterKMers adapters = AdapterKMers.read(Collections.singletonList(fasta), 31, false);
+		AdapterKMers adapters = new AdapterKMers(Collections.singletonList(fasta), 31, false);
 		List<Long> expected = kmers(ADAPTER.substring(0, 90), 31);
 		assertEquals(60, expected.size());
 		assertEquals(60, adapters.size());
@@ -116,7 +120,8 @@ public class AdapterFilterTest extends DBGoalTest {
 				+ ">gnl|uv|NGB00001.1:1-20 pUC19 sequencing primer\nTTTT\n"
 				+ ">gnl|uv|J01636.1:1-7477 E.coli lactose operon with lacI, lacZ, lacY and lacA genes\nAAAA\n";
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		int kept = AdapterFastaGoal.filterAdapters(new ByteArrayInputStream(univec.getBytes(StandardCharsets.US_ASCII)), out);
+		AdapterFastaGoal<GSProject> goal = new AdapterFastaGoal<>(createProject("dengue1", null), GSGoalKey.ADAPTER_FASTA);
+		int kept = goal.filterAdapters(new ByteArrayInputStream(univec.getBytes(StandardCharsets.US_ASCII)), out);
 		assertEquals(2, kept);
 		assertEquals(">gnl|uv|NGB00747.1:1-70 Illumina TruSeq i5 index D501 adapter\nCCCC\nGGGG\n"
 				+ ">gnl|uv|NGB00001.1:1-20 pUC19 sequencing primer\nTTTT\n", out.toString(StandardCharsets.US_ASCII));
@@ -144,7 +149,7 @@ public class AdapterFilterTest extends DBGoalTest {
 		Files.write(new File(project.getFastaDir(), "adapters.fa").toPath(),
 				(">adapter\n" + ADAPTER + "\n").getBytes(StandardCharsets.US_ASCII));
 		Files.write(new File(project.getProjectDir(), "additional.txt").toPath(),
-				("9606 dengue1.fasta\n" + AdapterFastaGoal.ADAPTER_KEYWORD + " adapters.fa\n")
+				("9606 dengue1.fasta\n" + AdditionalFastasGoal.ADAPTER_KEY + " adapters.fa\n")
 						.getBytes(StandardCharsets.US_ASCII));
 
 		GSMaker maker = new GSMaker(project);
@@ -186,8 +191,8 @@ public class AdapterFilterTest extends DBGoalTest {
 					java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 		}
 		Files.write(new File(project.getProjectDir(), "additional.txt").toPath(),
-				(AdapterFastaGoal.ADAPTER_KEYWORD + " " + AdapterFastaGoal.UNIVEC_FILE_NAME + "\n"
-						+ AdapterFastaGoal.ADAPTER_KEYWORD + " " + AdapterFastaGoal.PORECHOP_FILE_NAME + "\n")
+				(AdditionalFastasGoal.ADAPTER_KEY + " " + AdapterFastaGoal.UNIVEC_FILE_NAME + "\n"
+						+ AdditionalFastasGoal.ADAPTER_KEY + " " + AdapterFastaGoal.PORECHOP_FILE_NAME + "\n")
 						.getBytes(StandardCharsets.US_ASCII));
 		GSMaker maker = new GSMaker(project);
 		AdapterFastaGoal<?> goal = (AdapterFastaGoal<?>) maker.getGoal(GSGoalKey.ADAPTER_FASTA);
@@ -213,9 +218,10 @@ public class AdapterFilterTest extends DBGoalTest {
 
 		@SuppressWarnings("unchecked")
 		AdditionalFastasGoal<GSProject> additional = (AdditionalFastasGoal<GSProject>) maker.getGoal(GSGoalKey.ADD_FASTAS);
-		assertTrue(additional.get().isEmpty());
-		assertEquals(Arrays.asList(file, porechop), additional.getAdapterFiles());
-		assertTrue(additional.getAdapterKMers().size() > 5000);
+		// Both lines name files that adapterFastas names by default too; each is there once.
+		assertEquals(new HashSet<>(Arrays.asList(file, porechop)), adapterFiles(additional));
+		assertEquals(2, additional.get().size());
+		assertTrue(adapterKMers(maker).size() > 5000);
 		maker.dumpAll();
 	}
 
@@ -237,9 +243,9 @@ public class AdapterFilterTest extends DBGoalTest {
 		@SuppressWarnings("unchecked")
 		AdditionalFastasGoal<GSProject> additional = (AdditionalFastasGoal<GSProject>) maker.getGoal(GSGoalKey.ADD_FASTAS);
 		File common = project.getCommon().getFastaDir();
-		assertEquals(Arrays.asList(new File(common, AdapterFastaGoal.UNIVEC_FILE_NAME),
-				new File(common, AdapterFastaGoal.PORECHOP_FILE_NAME)), additional.getAdapterFiles());
-		assertNotNull(additional.getAdapterKMers());
+		assertEquals(new HashSet<>(Arrays.asList(new File(common, AdapterFastaGoal.UNIVEC_FILE_NAME),
+				new File(common, AdapterFastaGoal.PORECHOP_FILE_NAME))), adapterFiles(additional));
+		assertFalse(adapterKMers(maker).isEmpty());
 		maker.dumpAll();
 
 		// An empty adapterFastas switches them off.
@@ -247,13 +253,29 @@ public class AdapterFilterTest extends DBGoalTest {
 		maker = new GSMaker(project);
 		@SuppressWarnings("unchecked")
 		AdditionalFastasGoal<GSProject> none = (AdditionalFastasGoal<GSProject>) maker.getGoal(GSGoalKey.ADD_FASTAS);
-		assertTrue(none.getAdapterFiles().isEmpty());
-		assertNull(none.getAdapterKMers());
+		assertTrue(adapterFiles(none).isEmpty());
+		assertTrue(adapterKMers(maker).isEmpty());
 		maker.dumpAll();
 	}
 
+	// The files the result of AdditionalFastasGoal maps to the adapter node.
+	private Set<File> adapterFiles(AdditionalFastasGoal<GSProject> goal) {
+		Set<File> res = new HashSet<>();
+		for (Map.Entry<File, TaxIdNode> entry : goal.get().entrySet()) {
+			if (AdditionalFastasGoal.isAdapterNode(entry.getValue())) {
+				res.add(entry.getKey());
+			}
+		}
+		return res;
+	}
+
 	@SuppressWarnings("unchecked")
-	private static Database fill(GSMaker maker) {
+	private AdapterKMers adapterKMers(GSMaker maker) {
+		return ((ObjectGoal<AdapterKMers, GSProject>) maker.getGoal(GSGoalKey.ADAPTER_KMERS)).get();
+	}
+
+	@SuppressWarnings("unchecked")
+	private Database fill(GSMaker maker) {
 		return ((ObjectGoal<Database, GSProject>) maker.getGoal(GSGoalKey.FILL_DB)).get();
 	}
 }

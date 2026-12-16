@@ -174,7 +174,7 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
         int sumFiles = 0;
         List<File> refSeqFiles = isIncludeRefSeqFna() ? fnaFilesGoal.getFiles() : Collections.emptyList();
         sumFiles += refSeqFiles.size();
-        Map<File, TaxTree.TaxIdNode> additionalMap = additionalGoal == null ? null : additionalGoal.get();
+        Map<File, TaxTree.TaxIdNode> additionalMap = additionalGoal == null ? null : withoutAdapters(additionalGoal.get());
         sumFiles += additionalMap == null ? 0 : additionalMap.size();
         try (ProgressBar pb = (progressBar = createProgressBar(sumFiles))) {
             doneCounter.set(0);
@@ -369,25 +369,41 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
         }
     }
 
+    /**
+     * Returns the additional fastas without the adapter files, which are no genomes.
+     *
+     * @param map the additional fastas and their nodes
+     * @return the genome fastas among them
+     */
+    protected Map<File, TaxTree.TaxIdNode> withoutAdapters(Map<File, TaxTree.TaxIdNode> map) {
+        Map<File, TaxTree.TaxIdNode> res = new LinkedHashMap<>();
+        for (Map.Entry<File, TaxTree.TaxIdNode> entry : map.entrySet()) {
+            if (!AdditionalFastasGoal.isAdapterNode(entry.getValue())) {
+                res.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return res;
+    }
+
     // Creates a reader and hands it the adapter k-mers to leave out, if it stores k-mers.
     private AbstractRefSeqFastaReader newFastaReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
         AbstractRefSeqFastaReader fastaReader = createFastaReader(contigsPerTaxid);
         if (fastaReader instanceof AbstractStoreFastaReader) {
-            ((AbstractStoreFastaReader) fastaReader).setAdapterKMers(getAdapterKMers());
+            AdapterKMers adapters = getAdapterKMers();
+            ((AbstractStoreFastaReader) fastaReader).setAdapterKMers(adapters == null || adapters.isEmpty() ? null : adapters);
         }
         return fastaReader;
     }
 
     /**
-     * Returns the <i>k</i>-mers of the project's adapter files, which every reader that stores or
-     * counts <i>k</i>-mers leaves out, as it leaves out dusty ones. Leaving them out in every pass, and
-     * not in the fill alone, keeps the counting passes that size the store in line with the fill.
+     * Returns the <i>k</i>-mers of the project's adapter files, which the reader leaves out, as it leaves
+     * out dusty ones. None by default: the passes that build a database override this - the fill and the
+     * two counting passes that size its store, which must leave out what the fill leaves out.
      *
      * @return the adapter <i>k</i>-mers, or {@code null} for none
      */
     protected AdapterKMers getAdapterKMers() {
-        return additionalGoal instanceof AdditionalFastasGoal
-                ? ((AdditionalFastasGoal<?>) additionalGoal).getAdapterKMers() : null;
+        return null;
     }
 
     /**

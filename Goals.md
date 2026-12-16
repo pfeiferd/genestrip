@@ -40,8 +40,9 @@
 |`fastasgenbank`||X|Determine the fasta files to be downloaded from Genbank.|
 |`fastasgenbankdl`|||Download the requested fasta files from Genbank.|
 |`adddownloads`|||Download additionally requested fasta files.|
-|`adapterfasta`|X||Derive the adapter fasta files that `additional.txt` names under the tax id `adapterTaxid` and that are not there yet: `UniVec_adapters.fa` with the adapters and primers of NCBI's UniVec_Core, and `Porechop_adapters.fa` with the adapters and barcodes of Oxford Nanopore's kits, taken from the tool Porechop and shipped with Genestrip.|
+|`adapterfasta`|X||Derive the adapter fasta files that `adapterFastas` or `additional.txt` names and that are not there yet: `UniVec_adapters.fa` with the adapters and primers of NCBI's UniVec_Core, and `Porechop_adapters.fa` with the adapters and barcodes of Oxford Nanopore's kits, taken from the tool Porechop and shipped with Genestrip.|
 |`addfastas`||X|Associate additional fasta files with tax ids in memory.|
+|`adapterkmers`||X|Read the *k*-mers of the adapter fasta files in memory, which the passes that build a database leave out.|
 |`fillsize`||X|Precompute the number of *k*-mers for the project's database.|
 |`tempindex`||X|Fill the temporary bloom index with *k*-mers.|
 |`filldb`||X|Fill the database with *k*-mers.|

@@ -189,6 +189,9 @@ public enum GSGoalKey implements GoalKey {
 	/** Associates additional fasta files with tax ids in memory. */
 	@MDDescription("Associate additional fasta files with tax ids in memory.")
 	ADD_FASTAS("addfastas"),
+	/** Reads the k-mers of the adapter fasta files in memory. */
+	@MDDescription("Read the *k*-mers of the adapter fasta files in memory, which the passes that build a database leave out.")
+	ADAPTER_KMERS("adapterkmers"),
 	/** Precomputes the number of k-mers for the project's database. */
 	@MDDescription("Precompute the number of *k*-mers for the project's database.")
 	FILLSIZE("fillsize"),

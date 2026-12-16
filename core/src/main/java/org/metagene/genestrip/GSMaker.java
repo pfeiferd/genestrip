@@ -314,10 +314,13 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         AdapterFastaGoal<P> adapterFastaGoal = new AdapterFastaGoal<P>(project, GSGoalKey.ADAPTER_FASTA, commonSetupGoal);
         registerGoal(adapterFastaGoal);
 
-        ObjectGoal<Map<File, TaxIdNode>, P> additionalFastasGoal = new AdditionalFastasGoal(project, GSGoalKey.ADD_FASTAS,
-                taxTreeGoal, fastaFilesFromGenbankGoal, fastaFilesGenbankDownloadGoal, projectSetupGoal,
-                additionalDownloadsGoal, adapterFastaGoal);
+        AdditionalFastasGoal<P> additionalFastasGoal = new AdditionalFastasGoal<P>(project, GSGoalKey.ADD_FASTAS,
+                taxTreeGoal, fastaFilesFromGenbankGoal, fastaFilesGenbankDownloadGoal, adapterFastaGoal, projectSetupGoal,
+                additionalDownloadsGoal);
         registerGoal(additionalFastasGoal);
+
+        AdapterKMersGoal<P> adapterKMersGoal = new AdapterKMersGoal<P>(project, GSGoalKey.ADAPTER_KMERS, additionalFastasGoal);
+        registerGoal(adapterKMersGoal);
 
         // The additional fastas are passed here for the same reason as to the fill goals below: the
         // extraction must cover the Genbank downloads too, or it would misrepresent every database
@@ -332,15 +335,15 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         // Create database and bloom filter
 
         ObjectGoal<FillSizeGoal.KMerCounts, P> basicSizeGoal = new FillSizeGoal(project, GSGoalKey.FILLSIZE, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
-                additionalFastasGoal, accessionMapGoal);
+                additionalFastasGoal, adapterKMersGoal, accessionMapGoal);
         registerGoal(basicSizeGoal);
 
         ObjectGoal<FillBloomFilterGoal.DBSize, P> fillSizeGoal = new FillBloomFilterGoal(project, GSGoalKey.TEMPINDEX, getExecutionContext(project), categoriesGoal,
-                taxNodesGoal, refSeqFnaFilesGoal, additionalFastasGoal, accessionMapGoal, taxTreeGoal, basicSizeGoal);
+                taxNodesGoal, refSeqFnaFilesGoal, additionalFastasGoal, adapterKMersGoal, accessionMapGoal, taxTreeGoal, basicSizeGoal);
         registerGoal(fillSizeGoal);
 
         FillDBGoal<P> fillDBGoal = new FillDBGoal(project, GSGoalKey.FILL_DB, getExecutionContext(project), categoriesGoal, taxNodesGoal, taxTreeGoal, refSeqFnaFilesGoal,
-                additionalFastasGoal, accessionMapGoal, fillSizeGoal, projectSetupGoal);
+                additionalFastasGoal, adapterKMersGoal, accessionMapGoal, fillSizeGoal, projectSetupGoal);
         registerGoal(fillDBGoal);
 
         StoreDBGoal<P> storeTempDBGoal = new StoreDBGoal<P>(project, GSGoalKey.TEMPDB,

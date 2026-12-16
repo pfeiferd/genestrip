@@ -45,6 +45,7 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
 import org.metagene.genestrip.refseq.AccessionMap;
+import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.refseq.ReworkingStoreFastaReader;
 import org.metagene.genestrip.store.RadixKMerStore;
@@ -128,6 +129,7 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
     }
 
     private final ObjectGoal<AccessionMap, P> accessionMapGoal;
+    private final ObjectGoal<AdapterKMers, P> adapterKMersGoal;
     private final ObjectGoal<TaxTree, P> taxTreeGoal;
     private final ObjectGoal<FillSizeGoal.KMerCounts, P> sizeGoal;
 
@@ -161,6 +163,7 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
      * @param taxNodesGoal the goal supplying the selected taxonomic nodes
      * @param fnaFilesGoal the goal supplying the downloaded RefSeq FASTA files
      * @param additionalGoal the goal supplying additional FASTA files mapped to tax nodes
+     * @param adapterKMersGoal the goal supplying the adapter k-mers to leave out
      * @param accessionMapGoal the goal supplying the accession-to-tax-id map
      * @param taxTreeGoal the goal supplying the taxonomy tree (into which artificial fill nodes are created)
      * @param sizeGoal the goal supplying the k-mer counts the filter is sized from
@@ -170,10 +173,12 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
     public FillBloomFilterGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                                ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                                ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
+                               ObjectGoal<AdapterKMers, P> adapterKMersGoal,
                                ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<TaxTree, P> taxTreeGoal,
                                ObjectGoal<FillSizeGoal.KMerCounts, P> sizeGoal, Goal<P>... deps) {
-        super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, accessionMapGoal, taxTreeGoal, sizeGoal));
+        super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, Goal.append(deps, adapterKMersGoal, accessionMapGoal, taxTreeGoal, sizeGoal));
         this.accessionMapGoal = accessionMapGoal;
+        this.adapterKMersGoal = adapterKMersGoal;
         this.taxTreeGoal = taxTreeGoal;
         this.sizeGoal = sizeGoal;
     }
@@ -192,6 +197,11 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
         // This goal creates the genome nodes, so it says here, before its dependencies run, where
         // it will not.
         warnGenomeNodes();
+    }
+
+    @Override
+    protected AdapterKMers getAdapterKMers() {
+        return adapterKMersGoal.get();
     }
 
     @Override
