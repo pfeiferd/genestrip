@@ -95,8 +95,21 @@ public class FastQWriter {
 	 * @throws UncheckedIOException if writing to the stream fails
 	 */
 	public void addRead(String taxid, byte[] data) {
+		addRead(taxid, data, null);
+	}
+
+	/**
+	 * Writes one read consisting of the given base bytes, tagged with the given (optional) tax id, with a
+	 * description after the read's name.
+	 *
+	 * @param taxid       the tax id to tag the read with, or {@code null} for none
+	 * @param data        the read's base bytes
+	 * @param description what follows the read's name after a blank, or {@code null} for nothing
+	 * @throws UncheckedIOException if writing to the stream fails
+	 */
+	public void addRead(String taxid, byte[] data, String description) {
 		added++;
-		printBeforeRead(taxid);
+		printBeforeRead(taxid, description);
 		ensure(data.length + 1);
 		System.arraycopy(data, 0, buffer, pos, data.length);
 		pos += data.length;
@@ -132,6 +145,17 @@ public class FastQWriter {
 	 * @param taxid the tax id to include, or {@code null} to omit it
 	 */
 	protected void printBeforeRead(String taxid) {
+		printBeforeRead(taxid, null);
+	}
+
+	/**
+	 * Writes a read's descriptor line: the id, the optional tax id, the running read number and, after a
+	 * blank, the optional description.
+	 *
+	 * @param taxid       the tax id to include, or {@code null} to omit it
+	 * @param description the description, or {@code null} to omit it
+	 */
+	protected void printBeforeRead(String taxid, String description) {
 		byte[] taxidBytes = null;
 		if (taxid != null) {
 			if (!taxid.equals(lastTaxid)) {
@@ -151,6 +175,13 @@ public class FastQWriter {
 		}
 		buffer[pos++] = ':';
 		putLong(added);
+		if (description != null) {
+			byte[] descriptionBytes = description.getBytes(StandardCharsets.UTF_8);
+			ensure(descriptionBytes.length + 2);
+			buffer[pos++] = ' ';
+			System.arraycopy(descriptionBytes, 0, buffer, pos, descriptionBytes.length);
+			pos += descriptionBytes.length;
+		}
 		buffer[pos++] = '\n';
 	}
 

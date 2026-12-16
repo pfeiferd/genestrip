@@ -35,6 +35,10 @@ Changes since version 3.0.
   Nanopore's kits taken from the tool Porechop and shipped with Genestrip. The new goal `adapterfasta`
   provides both. Further files can be named in `additional.txt`, with `adapter` in place of the tax id,
   and single entries can be switched off by name with `adapterExcludes`.
+* **The new goal `primer` writes primer candidates**, like `db2fastq` and with the same choice of tax ids,
+  but only the `primerCount` *k*-mers per tax id (10 by default) that are best suited as PCR primers: rated
+  by GC content, 3' GC clamp, base runs, dinucleotide repeats and self-complementarity, with the melting
+  temperature in each read's description.
 * **`kMerSampling` enters one *k*-mer in *n*.** A *k*-mer is selected by its bases and not by its
   position, so a *k*-mer is kept in every genome it occurs in or in none of them. That is what keeps
   the tax id of a stored *k*-mer right, and it yields a smaller database over the same genomes and the

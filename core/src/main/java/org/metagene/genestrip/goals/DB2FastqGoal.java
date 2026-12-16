@@ -112,9 +112,19 @@ public class DB2FastqGoal<P extends GSProject> extends FileListGoal<P> {
         return getProject().getOutputFile(getKey().getName(), taxid, null, GSFileType.FASTQ_RES, booleanConfigValue(GSConfigKey.GZIP_FASTQ_OUTPUT));
     }
 
+    /**
+     * Creates the generator that writes the k-mers of the database to a fastq file.
+     *
+     * @param database the database
+     * @return the generator
+     */
+    protected KMerFastqGenerator createGenerator(Database database) {
+        return new KMerFastqGenerator(database);
+    }
+
     @Override
     protected void makeFile(File file) throws IOException {
-        KMerFastqGenerator generator = new KMerFastqGenerator(storeGoal.get());
+        KMerFastqGenerator generator = createGenerator(storeGoal.get());
         String taxid = fileToTaxid.get(file);
         boolean withDesc = false;
         for (int i = 0; i < taxids.length; i++) {

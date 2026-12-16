@@ -232,7 +232,7 @@ public abstract class Main<P extends GSProject> {
         options.addOption(resFolder);
 
         Option tax = Option.builder("tx").hasArg().argName("taxids").desc(
-                        "List of tax ids separated by ',' (but no blanks) for the goal 'db2fastq/fasta'. A tax id may have the suffix '+', which means that taxonomic descendants from the project's database will be included. It can alternatively be set via the configuration parameter 'taxid'.")
+                        "List of tax ids separated by ',' (but no blanks) for the goals 'db2fastq' and 'primer'. A tax id may have the suffix '+', which means that taxonomic descendants from the project's database will be included. It can alternatively be set via the configuration parameter 'taxid'.")
                 .build();
         options.addOption(tax);
 
@@ -247,7 +247,7 @@ public abstract class Main<P extends GSProject> {
         options.addOption(downloadToCommon);
 
         Option db = Option.builder("db").hasArg().argName("database").desc(
-                        "Path to filtering or matching database for the goals 'filter' or 'match', 'matchlr', 'dbinfo' and 'db2fastq' for use without project context.")
+                        "Path to filtering or matching database for the goals 'filter' or 'match', 'matchlr', 'dbinfo', 'db2fastq' and 'primer' for use without project context.")
                 .build();
         options.addOption(db);
 

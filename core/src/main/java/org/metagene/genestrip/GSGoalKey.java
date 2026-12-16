@@ -70,6 +70,15 @@ public enum GSGoalKey implements GoalKey {
 			+ "The command line option `tx` serves at selecting the corresponding tax ids for the fastq files to be generated. "
 			+ "If the option is omitted, then fastq files for *all* tax ids from the database will be generated.")
 	DB2FASTQ("db2fastq", true),
+	/** Generates fastq files of primer candidates from the database, a fixed number per tax id. */
+	@MDDescription("Generate fastq files of primer candidates from the database, like `db2fastq` with the same choice of tax ids, "
+			+ "but with only the `primerCount` *k*-mers per tax id that are best suited as PCR primers. A *k*-mer is rated as a whole "
+			+ "by the usual rules of primer design: GC content within 40 to 60 %, a GC clamp at the 3' end, no runs of four or more "
+			+ "equal bases, no dinucleotide repeats and little self-complementarity, the least at the 3' end. Both orientations are rated "
+			+ "and the better one is written, and overlapping *k*-mers of one region are passed over while there are others. Each read's "
+			+ "description gives its penalty (the lower the better), its GC content and its melting temperature "
+			+ "(nearest-neighbor, SantaLucia 1998, 50 mM Na+, 50 nM oligo). The files are named `<project_name>_primer_<taxid>.fastq.gz`.")
+	PRIMER("primer", true),
 	/** Generates a filtering database for the given project. */
 	@MDDescription("Generate a filtering database with respect to a given project.")
 	INDEX("index", true),

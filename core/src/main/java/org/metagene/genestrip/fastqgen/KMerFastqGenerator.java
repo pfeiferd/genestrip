@@ -45,8 +45,10 @@ public class KMerFastqGenerator {
 	public static final String GENESTRIP_ID = "@GENESTRIP";
 
 	// private final Database database;
-	private final KMerStore<SmallTaxTree.SmallTaxIdNode> kmerStore;
-	private final byte[] data;
+	/** The database's k-mer store, with tax id nodes as values. */
+	protected final KMerStore<SmallTaxTree.SmallTaxIdNode> kmerStore;
+	/** A buffer of k bytes for decoding a k-mer into bases. */
+	protected final byte[] data;
 
 	/**
 	 * Creates a generator over the k-mer store of the given database.

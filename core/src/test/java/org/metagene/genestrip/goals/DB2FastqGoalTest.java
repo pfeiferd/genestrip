@@ -126,6 +126,48 @@ public class DB2FastqGoalTest extends ComprehensiveFilterTest {
 		maker.dumpAll();
 	}
 
+	@Test
+	public void testPrimerGoal() throws IOException {
+		File releaseCommon = new File(APITest.getBaseDir(), "common");
+		GSCommon config = new GSCommon(getBaseDir()) {
+			@Override
+			public File getCommonDir() {
+				return releaseCommon;
+			}
+		};
+		String[] taxids = new String[] { "64320", "12637", "11053" };
+		GSProject project = new GSProject(config, "human_virus", null, null, null, null, null, null, null, null, null,
+				false);
+		project.initConfigParam(GSConfigKey.GZIP_FASTQ_OUTPUT, false);
+		project.initConfigParam(GSConfigKey.TAX_IDS, Arrays.asList(taxids));
+		project.initConfigParam(GSConfigKey.PRIMER_COUNT, 5);
+		new HumanVirusProjectGoal(project).make();
+
+		GSMaker maker = new GSMaker(project);
+		@SuppressWarnings("unchecked")
+		ObjectGoal<Database, GSProject> storeGoal = (ObjectGoal<Database, GSProject>) maker.getGoal(GSGoalKey.LOAD_DB);
+		Object2LongMap<String> stats = storeGoal.get().getStats();
+
+		PrimerGoal<?> goal = (PrimerGoal<?>) maker.getGoal(GSGoalKey.PRIMER);
+		goal.cleanThis();
+		goal.make();
+		for (String taxid : taxids) {
+			File file = goal.getOutputFile(taxid);
+			assertTrue(file.getName(), file.getName().contains("_primer_"));
+			List<String> lines = Files.readAllLines(file.toPath());
+			long expected = Math.min(5, stats.getLong(taxid));
+			assertEquals(4 * expected, lines.size());
+			for (int i = 0; i < lines.size(); i += 4) {
+				assertTrue(lines.get(i), lines.get(i).contains(":" + taxid + ":"));
+				assertTrue(lines.get(i), lines.get(i).contains(" penalty="));
+			}
+			// Every primer is a k-mer of the tax id: matched against the database, all of them hit it.
+			MatchingResult result = maker.cleanMatch(false, taxid, file.toString());
+			assertEquals(expected, result.getTaxid2Stats().get(taxid).getKMers());
+		}
+		maker.dumpAll();
+	}
+
 	/**
 	 * Puts the configuration files of the {@code human_virus} project in place below the build output,
 	 * copying them from the test resources exactly as {@link DBGoalTest.Dengue1ProjectGoal} does for

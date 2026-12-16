@@ -667,7 +667,11 @@ public enum GSConfigKey implements ConfigKey {
 		public String getTypeDescriptor() {
 			return "list of Strings";
 		}
-	}, GSGoalKey.DB2FASTQ_TAXIDS, GSGoalKey.DB2FASTQ);
+	}, GSGoalKey.DB2FASTQ_TAXIDS, GSGoalKey.DB2FASTQ, GSGoalKey.PRIMER),
+
+	/** The number of primer candidates the goal primer writes per tax id. */
+	@MDDescription("The number of primer candidates the goal `primer` writes per tax id: the best rated *k*-mers of the tax id.")
+	PRIMER_COUNT("primerCount", new IntConfigParamInfo(1, Integer.MAX_VALUE, 10), GSGoalKey.PRIMER);
 
 	/** Default false positive probability for the fill-phase Bloom filter. */
 	public static final double FILL_BLOOM_FILTER_FPP_DEFAULT =  0.00000000001d;
