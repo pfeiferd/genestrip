@@ -97,7 +97,7 @@ public class AdapterFilterTest extends DBGoalTest {
 		// Two lines, so the k-mers across the line break must be there too.
 		Files.write(fasta.toPath(), (">a1 some adapter\n" + ADAPTER.substring(0, 50) + "\n" + ADAPTER.substring(50, 90)
 				+ "\n").getBytes(StandardCharsets.US_ASCII));
-		AdapterKMers adapters = new AdapterKMers(Collections.singletonList(fasta), 31, false);
+		AdapterKMers adapters = new AdapterKMers(Collections.singletonList(fasta), 31, false, Collections.emptyList());
 		List<Long> expected = kmers(ADAPTER.substring(0, 90), 31);
 		assertEquals(60, expected.size());
 		assertEquals(60, adapters.size());
@@ -110,6 +110,41 @@ public class AdapterFilterTest extends DBGoalTest {
 		}
 		for (long kmer : kmers(ADAPTER.substring(100, 200), 31)) {
 			assertFalse(adapters.contains(kmer));
+		}
+	}
+
+	@Test
+	public void testAdapterExcludes() throws IOException {
+		File fasta = File.createTempFile("adapters", ".fa");
+		fasta.deleteOnExit();
+		Files.write(fasta.toPath(), (">gnl|uv|NGB00007.1:1-45 some primer\n" + ADAPTER.substring(0, 60) + "\n"
+				+ ">Rapid_adapter Porechop adapter\n" + ADAPTER.substring(100, 160) + "\n"
+				+ ">kept adapter\n" + ADAPTER.substring(180, 240) + "\n").getBytes(StandardCharsets.US_ASCII));
+		List<Long> first = kmers(ADAPTER.substring(0, 60), 31);
+		List<Long> second = kmers(ADAPTER.substring(100, 160), 31);
+		List<Long> third = kmers(ADAPTER.substring(180, 240), 31);
+
+		// The UniVec entry by its accession, the Porechop entry by its name; a name no entry has is
+		// reported.
+		AdapterKMers adapters = new AdapterKMers(Collections.singletonList(fasta), 31, false,
+				Arrays.asList("NGB00007.1", "Rapid_adapter", "Typo_adapter"));
+		for (long kmer : first) {
+			assertFalse(adapters.contains(kmer));
+		}
+		for (long kmer : second) {
+			assertFalse(adapters.contains(kmer));
+		}
+		for (long kmer : third) {
+			assertTrue(adapters.contains(kmer));
+		}
+		assertEquals(third.size(), adapters.size());
+		assertEquals(Collections.singleton("Typo_adapter"), adapters.getUnmatchedExcludes());
+
+		// The full first word and the last part with its range name the UniVec entry as well.
+		for (String name : new String[] { "gnl|uv|NGB00007.1:1-45", "NGB00007.1:1-45" }) {
+			adapters = new AdapterKMers(Collections.singletonList(fasta), 31, false, Collections.singletonList(name));
+			assertFalse(adapters.contains(first.get(0)));
+			assertTrue(adapters.getUnmatchedExcludes().isEmpty());
 		}
 	}
 

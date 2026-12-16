@@ -82,6 +82,10 @@ public class AdapterKMersGoal<P extends GSProject> extends ObjectGoal<AdapterKMe
 			if (!files.isEmpty() && getLogger().isInfoEnabled()) {
 				getLogger().info("Adapter k-mers to leave out: " + kmers.size() + " from " + files);
 			}
+			if (!kmers.getUnmatchedExcludes().isEmpty() && getLogger().isWarnEnabled()) {
+				getLogger().warn("No adapter entry has these names of " + GSConfigKey.ADAPTER_EXCLUDES.getName() + ": "
+						+ kmers.getUnmatchedExcludes());
+			}
 			set(kmers);
 		} catch (IOException e) {
 			throw new RuntimeException(e);
@@ -89,14 +93,18 @@ public class AdapterKMersGoal<P extends GSProject> extends ObjectGoal<AdapterKMe
 	}
 
 	/**
-	 * Reads the <i>k</i>-mers of the adapter files.
+	 * Reads the <i>k</i>-mers of the adapter files, leaving out the entries {@code adapterExcludes}
+	 * names.
 	 *
 	 * @param files the adapter files, possibly none
 	 * @return the <i>k</i>-mers
 	 * @throws IOException if a file cannot be read
 	 */
 	protected AdapterKMers createAdapterKMers(List<File> files) throws IOException {
+		@SuppressWarnings("unchecked")
+		List<String> excludes = (List<String>) configValue(GSConfigKey.ADAPTER_EXCLUDES);
 		return new AdapterKMers(files, intConfigValue(GSConfigKey.KMER_SIZE),
-				booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES));
+				booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES),
+				excludes == null ? Collections.emptyList() : excludes);
 	}
 }

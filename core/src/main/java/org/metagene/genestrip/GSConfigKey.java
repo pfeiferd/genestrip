@@ -360,6 +360,32 @@ public enum GSConfigKey implements ConfigKey {
 			return "list of Strings";
 		}
 	}, GSGoalKey.DB),
+	/** Names of adapter entries whose k-mers are not left out after all. */
+	@MDDescription("Names of entries of the adapter files, separated by `,`, that are not treated as adapters, so that a single adapter "
+			+ "can be switched off without editing its file. An entry's name is the first word of its fasta header; for UniVec's "
+			+ "headers such as `gnl|uv|NGB00007.1:1-45` the accession `NGB00007.1` names it too. A name that no adapter file has "
+			+ "is reported with a warning. An example is `Rapid_adapter`, the Porechop entry that is a piece of the end of phage Mu "
+			+ "and therefore also occurs in the genome of that phage.")
+	ADAPTER_EXCLUDES("adapterExcludes", new ListConfigParamInfo<String>(Collections.emptyList()) {
+		@Override
+		protected List<String> fromString(String s) {
+			List<String> res = new ArrayList<>();
+			if (s != null && !s.isEmpty()) {
+				for (String t : s.split(",")) {
+					t = t.trim();
+					if (!t.isEmpty()) {
+						res.add(t);
+					}
+				}
+			}
+			return res;
+		}
+
+		@Override
+		public String getTypeDescriptor() {
+			return "list of Strings";
+		}
+	}, GSGoalKey.DB),
 	/** False positive probability of the temporary Bloom filter used by the tempindex goal. */
 	TEMP_BLOOM_FILTER_FPP("tempBloomFilterFpp", new DoubleConfigParamInfo(0, 1, 0.001d, true), true, GSGoalKey.TEMPINDEX),
 	/** Which of the two k-mer counts the temporary Bloom filter is sized from. */
