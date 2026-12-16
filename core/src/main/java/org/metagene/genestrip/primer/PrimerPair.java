@@ -56,6 +56,10 @@ public class PrimerPair {
 	private final int reverseCopies;
 	private final int products;
 	private final int offTargetProducts;
+	// Set by the search in other genomes; -1 while not searched.
+	private final int otherSites;
+	private final int otherProducts;
+	private final int otherMinMismatches;
 
 	/**
 	 * Creates a pair.
@@ -78,12 +82,16 @@ public class PrimerPair {
 			byte[] reverse, double forwardPenalty, double reversePenalty, double forwardTm, double reverseTm,
 			double penalty) {
 		this(taxid, contig, forwardPos, reversePos, amplicon, forward, reverse, forwardPenalty, reversePenalty,
-				forwardTm, reverseTm, penalty, -1, -1, -1, -1);
+				forwardTm, reverseTm, penalty, -1, -1, -1, -1, -1, -1, -1);
 	}
 
 	private PrimerPair(String taxid, String contig, long forwardPos, long reversePos, int amplicon, byte[] forward,
 			byte[] reverse, double forwardPenalty, double reversePenalty, double forwardTm, double reverseTm,
-			double penalty, int forwardCopies, int reverseCopies, int products, int offTargetProducts) {
+			double penalty, int forwardCopies, int reverseCopies, int products, int offTargetProducts,
+			int otherSites, int otherProducts, int otherMinMismatches) {
+		this.otherSites = otherSites;
+		this.otherProducts = otherProducts;
+		this.otherMinMismatches = otherMinMismatches;
 		this.forwardCopies = forwardCopies;
 		this.reverseCopies = reverseCopies;
 		this.products = products;
@@ -165,7 +173,52 @@ public class PrimerPair {
 			double extraPenalty) {
 		return new PrimerPair(taxid, contig, forwardPos, reversePos, amplicon, forward, reverse, forwardPenalty,
 				reversePenalty, forwardTm, reverseTm, penalty + extraPenalty, forwardCopies, reverseCopies, products,
-				offTargetProducts);
+				offTargetProducts, otherSites, otherProducts, otherMinMismatches);
+	}
+
+	/**
+	 * Returns this pair with the result of the search in other genomes, and its penalty raised by the
+	 * given amount.
+	 *
+	 * @param otherSites         the number of sites of either primer in other genomes
+	 * @param otherProducts      the number of products the primers would yield there
+	 * @param otherMinMismatches the fewest mismatches at any such site, or -1 if there is none
+	 * @param extraPenalty       what to add to the penalty
+	 * @return the pair with the result
+	 */
+	public PrimerPair withOtherGenomes(int otherSites, int otherProducts, int otherMinMismatches,
+			double extraPenalty) {
+		return new PrimerPair(taxid, contig, forwardPos, reversePos, amplicon, forward, reverse, forwardPenalty,
+				reversePenalty, forwardTm, reverseTm, penalty + extraPenalty, forwardCopies, reverseCopies, products,
+				offTargetProducts, otherSites, otherProducts, otherMinMismatches);
+	}
+
+	/**
+	 * Returns the number of sites of either primer in other genomes than the target's, where it could
+	 * bind despite mismatches.
+	 *
+	 * @return the number, or -1 if not searched
+	 */
+	public int getOtherSites() {
+		return otherSites;
+	}
+
+	/**
+	 * Returns the number of products the primers would yield in other genomes than the target's.
+	 *
+	 * @return the number, or -1 if not searched
+	 */
+	public int getOtherProducts() {
+		return otherProducts;
+	}
+
+	/**
+	 * Returns the fewest mismatches at a site in another genome.
+	 *
+	 * @return the number, or -1 if there is no such site or none was searched
+	 */
+	public int getOtherMinMismatches() {
+		return otherMinMismatches;
 	}
 
 	/**

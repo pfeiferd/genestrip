@@ -47,6 +47,7 @@ import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.primer.PrimerPair;
 import org.metagene.genestrip.primer.PrimerPairFinder;
+import org.metagene.genestrip.primer.PrimerOffTargets;
 import org.metagene.genestrip.primer.PrimerRating;
 import org.metagene.genestrip.primer.PrimerSites;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
@@ -76,6 +77,12 @@ import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
  * than the amplicon - off target - gets ten points per such product, and half a point per site of a
  * primer beyond those of the target products, so that pairs with multiple sites fall behind.
  * <p>
+ * The second pass reads every genome the database's update read, as that decides what is specific,
+ * {@code updateScope} included. In the genomes of other taxa it looks for sites where a primer could bind
+ * despite mismatches, see {@link PrimerOffTargets}: the database's check is exact, a polymerase is not.
+ * Each product the two primers would yield there costs twenty points, as it is a false positive of the
+ * pair, and each site one point, up to ten.
+ * <p>
  * The database vouches for the specificity of each primer as a whole <i>k</i>-mer, with respect to the
  * genomes its lowest common ancestor update read. It knows nothing of other species or of other
  * individuals of the species.
@@ -98,6 +105,12 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 	private PrimerSites sites;
 	// Per contig of the second pass, the requested tax ids it serves.
 	private Map<String, Set<String>> contigTaxids;
+	// Set for the second pass, which also searches the other genomes for sites despite mismatches.
+	private PrimerOffTargets offTargets;
+	// What the update read, for the second pass to read the same.
+	private GSConfigKey.UpdateScope updateScope;
+	private Set<TaxIdNode> selectedTaxNodes;
+	private Set<TaxIdNode> excludedTaxNodes;
 	private KMerStore<String> store;
 
 	/**
@@ -119,7 +132,9 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal, ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
 			RefSeqFnaFilesDownloadGoal fnaFilesGoal, ObjectGoal<Map<File, TaxIdNode>, P> additionalGoal,
 			ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> dbGoal, Goal<P>... deps) {
-		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
+		// The release is always read, whatever the configuration says about filling the database from it:
+		// the second pass searches the genomes the update read, as DBGoal does.
+		super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, true,
 				Goal.append(deps, accessionMapGoal, dbGoal));
 		this.accessionMapGoal = accessionMapGoal;
 		this.dbGoal = dbGoal;
@@ -153,12 +168,17 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			// Second pass: where the candidates' primers occur in the genomes, to count their copies and
 			// the products they would yield.
 			sites = createSites();
+			offTargets = createOffTargets();
 			for (List<PrimerPair> list : candidates.values()) {
 				for (PrimerPair pair : list) {
 					sites.watch(pair);
+					offTargets.watch(pair);
 				}
 			}
 			contigTaxids = new ConcurrentHashMap<>();
+			updateScope = (GSConfigKey.UpdateScope) configValue(GSConfigKey.UPDATE_SCOPE);
+			selectedTaxNodes = taxNodesGoal.get().getSelected();
+			excludedTaxNodes = taxNodesGoal.get().getExcluded();
 			readFastas();
 
 			int count = intConfigValue(GSConfigKey.PRIMER_COUNT);
@@ -166,7 +186,7 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			for (String taxid : candidates.keySet()) {
 				List<PrimerPair> counted = new ArrayList<>();
 				for (PrimerPair pair : candidates.get(taxid)) {
-					counted.add(countCopies(pair, taxid));
+					counted.add(countOtherGenomes(countCopies(pair, taxid)));
 				}
 				counted.sort(PrimerPair.BEST_FIRST);
 				res.put(taxid, choose(counted, count));
@@ -182,7 +202,10 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			readers.clear();
 			store = null;
 			sites = null;
+			offTargets = null;
 			contigTaxids = null;
+			selectedTaxNodes = null;
+			excludedTaxNodes = null;
 		}
 	}
 
@@ -193,6 +216,31 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 	 */
 	protected PrimerSites createSites() {
 		return new PrimerSites(intConfigValue(GSConfigKey.KMER_SIZE), PrimerSites.DEFAULT_MAX_PRODUCT);
+	}
+
+	/**
+	 * Creates the search for the primers' sites in other genomes for the second pass.
+	 *
+	 * @return the search
+	 */
+	protected PrimerOffTargets createOffTargets() {
+		return new PrimerOffTargets(intConfigValue(GSConfigKey.KMER_SIZE),
+				intConfigValue(GSConfigKey.PRIMER_THREE_PRIME_ANCHOR), intConfigValue(GSConfigKey.PRIMER_MAX_MISMATCHES),
+				PrimerSites.DEFAULT_MAX_PRODUCT);
+	}
+
+	/**
+	 * Returns the pair with its sites in the other genomes the update read and the products they would
+	 * yield, and its penalty raised: by twenty per product, a false positive of the pair, and by one per
+	 * site, up to ten.
+	 *
+	 * @param pair the pair
+	 * @return the pair with the result
+	 */
+	protected PrimerPair countOtherGenomes(PrimerPair pair) {
+		int[] c = offTargets.count(pair);
+		int sites = c[0] + c[1];
+		return pair.withOtherGenomes(sites, c[2], c[3], 20 * c[2] + Math.min(10, sites));
 	}
 
 	/**
@@ -333,7 +381,9 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 		public MyFastaReader(StringLong2DigitTrie contigsPerTaxid) {
 			super(intConfigValue(GSConfigKey.FASTA_LINE_SIZE_BYTES), taxNodesGoal.get().getSelected(),
 					isIncludeRefSeqFna() ? accessionMapGoal.get() : null, intConfigValue(GSConfigKey.KMER_SIZE),
-					intConfigValue(GSConfigKey.MAX_DUST), intConfigValue(GSConfigKey.KMER_SAMPLING),
+					// The second pass must see every window: a site may be dusty or not sampled.
+					sites == null ? intConfigValue(GSConfigKey.MAX_DUST) : -1,
+					sites == null ? intConfigValue(GSConfigKey.KMER_SAMPLING) : 1,
 					booleanConfigValue(GSConfigKey.ASSEMBLY_ACCESSIONS_ONLY), contigsPerTaxid,
 					booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES));
 			heaps = new HashMap<>();
@@ -359,35 +409,21 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			}
 		}
 
-		// The current contig's name, in the second pass.
+		// The current contig's name, in the second pass, and whether it is of a target, so that its
+		// primers' copies are counted, or of another genome the update read, which is searched for sites
+		// despite mismatches.
 		private String contig;
+		private boolean targetContig;
 
 		@Override
 		protected void infoLine() {
-			super.infoLine();
 			contigFinders.clear();
 			contigAllowed.clear();
 			if (sites != null) {
-				// Second pass: only which requested tax ids the contig serves.
-				if (includeContig) {
-					Set<String> served = new HashSet<>();
-					if (total) {
-						served.add(DB2FastqGoal.TOTAL);
-					} else {
-						for (TaxIdNode n = node; n != null; n = n.getParent()) {
-							if (allowed.containsKey(n.getTaxId())) {
-								served.add(n.getTaxId());
-							}
-						}
-					}
-					includeContig = !served.isEmpty();
-					if (includeContig) {
-						contig = contigName();
-						contigTaxids.put(contig, served);
-					}
-				}
+				secondPassInfoLine();
 				return;
 			}
+			super.infoLine();
 			if (includeContig && total) {
 				// Every contig the reader includes is of one of the project's taxa.
 				PrimerPairFinder finder = finders.get(DB2FastqGoal.TOTAL);
@@ -410,6 +446,30 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			}
 		}
 
+		// Decides for the second pass, which reads every contig the update read, as DBGoal does.
+		private void secondPassInfoLine() {
+			if (ignoreMap) {
+				node = mappedNode;
+			} else {
+				updateNodeFromInfoLine();
+			}
+			Set<String> served = new HashSet<>();
+			for (TaxIdNode n = node; n != null; n = n.getParent()) {
+				if (total ? selectedTaxNodes.contains(n) : allowed.containsKey(n.getTaxId())) {
+					served.add(total ? DB2FastqGoal.TOTAL : n.getTaxId());
+				}
+			}
+			targetContig = !served.isEmpty();
+			includeContig = targetContig
+					|| DBGoal.isContigInScope(updateScope, selectedTaxNodes, excludedTaxNodes, node, isRefSeqReleaseContig());
+			if (includeContig) {
+				contig = contigName();
+				if (targetContig) {
+					contigTaxids.put(contig, served);
+				}
+			}
+		}
+
 		// The contig's name: the first word of its header.
 		private String contigName() {
 			int end = 1;
@@ -422,8 +482,13 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 		@Override
 		protected boolean handleStore(long kmer) {
 			if (sites != null) {
-				if (sites.isWatched(kmer)) {
-					sites.add(kmer, contig, bpsInContig - byteRingBuffer.getSize(), byteRingBuffer.getKMer());
+				long pos = bpsInContig - byteRingBuffer.getSize();
+				if (targetContig) {
+					if (sites.isWatched(kmer)) {
+						sites.add(kmer, contig, pos, byteRingBuffer.getKMer());
+					}
+				} else {
+					offTargets.scan(contig, pos, byteRingBuffer.getKMer());
 				}
 				return false;
 			}

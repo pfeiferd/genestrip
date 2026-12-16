@@ -125,7 +125,7 @@ public class PrimerGoal<P extends GSProject> extends DB2FastqGoal<P> {
 	 */
 	protected String describe(PrimerPair pair, int no, boolean forward, PrimerRating rating) {
 		return String.format(Locale.ROOT,
-				"pair=%d primer=%s pairpenalty=%.2f penalty=%.2f gc=%.1f tm=%.1f amplicon=%d contig=%s pos=%d copies=%d products=%d offtarget=%d",
+				"pair=%d primer=%s pairpenalty=%.2f penalty=%.2f gc=%.1f tm=%.1f amplicon=%d contig=%s pos=%d copies=%d products=%d offtarget=%d othersites=%d otherproducts=%d othermismatches=%d",
 				no,
 				forward ? "forward" : "reverse", pair.getPenalty(),
 				forward ? pair.getForwardPenalty() : pair.getReversePenalty(),
@@ -133,6 +133,7 @@ public class PrimerGoal<P extends GSProject> extends DB2FastqGoal<P> {
 				forward ? pair.getForwardTm() : pair.getReverseTm(), pair.getAmplicon(), pair.getContig(),
 				forward ? pair.getForwardPos() : pair.getReversePos(),
 				forward ? pair.getForwardCopies() : pair.getReverseCopies(), pair.getProducts(),
-				pair.getOffTargetProducts());
+				pair.getOffTargetProducts(), pair.getOtherSites(), pair.getOtherProducts(),
+				pair.getOtherMinMismatches());
 	}
 }

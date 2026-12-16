@@ -684,7 +684,15 @@ public enum GSConfigKey implements ConfigKey {
 	@MDDescription("The largest penalty a single primer may have to be considered by the goal `primer`. A penalty of 0 "
 			+ "meets every rule; see the goal for the rules and their penalties. A higher value finds pairs in more places "
 			+ "at the price of worse primers and a longer search.")
-	PRIMER_MAX_PENALTY("primerMaxPenalty", new DoubleConfigParamInfo(0, Double.MAX_VALUE, 1), GSGoalKey.PRIMER);
+	PRIMER_MAX_PENALTY("primerMaxPenalty", new DoubleConfigParamInfo(0, Double.MAX_VALUE, 1), GSGoalKey.PRIMER),
+	/** The number of bases at a primer's 3' end that must match for a site in another genome. */
+	@MDDescription("The number of bases at a primer's 3' end that must match exactly for the goal `primer` to count a site in another "
+			+ "genome where the primer could bind. Mismatches at the 3' end prevent the extension best, so the check starts there.")
+	PRIMER_THREE_PRIME_ANCHOR("primerThreePrimeAnchor", new IntConfigParamInfo(1, 31, 12), GSGoalKey.PRIMER),
+	/** The most mismatches of a whole primer at a site in another genome. */
+	@MDDescription("The most mismatches of a whole primer, its 3' anchor included, for the goal `primer` to count a site in another "
+			+ "genome where the primer could bind.")
+	PRIMER_MAX_MISMATCHES("primerMaxMismatches", new IntConfigParamInfo(0, 31, 6), GSGoalKey.PRIMER);
 
 	/** Default false positive probability for the fill-phase Bloom filter. */
 	public static final double FILL_BLOOM_FILTER_FPP_DEFAULT =  0.00000000001d;

@@ -41,7 +41,10 @@ Changes since version 3.0.
   `primerMaxAmplicon` bases. Primers are rated by GC content, 3' GC clamp, base runs, dinucleotide
   repeats and self-complementarity, pairs also by their difference in melting temperature, their
   pairing with each other and, counted in a second pass over the genomes, the extra sites of their
-  primers and the off-target products these would yield.
+  primers and the off-target products these would yield. The same pass searches the other genomes the
+  database's update read for sites where a primer could bind despite mismatches - its 3' end exact,
+  `primerThreePrimeAnchor` bases, and at most `primerMaxMismatches` in all - and for the products the
+  pair would yield there.
 * **`kMerSampling` enters one *k*-mer in *n*.** A *k*-mer is selected by its bases and not by its
   position, so a *k*-mer is kept in every genome it occurs in or in none of them. That is what keeps
   the tax id of a stored *k*-mer right, and it yields a smaller database over the same genomes and the

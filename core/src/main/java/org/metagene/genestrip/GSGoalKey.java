@@ -88,13 +88,16 @@ public enum GSGoalKey implements GoalKey {
 			+ "`primerMaxAmplicon` bases only the best is kept. A second pass over the genomes counts where the candidates' primers "
 			+ "occur, on either strand, and the products any two sites would yield, facing each other at most 3000 bases apart: "
 			+ "a product of another length than the amplicon is off target and costs ten points, each site of a primer beyond those "
-			+ "of the target products half a point. Of the chosen pairs no two amplicons overlap while there are "
+			+ "of the target products half a point. The same pass reads every other genome the database's update read and looks "
+			+ "for sites where a primer could bind despite mismatches: its last `primerThreePrimeAnchor` bases exact and at most "
+			+ "`primerMaxMismatches` mismatches in all. Each product the pair would yield in such a genome costs twenty points, "
+			+ "each such site one, up to ten. Of the chosen pairs no two amplicons overlap while there are "
 			+ "enough others. Each pair is written as two reads, forward and reverse, whose descriptions give the pair's number and "
 			+ "penalty, the primer's penalty, GC content and melting temperature (nearest-neighbor, SantaLucia 1998, 50 mM Na+, "
 			+ "50 nM oligo), the amplicon length, the contig, the position, the primer's number of sites and the pair's products "
-			+ "and off-target products. The files are named "
-			+ "`<project_name>_primer_<taxid>.fastq`, uncompressed whatever `gzipFastqOutput` says. The database vouches for each primer's specificity only with respect to the "
-			+ "genomes its update read; it knows nothing of other species or of other individuals, "
+			+ "and off-target products, and the sites, products and fewest mismatches in other genomes. The files are named "
+			+ "`<project_name>_primer_<taxid>.fastq`, uncompressed whatever `gzipFastqOutput` says. Specificity is checked only with respect to the "
+			+ "genomes the database's update read; nothing is known of other species or of other individuals, "
 			+ "so the pairs are candidates to be checked further.")
 	PRIMER("primer", true),
 	/** Generates a filtering database for the given project. */
