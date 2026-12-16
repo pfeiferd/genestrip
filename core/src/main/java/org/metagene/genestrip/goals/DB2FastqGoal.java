@@ -42,6 +42,9 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
+import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
+
+import me.tongfei.progressbar.ProgressBar;
 
 /**
  * Generates FASTQ files from the k-mers stored in the database, writing one output file per configured tax id
@@ -113,6 +116,16 @@ public class DB2FastqGoal<P extends GSProject> extends FileListGoal<P> {
     }
 
     /**
+     * Returns the tax id an output file is for, without the suffix {@code +}, or {@link #TOTAL}.
+     *
+     * @param file the output file
+     * @return the tax id
+     */
+    protected String getTaxid(File file) {
+        return fileToTaxid.get(file);
+    }
+
+    /**
      * Creates the generator that writes the k-mers of the database to a fastq file.
      *
      * @param database the database
@@ -133,6 +146,19 @@ public class DB2FastqGoal<P extends GSProject> extends FileListGoal<P> {
                 break;
             }
         }
-        generator.generateFastq(file, TOTAL.equals(taxid) ? null : taxid, getProject().getName() + ":", withDesc);
+        // Every file visits the whole store, so each gets a bar of its own, as in fasta2fastq.
+        try (ProgressBar pb = isProgressBar() ? GSProgressBarCreator.newGSProgressBar(getKey().getName(),
+                generator.getProgressUpdate().max(), 1000, " kmers", generator.getProgressUpdate(), null, true) : null) {
+            generator.generateFastq(file, TOTAL.equals(taxid) ? null : taxid, getProject().getName() + ":", withDesc);
+        }
+    }
+
+    /**
+     * Indicates whether a progress bar should be shown while the store is visited.
+     *
+     * @return whether a progress bar should be shown
+     */
+    protected boolean isProgressBar() {
+        return booleanConfigValue(GSConfigKey.PROGRESS_BAR);
     }
 }

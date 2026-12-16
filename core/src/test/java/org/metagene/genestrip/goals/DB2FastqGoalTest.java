@@ -138,7 +138,7 @@ public class DB2FastqGoalTest extends ComprehensiveFilterTest {
 		String[] taxids = new String[] { "64320", "12637", "11053" };
 		GSProject project = new GSProject(config, "human_virus", null, null, null, null, null, null, null, null, null,
 				false);
-		project.initConfigParam(GSConfigKey.GZIP_FASTQ_OUTPUT, false);
+		// Left at its default, which is to compress, so that the test shows primer does not.
 		project.initConfigParam(GSConfigKey.TAX_IDS, Arrays.asList(taxids));
 		project.initConfigParam(GSConfigKey.PRIMER_COUNT, 5);
 		new HumanVirusProjectGoal(project).make();
@@ -152,18 +152,25 @@ public class DB2FastqGoalTest extends ComprehensiveFilterTest {
 		goal.cleanThis();
 		goal.make();
 		for (String taxid : taxids) {
+			assertTrue(taxid, stats.getLong(taxid) > 0);
 			File file = goal.getOutputFile(taxid);
-			assertTrue(file.getName(), file.getName().contains("_primer_"));
+			assertTrue(file.getName(), file.getName().contains("_primer_") && file.getName().endsWith(".fastq"));
 			List<String> lines = Files.readAllLines(file.toPath());
-			long expected = Math.min(5, stats.getLong(taxid));
-			assertEquals(4 * expected, lines.size());
-			for (int i = 0; i < lines.size(); i += 4) {
-				assertTrue(lines.get(i), lines.get(i).contains(":" + taxid + ":"));
-				assertTrue(lines.get(i), lines.get(i).contains(" penalty="));
+			// Two reads of four lines per pair; a viral genome of some ten thousand bases has at least one.
+			int pairs = lines.size() / 8;
+			assertEquals(8 * pairs, lines.size());
+			assertTrue(taxid, pairs >= 1 && pairs <= 5);
+			for (int i = 0; i < lines.size(); i += 8) {
+				String forward = lines.get(i);
+				String reverse = lines.get(i + 4);
+				assertTrue(forward, forward.contains(":" + taxid + ":") && forward.contains(" primer=forward"));
+				assertTrue(reverse, reverse.contains(":" + taxid + ":") && reverse.contains(" primer=reverse"));
+				int amplicon = Integer.parseInt(forward.replaceAll(".* amplicon=([0-9]+).*", "$1"));
+				assertTrue(forward, amplicon >= 80 && amplicon <= 300);
 			}
 			// Every primer is a k-mer of the tax id: matched against the database, all of them hit it.
 			MatchingResult result = maker.cleanMatch(false, taxid, file.toString());
-			assertEquals(expected, result.getTaxid2Stats().get(taxid).getKMers());
+			assertEquals(2 * pairs, result.getTaxid2Stats().get(taxid).getKMers());
 		}
 		maker.dumpAll();
 	}

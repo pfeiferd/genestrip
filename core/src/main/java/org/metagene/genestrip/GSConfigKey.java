@@ -60,7 +60,8 @@ public enum GSConfigKey implements ConfigKey {
 	THREADS("threads", new IntConfigParamInfo(-1, 64, -1), GSGoalKey.DB, GSGoalKey.MATCH, GSGoalKey.MATCHLR, GSGoalKey.FILTER),
 	/** Whether to show a progress bar for longer running steps. */
 	@MDDescription("Whether to show a progress bar on the command line for longer taking process steps.")
-	PROGRESS_BAR("progressBar", new BooleanConfigParamInfo(true), GSGoalKey.DB, GSGoalKey.MATCH, GSGoalKey.MATCHLR, GSGoalKey.FILTER),
+	PROGRESS_BAR("progressBar", new BooleanConfigParamInfo(true), GSGoalKey.DB, GSGoalKey.MATCH, GSGoalKey.MATCHLR, GSGoalKey.FILTER,
+			GSGoalKey.DB2FASTQ, GSGoalKey.PRIMER_PAIRS, GSGoalKey.FASTA2FASTQ),
 	/** Update period in milliseconds for the progress bar. */
 	@MDDescription("Update period in ms for progress bar (if shown).")
 	PROGRESS_BAR_UPDATE("progressBarUpdateMs", new IntConfigParamInfo(100, Integer.MAX_VALUE, 1000), GSGoalKey.DB, GSGoalKey.MATCH, GSGoalKey.MATCHLR, GSGoalKey.FILTER),
@@ -667,11 +668,23 @@ public enum GSConfigKey implements ConfigKey {
 		public String getTypeDescriptor() {
 			return "list of Strings";
 		}
-	}, GSGoalKey.DB2FASTQ_TAXIDS, GSGoalKey.DB2FASTQ, GSGoalKey.PRIMER),
+	}, GSGoalKey.DB2FASTQ_TAXIDS, GSGoalKey.DB2FASTQ, GSGoalKey.PRIMER, GSGoalKey.PRIMER_PAIRS),
 
-	/** The number of primer candidates the goal primer writes per tax id. */
-	@MDDescription("The number of primer candidates the goal `primer` writes per tax id: the best rated *k*-mers of the tax id.")
-	PRIMER_COUNT("primerCount", new IntConfigParamInfo(1, Integer.MAX_VALUE, 10), GSGoalKey.PRIMER);
+	/** The number of primer pairs the goal primer writes per tax id. */
+	@MDDescription("The number of primer pairs the goal `primer` writes per tax id: the best rated ones whose amplicons do not overlap.")
+	PRIMER_COUNT("primerCount", new IntConfigParamInfo(1, Integer.MAX_VALUE, 10), GSGoalKey.PRIMER),
+	/** The minimum amplicon length of a primer pair. */
+	@MDDescription("The minimum length of the amplicon of a primer pair found by the goal `primer`, primers included.")
+	PRIMER_MIN_AMPLICON("primerMinAmplicon", new IntConfigParamInfo(1, Integer.MAX_VALUE, 80), GSGoalKey.PRIMER),
+	/** The maximum amplicon length of a primer pair. */
+	@MDDescription("The maximum length of the amplicon of a primer pair found by the goal `primer`, primers included. "
+			+ "The genome is searched in one pass with a window of this length.")
+	PRIMER_MAX_AMPLICON("primerMaxAmplicon", new IntConfigParamInfo(1, Integer.MAX_VALUE, 300), GSGoalKey.PRIMER),
+	/** The largest penalty a single primer may have. */
+	@MDDescription("The largest penalty a single primer may have to be considered by the goal `primer`. A penalty of 0 "
+			+ "meets every rule; see the goal for the rules and their penalties. A higher value finds pairs in more places "
+			+ "at the price of worse primers and a longer search.")
+	PRIMER_MAX_PENALTY("primerMaxPenalty", new DoubleConfigParamInfo(0, Double.MAX_VALUE, 1), GSGoalKey.PRIMER);
 
 	/** Default false positive probability for the fill-phase Bloom filter. */
 	public static final double FILL_BLOOM_FILTER_FPP_DEFAULT =  0.00000000001d;

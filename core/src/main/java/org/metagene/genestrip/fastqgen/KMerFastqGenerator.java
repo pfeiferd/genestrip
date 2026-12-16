@@ -35,6 +35,7 @@ import org.metagene.genestrip.store.KMerStore.IndexedKMerStoreVisitor;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.util.CGAT;
+import org.metagene.genestrip.util.progressbar.GSProgressUpdate;
 
 /**
  * Generates a FASTQ file from a k-mer store database by decoding each stored k-mer back into bases
@@ -49,6 +50,8 @@ public class KMerFastqGenerator {
 	protected final KMerStore<SmallTaxTree.SmallTaxIdNode> kmerStore;
 	/** A buffer of k bytes for decoding a k-mer into bases. */
 	protected final byte[] data;
+	/** The number of stored k-mers visited so far by the current generation, for the progress bar. */
+	protected long visited;
 
 	/**
 	 * Creates a generator over the k-mer store of the given database.
@@ -86,12 +89,14 @@ public class KMerFastqGenerator {
 	 * @throws IOException if writing to the stream fails
 	 */
 	public void generateFastq(OutputStream out, String taxid, String header, boolean withDesc) throws IOException {
+		visited = 0;
 		FastQWriter fastQWriter = new FastQWriter(GENESTRIP_ID + ":" + header, out);
 		fastQWriter.start();
 
 		kmerStore.visit(new IndexedKMerStoreVisitor<SmallTaxTree.SmallTaxIdNode>() {
 			@Override
 			public void nextValue(KMerStore<SmallTaxTree.SmallTaxIdNode> trie, long kmer, int index, long i) {
+				visited++;
 				SmallTaxTree.SmallTaxIdNode node = kmerStore.getValueForIndex(index);
 				if (isMatchingNode(node, taxid, withDesc)) {
 					CGAT.longToKMerStraight(kmer, data, 0, data.length);
@@ -100,6 +105,26 @@ public class KMerFastqGenerator {
 			}
 		});
 		fastQWriter.done();
+	}
+
+	/**
+	 * Returns the progress of the current generation: the stored k-mers visited out of all of them.
+	 * Every generation visits the whole store, whatever the tax id.
+	 *
+	 * @return the progress, for a progress bar
+	 */
+	public GSProgressUpdate getProgressUpdate() {
+		return new GSProgressUpdate() {
+			@Override
+			public long current() {
+				return visited;
+			}
+
+			@Override
+			public long max() {
+				return kmerStore.getEntries();
+			}
+		};
 	}
 
 	/**

@@ -444,7 +444,13 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         Goal<P> db2fastqGoal = new DB2FastqGoal(project, GSGoalKey.DB2FASTQ, db2fastqTaxNodesGoal, loadDBGoal, projectSetupGoal);
         registerGoal(db2fastqGoal);
 
-        Goal<P> primerGoal = new PrimerGoal<P>(project, GSGoalKey.PRIMER, db2fastqTaxNodesGoal, loadDBGoal, projectSetupGoal);
+        PrimerPairsGoal<P> primerPairsGoal = new PrimerPairsGoal<P>(project, GSGoalKey.PRIMER_PAIRS,
+                getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal, additionalFastasGoal,
+                accessionMapGoal, loadDBGoal);
+        registerGoal(primerPairsGoal);
+
+        Goal<P> primerGoal = new PrimerGoal<P>(project, GSGoalKey.PRIMER, db2fastqTaxNodesGoal, loadDBGoal,
+                primerPairsGoal, projectSetupGoal);
         registerGoal(primerGoal);
 
         SVGTaxTreeGoal<P> svgTaxTreeGoal = new SVGTaxTreeGoal<P>(project, GSGoalKey.SVG_TAX_TREE, loadDBGoal, projectSetupGoal);

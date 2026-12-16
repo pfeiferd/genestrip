@@ -12,4 +12,17 @@ scriptdir=$(dirname "$0")
 # Override per run with GS_XMX if a machine has more or less.
 : "${GS_XMX:=56g}"
 
-java -Xmx"$GS_XMX" -jar $scriptdir/../lib/genestrip.jar -d $scriptdir/../data "$@" 
+# The base directory beside this script, unless the call names one itself: with -d given twice, the
+# first would count, and a -d of the call would be ignored.
+basedir="$scriptdir/../data"
+for arg in "$@"; do
+  if [ "$arg" = "-d" ]; then
+    basedir=""
+  fi
+done
+
+if [ -n "$basedir" ]; then
+  java -Xmx"$GS_XMX" -jar $scriptdir/../lib/genestrip.jar -d "$basedir" "$@"
+else
+  java -Xmx"$GS_XMX" -jar $scriptdir/../lib/genestrip.jar "$@"
+fi

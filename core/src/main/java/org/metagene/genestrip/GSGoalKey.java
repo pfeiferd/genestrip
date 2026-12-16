@@ -70,14 +70,32 @@ public enum GSGoalKey implements GoalKey {
 			+ "The command line option `tx` serves at selecting the corresponding tax ids for the fastq files to be generated. "
 			+ "If the option is omitted, then fastq files for *all* tax ids from the database will be generated.")
 	DB2FASTQ("db2fastq", true),
-	/** Generates fastq files of primer candidates from the database, a fixed number per tax id. */
-	@MDDescription("Generate fastq files of primer candidates from the database, like `db2fastq` with the same choice of tax ids, "
-			+ "but with only the `primerCount` *k*-mers per tax id that are best suited as PCR primers. A *k*-mer is rated as a whole "
-			+ "by the usual rules of primer design: GC content within 40 to 60 %, a GC clamp at the 3' end, no runs of four or more "
-			+ "equal bases, no dinucleotide repeats and little self-complementarity, the least at the 3' end. Both orientations are rated "
-			+ "and the better one is written, and overlapping *k*-mers of one region are passed over while there are others. Each read's "
-			+ "description gives its penalty (the lower the better), its GC content and its melting temperature "
-			+ "(nearest-neighbor, SantaLucia 1998, 50 mM Na+, 50 nM oligo). The files are named `<project_name>_primer_<taxid>.fastq.gz`.")
+	/** Finds PCR primer pairs for the requested tax ids, from their genomes and the database. */
+	@MDDescription("Find PCR primer pairs for the tax ids of `taxids` or `-tx`, in memory. The genomes of the project's taxa are "
+			+ "read once more, and every *k*-mer of a genome of such a tax id is looked up in the database: it is specific to the tax id "
+			+ "if the database files it there, or, with the suffix `+`, there or below, as for `db2fastq`. Without tax ids, the pairs are "
+			+ "for the project's taxa as a whole, as `db2fastq` then writes the whole database.")
+	PRIMER_PAIRS("primerpairs"),
+	/** Writes fastq files of primer pairs, a fixed number per tax id. */
+	@MDDescription("Write PCR primer pairs for the tax ids of `taxids` or `-tx`, the `primerCount` best per tax id, as found by the "
+			+ "goal `primerpairs`. Both primers of a pair are *k*-mers specific to the tax id according to the database, the forward primer "
+			+ "as it stands on a contig of the tax id's genome and the reverse primer as the reverse complement of the contig downstream, "
+			+ "with an amplicon between `primerMinAmplicon` and `primerMaxAmplicon` bases. A primer is rated by the usual rules of primer "
+			+ "design: GC content within 40 to 60 %, a GC clamp at the 3' end, no runs of four or more equal bases, no dinucleotide "
+			+ "repeats and little self-complementarity, the least at the 3' end; it is considered if its penalty is at most "
+			+ "`primerMaxPenalty`. A pair adds half a point per degree of difference between the melting temperatures of its primers "
+			+ "and a penalty for the primers pairing with each other. Of the pairs whose reverse primer starts within one stretch of "
+			+ "`primerMaxAmplicon` bases only the best is kept. A second pass over the genomes counts where the candidates' primers "
+			+ "occur, on either strand, and the products any two sites would yield, facing each other at most 3000 bases apart: "
+			+ "a product of another length than the amplicon is off target and costs ten points, each site of a primer beyond those "
+			+ "of the target products half a point. Of the chosen pairs no two amplicons overlap while there are "
+			+ "enough others. Each pair is written as two reads, forward and reverse, whose descriptions give the pair's number and "
+			+ "penalty, the primer's penalty, GC content and melting temperature (nearest-neighbor, SantaLucia 1998, 50 mM Na+, "
+			+ "50 nM oligo), the amplicon length, the contig, the position, the primer's number of sites and the pair's products "
+			+ "and off-target products. The files are named "
+			+ "`<project_name>_primer_<taxid>.fastq`, uncompressed whatever `gzipFastqOutput` says. The database vouches for each primer's specificity only with respect to the "
+			+ "genomes its update read; it knows nothing of other species or of other individuals, "
+			+ "so the pairs are candidates to be checked further.")
 	PRIMER("primer", true),
 	/** Generates a filtering database for the given project. */
 	@MDDescription("Generate a filtering database with respect to a given project.")
