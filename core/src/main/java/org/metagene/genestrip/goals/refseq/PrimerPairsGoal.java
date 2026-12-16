@@ -185,8 +185,14 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 			Map<String, List<PrimerPair>> res = new LinkedHashMap<>();
 			for (String taxid : candidates.keySet()) {
 				List<PrimerPair> counted = new ArrayList<>();
+				long otherSites = 0;
 				for (PrimerPair pair : candidates.get(taxid)) {
-					counted.add(countOtherGenomes(countCopies(pair, taxid)));
+					PrimerPair c = countOtherGenomes(countCopies(pair, taxid));
+					otherSites += c.getOtherSites();
+					counted.add(c);
+				}
+				if (getLogger().isInfoEnabled()) {
+					getLogger().info("Sites in other genomes of the candidates' primers for " + taxid + ": " + otherSites);
 				}
 				counted.sort(PrimerPair.BEST_FIRST);
 				res.put(taxid, choose(counted, count));
@@ -238,7 +244,12 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 	 * @return the pair with the result
 	 */
 	protected PrimerPair countOtherGenomes(PrimerPair pair) {
-		int[] c = offTargets.count(pair);
+		// A contig that serves the pair's own tax id is no other genome, if a target of another one.
+		String taxid = pair.getTaxid();
+		int[] c = offTargets.count(pair, contig -> {
+			Set<String> taxids = contigTaxids.get(contig);
+			return taxids == null || !taxids.contains(taxid);
+		});
 		int sites = c[0] + c[1];
 		return pair.withOtherGenomes(sites, c[2], c[3], 20 * c[2] + Math.min(10, sites));
 	}
@@ -483,13 +494,12 @@ public class PrimerPairsGoal<P extends GSProject> extends FastaReaderGoal<Map<St
 		protected boolean handleStore(long kmer) {
 			if (sites != null) {
 				long pos = bpsInContig - byteRingBuffer.getSize();
-				if (targetContig) {
-					if (sites.isWatched(kmer)) {
-						sites.add(kmer, contig, pos, byteRingBuffer.getKMer());
-					}
-				} else {
-					offTargets.scan(contig, pos, byteRingBuffer.getKMer());
+				if (targetContig && sites.isWatched(kmer)) {
+					sites.add(kmer, contig, pos, byteRingBuffer.getKMer());
 				}
+				// Every contig is searched: one that is a target of one requested tax id is another
+				// genome for the others. Which contigs count is decided per pair, see countOtherGenomes.
+				offTargets.scan(contig, pos, byteRingBuffer.getKMer());
 				return false;
 			}
 			String stored = store.getLong(kmer, null);

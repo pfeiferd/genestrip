@@ -26,6 +26,7 @@ package org.metagene.genestrip.primer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.metagene.genestrip.util.CGAT;
 
@@ -66,11 +67,13 @@ public class PrimerOffTargets {
 		final String contig;
 		final long pos;
 		final boolean right;
+		final int mismatches;
 
-		Site(String contig, long pos, boolean right) {
+		Site(String contig, long pos, boolean right, int mismatches) {
 			this.contig = contig;
 			this.pos = pos;
 			this.right = right;
+			this.mismatches = mismatches;
 		}
 	}
 
@@ -79,7 +82,6 @@ public class PrimerOffTargets {
 		final long reverse;
 		final List<Site> sites = new ArrayList<>();
 		int count;
-		int minMismatches = Integer.MAX_VALUE;
 
 		Primer(long straight, long reverse) {
 			this.straight = straight;
@@ -167,9 +169,8 @@ public class PrimerOffTargets {
 		if (mismatches <= maxMismatches) {
 			synchronized (p) {
 				p.count++;
-				p.minMismatches = Math.min(p.minMismatches, mismatches);
 				if (p.sites.size() < MAX_SITES) {
-					p.sites.add(new Site(contig, pos, right));
+					p.sites.add(new Site(contig, pos, right, mismatches));
 				}
 			}
 		}
@@ -191,20 +192,31 @@ public class PrimerOffTargets {
 	/**
 	 * Counts the pair's sites in other genomes and the products they would yield.
 	 *
-	 * @param pair the pair
+	 * @param pair  the pair
+	 * @param other which contigs are of other genomes than the pair's target, by name
 	 * @return the forward primer's sites, the reverse primer's sites, the products, and the fewest
 	 *         mismatches at any site, or -1 if there is none
 	 */
-	public int[] count(PrimerPair pair) {
+	public int[] count(PrimerPair pair, Predicate<String> other) {
 		Primer f = primers.get(CGAT.kMerToLongStraight(pair.getForward(), 0, k, null));
 		Primer r = primers.get(CGAT.kMerToLongStraight(pair.getReverse(), 0, k, null));
 		List<Site> right = new ArrayList<>();
 		List<Site> left = new ArrayList<>();
-		for (Primer p : new Primer[] { f, r }) {
+		int[] sites = new int[2];
+		int min = Integer.MAX_VALUE;
+		Primer[] both = { f, r };
+		for (int i = 0; i < 2; i++) {
+			Primer p = both[i];
 			if (p != null) {
 				for (Site s : p.sites) {
-					(s.right ? right : left).add(s);
+					if (other.test(s.contig)) {
+						(s.right ? right : left).add(s);
+						sites[i]++;
+						min = Math.min(min, s.mismatches);
+					}
 				}
+				// Sites beyond the recorded ones are counted, but neither placed nor attributed.
+				sites[i] += p.count - p.sites.size();
 			}
 		}
 		int products = 0;
@@ -215,9 +227,6 @@ public class PrimerOffTargets {
 				}
 			}
 		}
-		int min = Math.min(f == null ? Integer.MAX_VALUE : f.minMismatches,
-				r == null ? Integer.MAX_VALUE : r.minMismatches);
-		return new int[] { f == null ? 0 : f.count, r == null ? 0 : r.count, products,
-				min == Integer.MAX_VALUE ? -1 : min };
+		return new int[] { sites[0], sites[1], products, min == Integer.MAX_VALUE ? -1 : min };
 	}
 }

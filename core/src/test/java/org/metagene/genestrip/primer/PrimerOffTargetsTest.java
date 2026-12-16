@@ -53,13 +53,17 @@ public class PrimerOffTargetsTest {
 		return res;
 	}
 
-	private int[] search(byte[] other, PrimerPair pair) {
+	private PrimerOffTargets scanned(byte[] other, PrimerPair pair) {
 		PrimerOffTargets offTargets = new PrimerOffTargets(K, 12, 6, PrimerSites.DEFAULT_MAX_PRODUCT);
 		offTargets.watch(pair);
 		for (int pos = 0; pos + K <= other.length; pos++) {
 			offTargets.scan("o1", pos, CGAT.kMerToLongStraight(other, pos, K, null));
 		}
-		return offTargets.count(pair);
+		return offTargets;
+	}
+
+	private int[] search(byte[] other, PrimerPair pair) {
+		return scanned(other, pair).count(pair, c -> true);
 	}
 
 	@Test
@@ -97,5 +101,8 @@ public class PrimerOffTargetsTest {
 		System.arraycopy(mutate(f, 30), 0, other, 3000, K);
 		System.arraycopy(mutate(f, 0, 2, 4, 6, 8, 10, 12), 0, other, 3500, K);
 		assertArrayEquals(new int[] { 1, 1, 1, 2 }, search(other, pair));
+
+		// A contig that is of the pair's own target does not count.
+		assertArrayEquals(new int[] { 0, 0, 0, -1 }, scanned(other, pair).count(pair, c -> !c.equals("o1")));
 	}
 }
