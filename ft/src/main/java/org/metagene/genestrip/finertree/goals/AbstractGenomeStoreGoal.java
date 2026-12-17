@@ -114,7 +114,17 @@ public abstract class AbstractGenomeStoreGoal<T, P extends FTProject> extends Fa
      * whether the RefSeq release is read rather than following {@code refseq.filldb}: a pass that has to
      * read what the update read reads it always.
      *
+     * @param project          the project
+     * @param key              the key of the goal
+     * @param bundle           the execution context for the reading threads
+     * @param categoriesGoal   the goal of the RefSeq categories to read
+     * @param taxNodesGoal     the goal of the selected tax nodes
+     * @param fnaFilesGoal     the goal of the RefSeq release files
+     * @param additionalGoal   the goal of the additional fasta files with their tax nodes
+     * @param accessionMapGoal the goal of the map from accessions to tax nodes
+     * @param storeGoal        the goal loading the database
      * @param includeRefSeqFna whether the RefSeq release is read
+     * @param deps             further goals this goal depends on
      */
     @SafeVarargs
     protected AbstractGenomeStoreGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,

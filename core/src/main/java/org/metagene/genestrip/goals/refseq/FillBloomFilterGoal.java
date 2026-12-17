@@ -345,8 +345,11 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
     protected static class UnusableFilterException extends Exception {
         private static final long serialVersionUID = 1L;
 
+        /** The number of k-mers the filter was sized for. */
         private final long sizingCount;
+        /** The number of k-mers entered into the filter. */
         private final long entries;
+        /** The false-positive probability the filter reached. */
         private final double reachedFpp;
 
         UnusableFilterException(long sizingCount, long entries, double reachedFpp) {
@@ -471,6 +474,7 @@ public class FillBloomFilterGoal<P extends GSProject> extends FastaReaderGoal<Fi
          * @param genomeNodes whether to rework into an artificial {@code GENOME} node
          * @param idNodes whether to rework into an artificial {@code ID} node
          * @param idStringGenerator generator for artificial tax ids
+         * @param foldTaxaBelow the rank below which genomes are filed at their ancestor of that rank, or {@code null} for none
          */
         public MyFastaReader(int bufferSize, Set<TaxIdNode> taxNodes, AccessionMap accessionMap, int k,
                              ProbFilter filter, int maxDust, int kMerSampling, boolean assemblyAccessionsOnly, StringLong2DigitTrie contigsPerTaxid, boolean enableLowerCaseBases,

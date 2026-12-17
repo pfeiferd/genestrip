@@ -269,6 +269,7 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 		 * @param fileNodes whether artificial {@code FILE} nodes are used
 		 * @param genomeNodes whether artificial {@code GENOME} nodes are used
 		 * @param idNodes whether artificial {@code ID} nodes are used
+		 * @param foldTaxaBelow the rank below which genomes are filed at their ancestor of that rank, or {@code null} for none
 		 */
 		@SuppressWarnings("unchecked")
 		public MyFastaReader(int bufferSize, TaxTree taxTree, Set<TaxIdNode> taxNodes, AccessionMap accessionMap, KMerStore<String> store,

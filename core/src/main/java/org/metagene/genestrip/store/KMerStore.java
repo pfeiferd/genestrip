@@ -377,6 +377,11 @@ public interface KMerStore<V extends Serializable> extends Serializable {
 		throw new UnsupportedOperationException("This store does not keep hits in its entries.");
 	}
 
+	/**
+	 * Visits the entries of a store together with their store index.
+	 *
+	 * @param <V> the value type
+	 */
 	public interface IndexedKMerStoreVisitor<V extends Serializable> {
 		/**
 		 * Called for each stored entry during a {@link KMerStore#visit(IndexedKMerStoreVisitor)}.

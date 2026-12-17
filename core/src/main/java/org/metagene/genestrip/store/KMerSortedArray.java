@@ -190,6 +190,17 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 		sorted = false;
 	}
 
+	/**
+	 * Creates a store with a fill-time Bloom filter of its own, sized to hold {@code size} k-mers.
+	 *
+	 * @param k the k-mer length
+	 * @param entryFpp the false-positive probability of the fill-time Bloom filter
+	 * @param optimizedFpp the target false-positive probability after optimization
+	 * @param initialValues the initial list of values
+	 * @param enforceLarge whether to enforce the big-array layout
+	 * @param xor whether the Bloom filter is an {@link XORBloomFilter}
+	 * @param size the number of expected k-mer entries to reserve storage for
+	 */
 	public KMerSortedArray(int k, double entryFpp, double optimizedFpp, List<V> initialValues, boolean enforceLarge, boolean xor, long size) {
 		this(k, initialValues, enforceLarge,
 				xor ? new XORBloomFilter(entryFpp, size) : new BloomFilter(entryFpp, size), optimizedFpp, size);

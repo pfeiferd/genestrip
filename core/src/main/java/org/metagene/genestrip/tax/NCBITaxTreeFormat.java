@@ -48,6 +48,10 @@ import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
 public class NCBITaxTreeFormat implements TaxTreeFormat {
 	private static final int MAX_LINE_SIZE = 4096;
 
+	/** Creates the format. */
+	public NCBITaxTreeFormat() {
+	}
+
 	/** File name of the NCBI taxonomy nodes dump. */
 	public static final String NODES_DMP = "nodes.dmp";
 	/** File name of the NCBI taxonomy names dump. */

@@ -256,6 +256,7 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 		 * @param genomeNodes whether to rework into an artificial {@code GENOME} node
 		 * @param idNodes whether to rework into an artificial {@code ID} node
 		 * @param idStringGenerator generator for artificial tax ids
+		 * @param foldTaxaBelow the rank below which genomes are filed at their ancestor of that rank, or {@code null} for none
 		 */
 		public MyFastaReader(int bufferSize, Set<TaxIdNode> taxNodes, AccessionMap accessionMap,
 							 KMerStore<String> store, int maxDust, int kMerSampling, boolean assemblyAccessionsOnly, StringLong2DigitTrie contigsPerTaxid, boolean enableLowerCaseBases,

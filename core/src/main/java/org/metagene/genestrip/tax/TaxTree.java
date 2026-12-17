@@ -226,6 +226,14 @@ public class TaxTree {
 		return substitute;
 	}
 
+	/**
+	 * Returns the artificial {@code DATA}-rank child of the given node, creating it (with a freshly
+	 * generated artificial tax id) if it does not yet exist and a generator is given. Thread-safe.
+	 *
+	 * @param node              the parent node
+	 * @param idStringGenerator generator for the artificial tax id, or {@code null} to only look it up
+	 * @return the {@code DATA} child, or {@code null} if there is none and none is created
+	 */
 	public TaxIdNode dataNode(TaxIdNode node, IDStringGenerator idStringGenerator) {
 		TaxIdNode substitute = node.getDataChild();
 		if (substitute == null) {
@@ -525,6 +533,11 @@ public class TaxTree {
 			return null;
 		}
 
+		/**
+		 * Returns the direct child of rank {@code DATA}, or {@code null} if none.
+		 *
+		 * @return the {@code DATA} child, or {@code null}
+		 */
 		public TaxIdNode getDataChild() {
 			if (subNodes == null) {
 				return null;

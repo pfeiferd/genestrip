@@ -70,7 +70,9 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	public static class KMerCounts implements Serializable {
 		private static final long serialVersionUID = 1L;
 
+		/** The number of k-mers counted with duplicates. */
 		private final long withDuplicates;
+		/** The number of distinct k-mers. */
 		private final long distinct;
 		/**
 		 * Creates the pair of counts.

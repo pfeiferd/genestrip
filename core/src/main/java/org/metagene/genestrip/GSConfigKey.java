@@ -1300,6 +1300,7 @@ public enum GSConfigKey implements ConfigKey {
 		}
 	}
 
+	/** Which contigs of the RefSeq release the update of a database considers; see {@code refseq.updateScope}. */
 	public enum UpdateScope {
 		/**
 		 * Every contig of the release. This is what the update exists for: a k-mer carried by a genome
@@ -1421,6 +1422,7 @@ public enum GSConfigKey implements ConfigKey {
 		}
 	}
 
+	/** Parameter info for a taxonomic rank, given by its name, or {@code null}. */
 	public static class RankConfigParamInfo extends ConfigParamInfo<Rank> {
 		/**
 		 * Creates parameter info for a taxonomic rank.
