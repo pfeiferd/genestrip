@@ -35,7 +35,7 @@ Changes since version 3.0.
   Nanopore's kits taken from the tool Porechop and shipped with Genestrip. The new goal `adapterfasta`
   provides both. Further files can be named in `additional.txt`, with `adapter` in place of the tax id,
   and single entries can be switched off by name with `adapterExcludes`.
-* **The new goal `primer` writes PCR primer pairs** for the tax ids `db2fastq` takes, `primerCount` per
+* **The new goal `primer` of the module gdist writes PCR primer pairs** for the tax ids `db2fastq` takes, `primerCount` per
   tax id (10 by default). The genomes of the tax id are searched for *k*-mers the database files at it,
   and these are paired as forward and reverse primers with an amplicon between `primerMinAmplicon` and
   `primerMaxAmplicon` bases. Primers are rated by GC content, 3' GC clamp, base runs, dinucleotide

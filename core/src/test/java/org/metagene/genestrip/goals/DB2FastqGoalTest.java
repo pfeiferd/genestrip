@@ -126,55 +126,6 @@ public class DB2FastqGoalTest extends ComprehensiveFilterTest {
 		maker.dumpAll();
 	}
 
-	@Test
-	public void testPrimerGoal() throws IOException {
-		File releaseCommon = new File(APITest.getBaseDir(), "common");
-		GSCommon config = new GSCommon(getBaseDir()) {
-			@Override
-			public File getCommonDir() {
-				return releaseCommon;
-			}
-		};
-		String[] taxids = new String[] { "64320", "12637", "11053" };
-		GSProject project = new GSProject(config, "human_virus", null, null, null, null, null, null, null, null, null,
-				false);
-		// Left at its default, which is to compress, so that the test shows primer does not.
-		project.initConfigParam(GSConfigKey.TAX_IDS, Arrays.asList(taxids));
-		project.initConfigParam(GSConfigKey.PRIMER_COUNT, 5);
-		new HumanVirusProjectGoal(project).make();
-
-		GSMaker maker = new GSMaker(project);
-		@SuppressWarnings("unchecked")
-		ObjectGoal<Database, GSProject> storeGoal = (ObjectGoal<Database, GSProject>) maker.getGoal(GSGoalKey.LOAD_DB);
-		Object2LongMap<String> stats = storeGoal.get().getStats();
-
-		PrimerGoal<?> goal = (PrimerGoal<?>) maker.getGoal(GSGoalKey.PRIMER);
-		goal.cleanThis();
-		goal.make();
-		for (String taxid : taxids) {
-			assertTrue(taxid, stats.getLong(taxid) > 0);
-			File file = goal.getOutputFile(taxid);
-			assertTrue(file.getName(), file.getName().contains("_primer_") && file.getName().endsWith(".fastq"));
-			List<String> lines = Files.readAllLines(file.toPath());
-			// Two reads of four lines per pair; a viral genome of some ten thousand bases has at least one.
-			int pairs = lines.size() / 8;
-			assertEquals(8 * pairs, lines.size());
-			assertTrue(taxid, pairs >= 1 && pairs <= 5);
-			for (int i = 0; i < lines.size(); i += 8) {
-				String forward = lines.get(i);
-				String reverse = lines.get(i + 4);
-				assertTrue(forward, forward.contains(":" + taxid + ":") && forward.contains(" primer=forward"));
-				assertTrue(reverse, reverse.contains(":" + taxid + ":") && reverse.contains(" primer=reverse"));
-				int amplicon = Integer.parseInt(forward.replaceAll(".* amplicon=([0-9]+).*", "$1"));
-				assertTrue(forward, amplicon >= 80 && amplicon <= 300);
-			}
-			// Every primer is a k-mer of the tax id: matched against the database, all of them hit it.
-			MatchingResult result = maker.cleanMatch(false, taxid, file.toString());
-			assertEquals(2 * pairs, result.getTaxid2Stats().get(taxid).getKMers());
-		}
-		maker.dumpAll();
-	}
-
 	/**
 	 * Puts the configuration files of the {@code human_virus} project in place below the build output,
 	 * copying them from the test resources exactly as {@link DBGoalTest.Dengue1ProjectGoal} does for

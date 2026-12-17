@@ -23,6 +23,8 @@ import org.metagene.genestrip.gdist.goals.GDistLayoutGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchResultGoal;
 import org.metagene.genestrip.gdist.goals.LoadGDistGoal;
+import org.metagene.genestrip.gdist.goals.PrimerGoal;
+import org.metagene.genestrip.gdist.goals.PrimerPairsGoal;
 import org.metagene.genestrip.gdist.goals.StoreGDistGoal;
 import org.metagene.genestrip.goals.FastqDownloadsGoal;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
@@ -34,6 +36,7 @@ import org.metagene.genestrip.match.MatchingResult;
 import org.metagene.genestrip.refseq.AccessionMap;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.store.Database;
+import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 import org.metagene.genestrip.tax.TaxNodeSelection;
 import org.metagene.genestrip.tax.TaxTree;
 
@@ -111,6 +114,15 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         createDBAndMatchGoals(GDistGoalKey.GDFT_DB, GDistGoalKey.LOAD_GDFT, GDistGoalKey.GDFT_MATCHRES,
                 GDistGoalKey.GDFT_MATCH, GDistGoalKey.GDFT_DBINFO, loadFTDBGoal, (FileGoal<P>) getGoal(FTGoalKey.FTDB),
                 ftComputeGoal);
+
+        // PCR primer pairs from the genomes and the database of Genestrip, written as db2fastq writes k-mers.
+        PrimerPairsGoal<P> primerPairsGoal = new PrimerPairsGoal<>(project, GDistGoalKey.PRIMER_PAIRS,
+                getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
+                accessionMapGoal, loadDBGoal);
+        registerGoal(primerPairsGoal);
+        ObjectGoal<Set<SmallTaxIdNode>, P> db2fastqTaxNodesGoal = (ObjectGoal<Set<SmallTaxIdNode>, P>) getGoal(GSGoalKey.DB2FASTQ_TAXIDS);
+        registerGoal(new PrimerGoal<>(project, GDistGoalKey.PRIMER, db2fastqTaxNodesGoal, loadDBGoal, primerPairsGoal,
+                getGoal(GSGoalKey.SETUP)));
     }
 
     // The goals that add what the pass computed to a database file, load the positions from it and match with them.

@@ -90,7 +90,8 @@
                     </archive>
                 </configuration>
             </plugin>
-            <!-- A runnable jar of its own; unlike ft, it is not copied to lib/genestrip.jar. -->
+            <!-- A runnable jar of its own, copied to lib/gdist.jar beside ft's lib/genestrip.jar; bin/genestrip.sh
+                 runs it if it is there. -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -103,6 +104,24 @@
                         <configuration>
                             <classifier>all</classifier>
                             <mainClass>${main.class}</mainClass>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.coderplus.maven.plugins</groupId>
+                <artifactId>copy-rename-maven-plugin</artifactId>
+                <version>1.0</version>
+                <executions>
+                    <execution>
+                        <id>copy-file</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <sourceFile>${project.build.directory}/${project.build.finalName}-all.jar</sourceFile>
+                            <destinationFile>${maven.multiModuleProjectDirectory}/lib/${project.artifactId}.jar</destinationFile>
                         </configuration>
                     </execution>
                 </executions>

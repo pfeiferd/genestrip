@@ -45,7 +45,31 @@ public enum GDistConfigKey implements ConfigKey {
     /** The number of coarse parts the column rho of gdmatch is computed on. */
     @MDDescription("The number of parts the histogram of a data or genome node is coarsened to for the column `genome distribution rho` of `gdmatch`: `exp(H - H(pi))`, with `H` the entropy of the coarsened histogram and `H(pi)` that of the node's *k*-mers over the same parts. Part `b` of `gd.bins` falls into part `b * gd.rhoParts / gd.bins`, so the parts stay equal where `gd.rhoParts` divides `gd.bins`. A few reads cannot cover more parts than they are, so the number of parts sets how many reads a genome needs to reach a given `rho`: about `rho` times the parts its *k*-mers cover. Values above `gd.bins` are taken as `gd.bins`.")
     GD_RHO_PARTS("gd.rhoParts", new ConfigParamInfo.IntConfigParamInfo(1, GDistPositions.MAX_BINS, 24),
-            GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH);
+            GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
+
+    /** The number of primer pairs the goal primer writes per tax id. */
+    @MDDescription("The number of primer pairs the goal `primer` writes per tax id: the best rated ones whose amplicons do not overlap.")
+    PRIMER_COUNT("primerCount", new ConfigParamInfo.IntConfigParamInfo(1, Integer.MAX_VALUE, 10), GDistGoalKey.PRIMER),
+    /** The minimum amplicon length of a primer pair. */
+    @MDDescription("The minimum length of the amplicon of a primer pair found by the goal `primer`, primers included.")
+    PRIMER_MIN_AMPLICON("primerMinAmplicon", new ConfigParamInfo.IntConfigParamInfo(1, Integer.MAX_VALUE, 80), GDistGoalKey.PRIMER),
+    /** The maximum amplicon length of a primer pair. */
+    @MDDescription("The maximum length of the amplicon of a primer pair found by the goal `primer`, primers included. "
+            + "The genome is searched in one pass with a window of this length.")
+    PRIMER_MAX_AMPLICON("primerMaxAmplicon", new ConfigParamInfo.IntConfigParamInfo(1, Integer.MAX_VALUE, 300), GDistGoalKey.PRIMER),
+    /** The largest penalty a single primer may have. */
+    @MDDescription("The largest penalty a single primer may have to be considered by the goal `primer`. A penalty of 0 "
+            + "meets every rule; see the goal for the rules and their penalties. A higher value finds pairs in more places "
+            + "at the price of worse primers and a longer search.")
+    PRIMER_MAX_PENALTY("primerMaxPenalty", new ConfigParamInfo.DoubleConfigParamInfo(0, Double.MAX_VALUE, 1), GDistGoalKey.PRIMER),
+    /** The number of bases at a primer's 3' end that must match for a site in another genome. */
+    @MDDescription("The number of bases at a primer's 3' end that must match exactly for the goal `primer` to count a site in another "
+            + "genome where the primer could bind. Mismatches at the 3' end prevent the extension best, so the check starts there.")
+    PRIMER_THREE_PRIME_ANCHOR("primerThreePrimeAnchor", new ConfigParamInfo.IntConfigParamInfo(1, 31, 12), GDistGoalKey.PRIMER),
+    /** The most mismatches of a whole primer at a site in another genome. */
+    @MDDescription("The most mismatches of a whole primer, its 3' anchor included, for the goal `primer` to count a site in another "
+            + "genome where the primer could bind.")
+    PRIMER_MAX_MISMATCHES("primerMaxMismatches", new ConfigParamInfo.IntConfigParamInfo(0, 31, 6), GDistGoalKey.PRIMER);
 
     private final String name;
     private final ConfigParamInfo<?> param;
