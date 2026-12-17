@@ -103,9 +103,15 @@ public enum GSGoalKey implements GoalKey {
 	/** Transforms a fasta file or streaming resource to a fastq file. */
 	@MDDescription("Transform a fasta file or streaming resource to fastq file.")
 	FASTA2FASTQ("fasta2fastq"),
+	/** Reduces the fastq map to the keys whose CSV file of {@code match} is missing. */
+	@MDDescription("Reduce the fastq map to the keys whose CSV file of `match` is missing, so that `matchres` matches only these.")
+	MATCHMAP("matchmap"),
 	/** Analyzes fastq files given via the {@code -f} or {@code -m} option. */
 	@MDDescription("Analyze fastq files as given by the `-f` or `-m` option.")
 	MATCHRES("matchres"),
+	/** Reduces the fastq map to the keys whose CSV file of {@code matchlr} is missing. */
+	@MDDescription("Reduce the fastq map to the keys whose CSV file of `matchlr` is missing, so that `matchreslr` matches only these.")
+	MATCHLRMAP("matchlrmap"),
 	/** Same as {@code matchres} but without read classification. */
 	@MDDescription("Same as `matchres` but without doing read classification.")
 	MATCHRESLR("matchreslr"),

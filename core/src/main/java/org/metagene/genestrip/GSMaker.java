@@ -39,6 +39,7 @@ import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.FileListGoal;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.Maker;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.MatchingResult;
@@ -477,15 +478,18 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
                 getExecutionContext(project), projectSetupGoal, fastqDownloadsGoal);
         registerGoal(filterGoal);
 
-        ObjectGoal<Map<String, MatchingResult>, P> matchResGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRES, false, fastqMapTransfGoal, loadDBGoal,
-                getExecutionContext(getProject()), projectSetupGoal, fastqDownloadsGoal);
+        // matchres matches only the keys whose CSV file of match is missing, and downloads only their files.
+        ObjectGoal<Map<String, StreamingResourceStream>, P> matchMapGoal = createMissingMatchesFastqMapGoal(GSGoalKey.MATCHMAP, GSGoalKey.MATCH);
+        ObjectGoal<Map<String, MatchingResult>, P> matchResGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRES, false, matchMapGoal, loadDBGoal,
+                getExecutionContext(getProject()), projectSetupGoal, createMissingMatchesDownloadsGoal(matchMapGoal));
         registerGoal(matchResGoal);
 
         Goal<P> matchGoal = new MatchGoal(project, GSGoalKey.MATCH, fastqMapTransfGoal, matchResGoal, projectSetupGoal);
         registerGoal(matchGoal);
 
-        ObjectGoal<Map<String, MatchingResult>, P> matchReslrGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRESLR, true, fastqMapTransfGoal, loadDBGoal,
-                getExecutionContext(getProject()), projectSetupGoal, fastqDownloadsGoal);
+        ObjectGoal<Map<String, StreamingResourceStream>, P> matchlrMapGoal = createMissingMatchesFastqMapGoal(GSGoalKey.MATCHLRMAP, GSGoalKey.MATCHLR);
+        ObjectGoal<Map<String, MatchingResult>, P> matchReslrGoal = new MatchResultGoal(getProject(), GSGoalKey.MATCHRESLR, true, matchlrMapGoal, loadDBGoal,
+                getExecutionContext(getProject()), projectSetupGoal, createMissingMatchesDownloadsGoal(matchlrMapGoal));
         registerGoal(matchReslrGoal);
 
         Goal<P> matchlrGoal = new MatchGoal(project, GSGoalKey.MATCHLR, fastqMapTransfGoal, matchReslrGoal, projectSetupGoal);
@@ -527,6 +531,35 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
      */
     protected void createGoalDependingOnLoadDB() {
 
+    }
+
+    /**
+     * Creates and registers the goal that reduces the fastq map to the keys whose CSV file of a match
+     * goal is missing. A match result goal given this map matches only these keys.
+     *
+     * @param key          the key of the goal to create
+     * @param matchGoalKey the key of the match goal whose CSV files are checked
+     * @return the goal
+     */
+    protected MissingMatchesFastqMapGoal<P> createMissingMatchesFastqMapGoal(GoalKey key, GoalKey matchGoalKey) {
+        MissingMatchesFastqMapGoal<P> goal = new MissingMatchesFastqMapGoal<>(getProject(), key, matchGoalKey,
+                (ObjectGoal<Map<String, StreamingResourceStream>, P>) getGoal(GSGoalKey.FASTQ_MAP_TRANSFORM),
+                getGoal(GSGoalKey.SETUP));
+        registerGoal(goal);
+        return goal;
+    }
+
+    /**
+     * Creates the goal that downloads the fastq files of a reduced fastq map only. It is not registered:
+     * the registered goal {@code fastqdownload} downloads the files of the full map.
+     *
+     * @param reducedMapGoal the goal of the reduced fastq map, as of {@link #createMissingMatchesFastqMapGoal}
+     * @return the goal
+     */
+    protected FastqDownloadsGoal<P> createMissingMatchesDownloadsGoal(ObjectGoal<Map<String, StreamingResourceStream>, P> reducedMapGoal) {
+        return new FastqDownloadsGoal<P>(getProject(), GSGoalKey.FASTQ_DOWNLOAD,
+                (ObjectGoal<Map<String, StreamingResourceStream>, P>) getGoal(GSGoalKey.FASTQ_MAP), reducedMapGoal,
+                getGoal(GSGoalKey.SETUP));
     }
 
     /**

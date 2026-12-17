@@ -26,7 +26,6 @@ package org.metagene.genestrip.goals;
 import java.nio.charset.StandardCharsets;
 
 import org.metagene.genestrip.GSProject;
-import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.FileListGoal;
@@ -74,7 +73,7 @@ public class MatchGoal<P extends GSProject> extends FileListGoal<P> {
     @Override
     protected void provideFiles() {
         for (String key : fastqMapGoal.get().keySet()) {
-            File matchFile = getProject().getOutputFile(getKey().getName(), key, null, GSFileType.CSV, false);
+            File matchFile = getProject().getMatchFile(getKey(), key);
             addFile(matchFile);
             fileToKeyMap.put(matchFile, key);
         }

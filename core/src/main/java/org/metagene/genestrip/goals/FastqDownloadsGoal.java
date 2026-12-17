@@ -79,7 +79,9 @@ public class FastqDownloadsGoal<P extends GSProject> extends GSFileDownloadGoal<
 	public List<File> getFiles() {
 		if (files == null) {
 			files = new ArrayList<>();
-			for (String key : mapGoal.get().keySet()) {
+			// The keys of the transformed map: a reduced one, as of MissingMatchesFastqMapGoal, downloads
+			// just its files.
+			for (String key : transformGoal.get().keySet()) {
 				int index = 0;
 				StreamingResourceStream list = mapGoal.get().get(key);
 				if (list instanceof StreamingResourceListStream) {

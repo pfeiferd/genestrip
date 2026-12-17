@@ -45,6 +45,10 @@ Changes since version 3.0.
   database's update read for sites where a primer could bind despite mismatches - its 3' end exact,
   `primerThreePrimeAnchor` bases, and at most `primerMaxMismatches` in all - and for the products the
   pair would yield there.
+* **`match` matches only the keys of a fastq map whose CSV file is missing.** Before, one missing
+  file had every key of the map matched anew. The new goal `matchmap` reduces the map for `matchres`,
+  and only the files of these keys are downloaded; likewise `matchlrmap`, `ftmatchmap`, `gdmatchmap`
+  and `gdftmatchmap`.
 * **`kMerSampling` enters one *k*-mer in *n*.** A *k*-mer is selected by its bases and not by its
   position, so a *k*-mer is kept in every genome it occurs in or in none of them. That is what keeps
   the tax id of a stored *k*-mer right, and it yields a smaller database over the same genomes and the

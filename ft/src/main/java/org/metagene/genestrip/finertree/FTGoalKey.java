@@ -89,6 +89,9 @@ public enum FTGoalKey implements GoalKey {
     /** Merges the LaTeX extracts of {@link #DENDRO_LATEX} into a single LaTeX document. */
     @MDDescription("Merge a project's LaTeX extracts from `dendrolatex` into one LaTeX document.")
     ALLINONE_LATEX("allinonelatex", true),
+    /** Reduces the fastq map to the keys whose CSV file of {@code ftmatch} is missing. */
+    @MDDescription("Reduce the fastq map to the keys whose CSV file of `ftmatch` is missing, so that `ftmatchres` matches only these.")
+    FTMATCHMAP("ftmatchmap"),
     /** Analyzes fastq files as Genestrip's {@code matchres} does, but against an FT database. */
     @MDDescription("Analyze fastq files according to Genestrip's `matchres` but with a Genestrip-FT database instead.")
     FTMATCHRES("ftmatchres"),

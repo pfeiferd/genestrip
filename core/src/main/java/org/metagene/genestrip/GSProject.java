@@ -43,6 +43,7 @@ import java.util.Properties;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.ConfigKey;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.Project;
 import org.metagene.genestrip.util.GSLogFactory;
 import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
@@ -698,6 +699,17 @@ public class GSProject extends Project {
      */
     public File getDBInfoFile() {
         return getOutputFile(GSGoalKey.DBINFO.getName(), GSFileType.CSV, false);
+    }
+
+    /**
+     * Returns the CSV file a match goal writes for one key of the fastq map.
+     *
+     * @param matchGoalKey the key of the match goal
+     * @param key          the key of the fastq map
+     * @return the CSV file
+     */
+    public File getMatchFile(GoalKey matchGoalKey, String key) {
+        return getOutputFile(matchGoalKey.getName(), key, null, GSFileType.CSV, false);
     }
 
     /**

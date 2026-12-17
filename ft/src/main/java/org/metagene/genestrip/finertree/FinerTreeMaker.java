@@ -175,10 +175,11 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         registerGoal(allInOneLaTeXGoal);
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = (ObjectGoal<Map<String, StreamingResourceStream>, P>) getGoal(GSGoalKey.FASTQ_MAP_TRANSFORM);
-        FastqDownloadsGoal<P> fastqDownloadsGoal = (FastqDownloadsGoal<P>) getGoal(GSGoalKey.FASTQ_DOWNLOAD);
 
-        ObjectGoal<Map<String, MatchingResult>, P> ftmatchResGoal = new MatchResultGoal(getProject(), FTGoalKey.FTMATCHRES, false, fastqMapTransfGoal, loadFTDBGoal,
-                getExecutionContext(getProject()), projectSetupGoal, fastqDownloadsGoal);
+        // ftmatchres matches only the keys whose CSV file of ftmatch is missing, and downloads only their files.
+        ObjectGoal<Map<String, StreamingResourceStream>, P> ftmatchMapGoal = createMissingMatchesFastqMapGoal(FTGoalKey.FTMATCHMAP, FTGoalKey.FTMATCH);
+        ObjectGoal<Map<String, MatchingResult>, P> ftmatchResGoal = new MatchResultGoal(getProject(), FTGoalKey.FTMATCHRES, false, ftmatchMapGoal, loadFTDBGoal,
+                getExecutionContext(getProject()), projectSetupGoal, createMissingMatchesDownloadsGoal(ftmatchMapGoal));
         registerGoal(ftmatchResGoal);
 
         Goal<P> ftmatchGoal = new MatchGoal(project, FTGoalKey.FTMATCH, fastqMapTransfGoal, ftmatchResGoal, projectSetupGoal);

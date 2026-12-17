@@ -26,7 +26,6 @@ import org.metagene.genestrip.gdist.goals.LoadGDistGoal;
 import org.metagene.genestrip.gdist.goals.PrimerGoal;
 import org.metagene.genestrip.gdist.goals.PrimerPairsGoal;
 import org.metagene.genestrip.gdist.goals.StoreGDistGoal;
-import org.metagene.genestrip.goals.FastqDownloadsGoal;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.FileGoal;
@@ -98,7 +97,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         registerGoal(computeGoal);
 
         StoreGDistGoal<P> gdDBGoal = createDBAndMatchGoals(GDistGoalKey.GD_DB, GDistGoalKey.LOAD_GD,
-                GDistGoalKey.GD_MATCHRES, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, dbFileGoal,
+                GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, dbFileGoal,
                 computeGoal);
 
         // The FT update keeps every k-mer at its store index, so the positions of the database of
@@ -111,7 +110,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 accessionMapGoal, loadFTDBGoal, layoutGoal, assemblyMetaGoal, gdDBGoal.getFile(), computeGoal,
                 taxTreeGoal);
         registerGoal(ftComputeGoal);
-        createDBAndMatchGoals(GDistGoalKey.GDFT_DB, GDistGoalKey.LOAD_GDFT, GDistGoalKey.GDFT_MATCHRES,
+        createDBAndMatchGoals(GDistGoalKey.GDFT_DB, GDistGoalKey.LOAD_GDFT, GDistGoalKey.GDFT_MATCHMAP, GDistGoalKey.GDFT_MATCHRES,
                 GDistGoalKey.GDFT_MATCH, GDistGoalKey.GDFT_DBINFO, loadFTDBGoal, (FileGoal<P>) getGoal(FTGoalKey.FTDB),
                 ftComputeGoal);
 
@@ -126,7 +125,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
     }
 
     // The goals that add what the pass computed to a database file, load the positions from it and match with them.
-    private StoreGDistGoal<P> createDBAndMatchGoals(GDistGoalKey dbKey, GDistGoalKey loadKey,
+    private StoreGDistGoal<P> createDBAndMatchGoals(GDistGoalKey dbKey, GDistGoalKey loadKey, GDistGoalKey mapKey,
                                                     GDistGoalKey matchResKey, GDistGoalKey matchKey,
                                                     GDistGoalKey dbInfoKey,
                                                     ObjectGoal<Database, P> loadDBGoal, FileGoal<P> dbFileGoal,
@@ -144,9 +143,11 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 project.getOutputFile(dbInfoKey.getName(), GSFileType.CSV, false), loadDBGoal, loadGoal, setupGoal));
 
         ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapTransfGoal = (ObjectGoal<Map<String, StreamingResourceStream>, P>) getGoal(GSGoalKey.FASTQ_MAP_TRANSFORM);
-        FastqDownloadsGoal<P> fastqDownloadsGoal = (FastqDownloadsGoal<P>) getGoal(GSGoalKey.FASTQ_DOWNLOAD);
-        GDistMatchResultGoal<P> matchResGoal = new GDistMatchResultGoal<>(project, matchResKey, fastqMapTransfGoal,
-                loadDBGoal, getExecutionContext(project), loadGoal, setupGoal, fastqDownloadsGoal);
+        // The match result goal matches only the keys whose CSV file of the match goal is missing, and
+        // downloads only their files.
+        ObjectGoal<Map<String, StreamingResourceStream>, P> matchMapGoal = createMissingMatchesFastqMapGoal(mapKey, matchKey);
+        GDistMatchResultGoal<P> matchResGoal = new GDistMatchResultGoal<>(project, matchResKey, matchMapGoal,
+                loadDBGoal, getExecutionContext(project), loadGoal, setupGoal, createMissingMatchesDownloadsGoal(matchMapGoal));
         registerGoal(matchResGoal);
 
         GDistMatchGoal<P> matchGoal = new GDistMatchGoal<>(project, matchKey, fastqMapTransfGoal,

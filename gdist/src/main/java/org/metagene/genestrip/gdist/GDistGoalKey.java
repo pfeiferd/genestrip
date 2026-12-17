@@ -35,6 +35,9 @@ public enum GDistGoalKey implements GoalKey {
     /** Loads the positions from the database file. */
     @MDDescription("Load the positions of `gddb` and the *k*-mers per part from the database file.")
     LOAD_GD("loadgd"),
+    /** Reduces the fastq map to the keys whose CSV file of gdmatch is missing. */
+    @MDDescription("Reduce the fastq map to the keys whose CSV file of `gdmatch` is missing, so that `gdmatchres` matches only these.")
+    GD_MATCHMAP("gdmatchmap"),
     /** Matches the fastq files and records, per read, the part of the genome of its most specific k-mer. */
     @MDDescription("Match like `match` and record, per read classified at a data or genome node or above one, the part of the genome its most specific *k*-mer lies in.")
     GD_MATCHRES("gdmatchres"),
@@ -54,6 +57,9 @@ public enum GDistGoalKey implements GoalKey {
     /** As {@link #LOAD_GD}, for the FT database. */
     @MDDescription("As `loadgd`, for the Genestrip-FT database.")
     LOAD_GDFT("loadgdft"),
+    /** As {@link #GD_MATCHMAP}, for the FT database. */
+    @MDDescription("As `gdmatchmap`, for `gdftmatch`.")
+    GDFT_MATCHMAP("gdftmatchmap"),
     /** As {@link #GD_MATCHRES}, for the FT database. */
     @MDDescription("As `gdmatchres`, with the Genestrip-FT database.")
     GDFT_MATCHRES("gdftmatchres"),

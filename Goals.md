@@ -19,7 +19,9 @@
 |`kmerrankstats`||X|Compute, for each species, a statistic counting the taxonomic rank at which each of the species' *k*-mers ended up in the project's database. The result is a map keyed by the species' tax id whose value is an array of per-rank counts indexed by the ordinal of the `Rank` enum.|
 |`kmerrankstatscsv`||X|Write a CSV file summarizing the `kmerrankstats` result: for the rank intervals `above phylum`, `phylum to genus`, `genus to species` and `species and below`, the mean number of a species' *k*-mers in that interval (averaged over all species) together with the standard deviation and the box-plot quartiles (`q1`, `median`, `q3`) over all species.|
 |`fasta2fastq`||X|Transform a fasta file or streaming resource to fastq file.|
+|`matchmap`||X|Reduce the fastq map to the keys whose CSV file of `match` is missing, so that `matchres` matches only these.|
 |`matchres`||X|Analyze fastq files as given by the `-f` or `-m` option.|
+|`matchlrmap`||X|Reduce the fastq map to the keys whose CSV file of `matchlr` is missing, so that `matchreslr` matches only these.|
 |`matchreslr`||X|Same as `matchres` but without doing read classification.|
 |`commonsetup`|||Create data folders in `<base dir>/common` including `common` itself.|
 |`setup`|||Create data folders in `<base dir>/<project>`.|
