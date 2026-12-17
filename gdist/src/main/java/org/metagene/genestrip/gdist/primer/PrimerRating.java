@@ -27,6 +27,10 @@ import java.util.Arrays;
  * Na<sup>+</sup> and 50 nM oligo, as Primer3 does by default.
  */
 public class PrimerRating {
+	/** Creates the rating with the rules described above. */
+	public PrimerRating() {
+	}
+
 	// Nearest-neighbor enthalpies (kcal/mol) and entropies (cal/(K mol)), SantaLucia 1998, indexed by
 	// 4 * first + second base (A=0, C=1, G=2, T=3) of the top strand read 5' to 3'.
 	private static final double[] NN_DH = { -7.9, -8.4, -7.8, -7.2, -8.5, -8.0, -10.6, -7.8, -8.2, -9.8, -8.0, -8.4,

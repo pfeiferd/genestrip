@@ -36,7 +36,7 @@ import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 /**
  * Writes PCR primer pairs: like {@link DB2FastqGoal}, with the same choice of tax ids and one fastq file
  * per tax id, but instead of all <i>k</i>-mers the {@code primerCount} best primer pairs that
- * {@link org.metagene.genestrip.goals.refseq.PrimerPairsGoal} found, each as two reads, forward and
+ * {@link PrimerPairsGoal} found, each as two reads, forward and
  * reverse.
  *
  * @param <P> the project type

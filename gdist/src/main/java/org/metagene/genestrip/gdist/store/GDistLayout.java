@@ -23,6 +23,10 @@ import java.util.Map;
  * positions.
  */
 public class GDistLayout {
+    /** Creates an empty layout. */
+    public GDistLayout() {
+    }
+
     /**
      * Where one contig lies in its genome. A place is made when the contig is counted and filled in
      * when its genome is laid out; one never laid out stays empty and defines no positions.
@@ -31,6 +35,10 @@ public class GDistLayout {
         private int nodePos = -1;
         private long offset;
         private long length;
+
+        /** Creates an empty place. */
+        public Place() {
+        }
 
         /**
          * Fills in the place of a contig.

@@ -19,8 +19,11 @@ import java.util.Properties;
 
 /**
  * Command line entry point of gdist: behaves like {@link FinerTreeMain} and adds the gdist goals.
+ *
+ * @param <P> the project type
  */
 public abstract class GDistMain<P extends GDistProject> extends FinerTreeMain<P> {
+    /** Creates the entry point; a subclass creates the project. */
     protected GDistMain() {
     }
 

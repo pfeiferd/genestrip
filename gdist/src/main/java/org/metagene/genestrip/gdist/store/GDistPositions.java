@@ -43,8 +43,11 @@ public class GDistPositions implements Serializable {
     private static final int MASK = BUCKET_SIZE - 1;
     private static final int LOCKS = 1024;
 
+    /** The number of parts a genome is divided into. */
     private final int bins;
+    /** The number of k-mers of the store, i.e. the largest store index plus one. */
     private final long entries;
+    /** One byte per stored k-mer, in buckets of {@code 2^27}. */
     private final byte[][] buckets;
     // Only needed while positions are added, by several fasta readers at once.
     private transient Object[] locks;

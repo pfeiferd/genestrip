@@ -31,6 +31,14 @@ import java.io.IOException;
 public class LoadGDistGoal<P extends GSProject> extends ObjectGoal<GDistData, P> {
     private final StoreGDistGoal<P> storeGoal;
 
+    /**
+     * Creates the goal.
+     *
+     * @param project   the project
+     * @param key       the key of the goal
+     * @param storeGoal the goal that adds the positions to the database file
+     * @param deps      further goals this goal depends on
+     */
     @SafeVarargs
     public LoadGDistGoal(P project, GoalKey key, StoreGDistGoal<P> storeGoal, Goal<P>... deps) {
         super(project, key, Goal.append(deps, storeGoal));

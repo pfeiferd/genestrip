@@ -96,50 +96,110 @@ public class PrimerPair {
 		this.penalty = penalty;
 	}
 
+	/**
+	 * Returns the tax id the pair is for.
+	 *
+	 * @return the tax id the pair is for
+	 */
 	public String getTaxid() {
 		return taxid;
 	}
 
+	/**
+	 * Returns the contig the pair was found on.
+	 *
+	 * @return the contig the pair was found on
+	 */
 	public String getContig() {
 		return contig;
 	}
 
+	/**
+	 * Returns the position of the forward primer on the contig.
+	 *
+	 * @return the position of the forward primer on the contig
+	 */
 	public long getForwardPos() {
 		return forwardPos;
 	}
 
+	/**
+	 * Returns the position of the reverse primer's site on the contig.
+	 *
+	 * @return the position of the reverse primer's site on the contig
+	 */
 	public long getReversePos() {
 		return reversePos;
 	}
 
+	/**
+	 * Returns the length of the amplicon, primers included.
+	 *
+	 * @return the length of the amplicon, primers included
+	 */
 	public int getAmplicon() {
 		return amplicon;
 	}
 
+	/**
+	 * Returns the forward primer's bases.
+	 *
+	 * @return the forward primer's bases
+	 */
 	public byte[] getForward() {
 		return forward;
 	}
 
+	/**
+	 * Returns the reverse primer's bases, as the reverse complement of the contig.
+	 *
+	 * @return the reverse primer's bases, as the reverse complement of the contig
+	 */
 	public byte[] getReverse() {
 		return reverse;
 	}
 
+	/**
+	 * Returns the forward primer's penalty.
+	 *
+	 * @return the forward primer's penalty
+	 */
 	public double getForwardPenalty() {
 		return forwardPenalty;
 	}
 
+	/**
+	 * Returns the reverse primer's penalty.
+	 *
+	 * @return the reverse primer's penalty
+	 */
 	public double getReversePenalty() {
 		return reversePenalty;
 	}
 
+	/**
+	 * Returns the forward primer's melting temperature in degrees Celsius.
+	 *
+	 * @return the forward primer's melting temperature in degrees Celsius
+	 */
 	public double getForwardTm() {
 		return forwardTm;
 	}
 
+	/**
+	 * Returns the reverse primer's melting temperature in degrees Celsius.
+	 *
+	 * @return the reverse primer's melting temperature in degrees Celsius
+	 */
 	public double getReverseTm() {
 		return reverseTm;
 	}
 
+	/**
+	 * Returns the pair's penalty.
+	 *
+	 * @return the pair's penalty
+	 */
 	public double getPenalty() {
 		return penalty;
 	}

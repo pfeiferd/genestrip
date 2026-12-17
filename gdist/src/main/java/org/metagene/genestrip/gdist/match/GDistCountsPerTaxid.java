@@ -23,25 +23,38 @@ import org.metagene.genestrip.match.CountsPerTaxid;
 public class GDistCountsPerTaxid extends CountsPerTaxid {
     private static final long serialVersionUID = 1L;
 
+    /** The number of parts a genome is divided into. */
     private final int bins;
+    /** The reads per part of the genome, {@code null} until a read is counted. */
     private long[] histogram;
+    /** The reads without a k-mer with a position. */
     private long withoutPosition;
+    /** The reads whose k-mers with a position are all ambiguous. */
     private long ambiguous;
+    /** The node's k-mers per part of the genome, the expected distribution of the reads. */
     private long[] expected;
-    // The tax id of the node the genome measured on is from, for a node the distribution is measured at.
+    /** The tax id of the node the genome measured on is from, for a node the distribution is measured at. */
     private String source;
-    // The shared fraction with that genome and the evolutionary distance from it, each with its bounds.
+    /** The shared fraction with that genome. */
     private double speciesSharedFraction = Double.NaN;
+    /** The lower bound of {@link #speciesSharedFraction}. */
     private double speciesSharedFractionLow = Double.NaN;
+    /** The upper bound of {@link #speciesSharedFraction}. */
     private double speciesSharedFractionHigh = Double.NaN;
+    /** The evolutionary distance from that genome. */
     private double speciesEvoDistance = Double.NaN;
+    /** The lower bound of {@link #speciesEvoDistance}. */
     private double speciesEvoDistanceLow = Double.NaN;
+    /** The upper bound of {@link #speciesEvoDistance}. */
     private double speciesEvoDistanceHigh = Double.NaN;
 
     /**
      * Creates the counts; see {@link CountsPerTaxid#CountsPerTaxid(int, String, int)}.
      *
-     * @param bins the number of parts a genome is divided into
+     * @param level            the level of the tax id in the tree
+     * @param taxid            the tax id
+     * @param maxReadSizeBytes the largest read size in bytes
+     * @param bins             the number of parts a genome is divided into
      */
     public GDistCountsPerTaxid(int level, String taxid, int maxReadSizeBytes, int bins) {
         super(level, taxid, maxReadSizeBytes);

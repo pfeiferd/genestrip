@@ -49,7 +49,13 @@ public class GDistMatchResultGoal<P extends GSProject> extends MatchResultGoal<P
     /**
      * Creates the goal; see {@link MatchResultGoal#MatchResultGoal}.
      *
+     * @param project      the project
+     * @param key          the key of the goal
+     * @param fastqMapGoal the goal of the fastq map
+     * @param storeGoal    the goal loading the database
+     * @param bundle       the execution context for matching
      * @param dataGoal the goal loading the positions and the k-mers per part of the database
+     * @param deps         further goals this goal depends on
      */
     @SafeVarargs
     public GDistMatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,

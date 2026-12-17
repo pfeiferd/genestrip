@@ -36,10 +36,14 @@ import java.util.Map;
 public class GDistData implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    /** The positions, or {@code null} if they were not computed. */
     private final GDistPositions positions;
     // Always HashMaps, made by the constructor, so that the whole serializes.
+    /** Per tax id of a data or genome node, its k-mers per part of the genome. */
     private final Map<String, long[]> kmersPerPart;
+    /** Per tax id measured at, the tax id of the node the genome laid out for it is from. */
     private final Map<String, String> sources;
+    /** Per genome the update considered, its k-mers per node of the database: the rows of the topic model. */
     private final Map<String, long[][]> topicRows;
 
     /**

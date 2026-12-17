@@ -56,6 +56,20 @@ public abstract class AbstractGDistGoal<T, P extends FTProject> extends Abstract
      */
     protected int[] anchorByPos;
 
+    /**
+     * Creates the goal.
+     *
+     * @param project          the project
+     * @param key              the key of the goal
+     * @param bundle           the execution context for the reading threads
+     * @param categoriesGoal   the goal of the RefSeq categories to read
+     * @param taxNodesGoal     the goal of the selected tax nodes
+     * @param fnaFilesGoal     the goal of the RefSeq release files
+     * @param additionalGoal   the goal of the additional fasta files with their tax nodes
+     * @param accessionMapGoal the goal of the map from accessions to tax nodes
+     * @param storeGoal        the goal loading the database
+     * @param deps             further goals this goal depends on
+     */
     @SafeVarargs
     protected AbstractGDistGoal(P project, GoalKey key, ExecutionContext bundle,
                                 ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
@@ -68,6 +82,21 @@ public abstract class AbstractGDistGoal<T, P extends FTProject> extends Abstract
         rank = (Rank) project.configValue(GDistConfigKey.GD_RANK);
     }
 
+    /**
+     * Creates the goal.
+     *
+     * @param project          the project
+     * @param key              the key of the goal
+     * @param bundle           the execution context for the reading threads
+     * @param categoriesGoal   the goal of the RefSeq categories to read
+     * @param taxNodesGoal     the goal of the selected tax nodes
+     * @param fnaFilesGoal     the goal of the RefSeq release files
+     * @param additionalGoal   the goal of the additional fasta files with their tax nodes
+     * @param accessionMapGoal the goal of the map from accessions to tax nodes
+     * @param storeGoal        the goal loading the database
+     * @param includeRefSeqFna whether the RefSeq release files are read, whatever the configuration says
+     * @param deps             further goals this goal depends on
+     */
     @SafeVarargs
     protected AbstractGDistGoal(P project, GoalKey key, ExecutionContext bundle,
                                 ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
@@ -115,6 +144,11 @@ public abstract class AbstractGDistGoal<T, P extends FTProject> extends Abstract
          */
         protected SmallTaxTree.SmallTaxIdNode contigAnchor;
 
+        /**
+         * Creates the reader.
+         *
+         * @param contigsPerTaxid the trie counting the contigs per tax id
+         */
         protected GDistReader(StringLong2DigitTrie contigsPerTaxid) {
             super(contigsPerTaxid);
         }

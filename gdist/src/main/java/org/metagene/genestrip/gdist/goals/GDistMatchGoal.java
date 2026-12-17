@@ -35,6 +35,15 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
     private final ObjectGoal<Map<String, MatchingResult>, P> matchResGoal;
     private final GDistReporter reporter;
 
+    /**
+     * Creates the goal; see {@link MatchGoal#MatchGoal}.
+     *
+     * @param project      the project
+     * @param key          the key of the goal
+     * @param fastqMapGoal the goal of the fastq map
+     * @param matchResGoal the goal of the match results
+     * @param deps         further goals this goal depends on
+     */
     @SafeVarargs
     public GDistMatchGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                           ObjectGoal<Map<String, MatchingResult>, P> matchResGoal, Goal<P>... deps) {

@@ -70,6 +70,11 @@ public class PrimerSites {
 		sites = new HashMap<>();
 	}
 
+	/**
+	 * Returns the largest distance of two sites that still counts as a product.
+	 *
+	 * @return the largest product length in bases
+	 */
 	public int getMaxProduct() {
 		return maxProduct;
 	}

@@ -99,6 +99,15 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
     /**
      * Creates the goal.
      *
+     * @param project          the project
+     * @param key              the key of the goal
+     * @param bundle           the execution context for the reading threads
+     * @param categoriesGoal   the goal of the RefSeq categories to read
+     * @param taxNodesGoal     the goal of the selected tax nodes
+     * @param fnaFilesGoal     the goal of the RefSeq release files
+     * @param additionalGoal   the goal of the additional fasta files with their tax nodes
+     * @param accessionMapGoal the goal of the map from accessions to tax nodes
+     * @param storeGoal        the goal loading the database
      * @param layoutGoal       the goal laying out the genomes for the positions; asked only if the
      *                         positions are computed in this pass
      * @param assemblyMetaGoal the goal providing the assemblies, asked only for the rows and only if a
@@ -109,6 +118,7 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
      * @param fallbackGoal     for the FT database, the pass on the database of Genestrip, asked for the
      *                         positions if its file holds none; {@code null} for the database of
      *                         Genestrip, which then computes them in its own pass
+     * @param deps             further goals this goal depends on
      */
     @SafeVarargs
     public GDistComputeGoal(P project, GoalKey key, ExecutionContext bundle,

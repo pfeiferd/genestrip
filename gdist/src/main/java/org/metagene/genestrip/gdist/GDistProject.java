@@ -29,6 +29,19 @@ public class GDistProject extends FTProject {
 
     /**
      * Creates the project; see {@link FTProject#FTProject}.
+     *
+     * @param config           the common configuration
+     * @param name             the project name
+     * @param key              the key for result files of {@code -f}, may be {@code null}
+     * @param fastqFiles       the fastq files of {@code -f}, may be {@code null}
+     * @param csvFile          the fastq map file of {@code -m}, may be {@code null}
+     * @param csvDir           the directory for CSV result files, may be {@code null}
+     * @param fastqResDir      the directory for fastq result files, may be {@code null}
+     * @param taxids           the tax ids of {@code -tx}, may be {@code null}
+     * @param commandLineProps the configuration parameters of {@code -C}, may be {@code null}
+     * @param forGoal          the goal the project is created for, may be {@code null}
+     * @param dbPath           the database path of {@code -db}, may be {@code null}
+     * @param quietInit        whether to log less while initializing
      */
     public GDistProject(GSCommon config, String name, String key, String[] fastqFiles, String csvFile, File csvDir,
                         File fastqResDir, String taxids, Properties commandLineProps, GSGoalKey forGoal,
