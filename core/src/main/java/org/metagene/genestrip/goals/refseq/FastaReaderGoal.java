@@ -25,6 +25,7 @@
 package org.metagene.genestrip.goals.refseq;
 
 import me.tongfei.progressbar.ProgressBar;
+import org.metagene.genestrip.refseq.StoreKMerFilter;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
@@ -385,14 +386,28 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
         return res;
     }
 
-    // Creates a reader and hands it the adapter k-mers to leave out, if it stores k-mers.
+    // Creates a reader and hands it the adapter k-mers and the filter of further k-mers to leave out, if
+    // it stores k-mers.
     private AbstractRefSeqFastaReader newFastaReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
         AbstractRefSeqFastaReader fastaReader = createFastaReader(contigsPerTaxid);
         if (fastaReader instanceof AbstractStoreFastaReader) {
             AdapterKMers adapters = getAdapterKMers();
             ((AbstractStoreFastaReader) fastaReader).setAdapterKMers(adapters == null || adapters.isEmpty() ? null : adapters);
+            ((AbstractStoreFastaReader) fastaReader).setStoreKMerFilter(createStoreKMerFilter());
         }
         return fastaReader;
+    }
+
+    /**
+     * Creates the filter of further <i>k</i>-mers a reader leaves out, see {@link StoreKMerFilter}: one per
+     * reader. Unlike the adapter <i>k</i>-mers it applies to every pass that reads genomes into a store,
+     * the update included, so that every pass leaves out the same. Taken from the additional fastas goal
+     * if it is an {@link AdditionalFastasGoal}.
+     *
+     * @return a new filter, or {@code null} for none
+     */
+    protected StoreKMerFilter createStoreKMerFilter() {
+        return additionalGoal instanceof AdditionalFastasGoal ? ((AdditionalFastasGoal<?>) additionalGoal).createStoreKMerFilter() : null;
     }
 
     /**
