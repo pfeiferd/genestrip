@@ -65,6 +65,7 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
         this.dbGoal = dbGoal;
         reporter = new GDistReporter(project.intConfigValue(GDistConfigKey.GD_RHO_PARTS),
                 new ReadErrorModel(project.doubleConfigValue(GDistConfigKey.GD_CONSISTENCY_MIN),
+                        project.doubleConfigValue(GDistConfigKey.GD_RHO_MIN),
                         project.doubleConfigValue(GDistConfigKey.GD_CONSISTENCY_CONFIDENCE)));
     }
 

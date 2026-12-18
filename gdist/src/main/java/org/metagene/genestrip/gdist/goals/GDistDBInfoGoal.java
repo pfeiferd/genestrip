@@ -55,6 +55,7 @@ public class GDistDBInfoGoal<P extends GSProject> extends DBInfoGoal<P> {
     protected ResultReporter createReporter() {
         GDistReporter reporter = new GDistReporter(intConfigValue(GDistConfigKey.GD_RHO_PARTS),
                 new ReadErrorModel(doubleConfigValue(GDistConfigKey.GD_CONSISTENCY_MIN),
+                        doubleConfigValue(GDistConfigKey.GD_RHO_MIN),
                         doubleConfigValue(GDistConfigKey.GD_CONSISTENCY_CONFIDENCE)));
         reporter.setSources(dataGoal.get().getSources());
         return reporter;

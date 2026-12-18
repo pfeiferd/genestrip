@@ -24,7 +24,7 @@ import org.metagene.genestrip.match.CountsPerTaxid;
  * matched against a database of reference genomes.
  */
 public class ReadErrorModelTest {
-	private final ReadErrorModel model = new ReadErrorModel(0.05, 0.95);
+	private final ReadErrorModel model = new ReadErrorModel(0.05, 0.5, 0.95);
 
 	// Counts with given database k-mers, distinct k-mers hit, hits, and k-mers hit once and twice.
 	private static CountsPerTaxid counts(long n, long u, long s, Long f1, Long f2) {
@@ -125,15 +125,21 @@ public class ReadErrorModelTest {
 		assertEquals(ReadErrorModel.Verdict.CONSISTENT, thin.getVerdict());
 		assertEquals(Double.POSITIVE_INFINITY, thin.getConsistencyHigh(), 0);
 		assertTrue(thin.getConsistencyLow() > 0 && thin.getConsistencyLow() < 1);
+		// Where the hits do not bound the consistency, the spread over the genome decides: a thin cover
+		// spreads, bleed-through comes from few places.
+		assertEquals(ReadErrorModel.Verdict.CONSISTENT,
+				model.estimate(counts(591390, 1059, 1059, null, null), Double.NaN, 1, 0.9).getVerdict());
+		assertEquals(ReadErrorModel.Verdict.BLEED_THROUGH,
+				model.estimate(counts(591390, 1059, 1059, null, null), Double.NaN, 1, 0.1).getVerdict());
 
 		// A node of which one genome carries a tenth only: the same hits are consistent with that genome.
 		// 102,880 own k-mers of 1,575,832 at depth 160 give c = 0.065 at a share of one, 0.65 at a tenth.
 		CountsPerTaxid pan = counts(1575832, 131171, 16614110, 24187L, 3739L);
-		ReadErrorModel.Estimate full = model.estimate(pan, mu, 1);
-		ReadErrorModel.Estimate tenth = model.estimate(pan, mu, 0.1);
+		ReadErrorModel.Estimate full = model.estimate(pan, mu, 1, Double.NaN);
+		ReadErrorModel.Estimate tenth = model.estimate(pan, mu, 0.1, Double.NaN);
 		assertEquals(10 * full.getConsistency(), tenth.getConsistency(), 1e-9);
 		assertEquals(full.getConsistency(), model.estimate(pan, mu).getConsistency(), 1e-12);
-		assertEquals(full.getConsistency(), model.estimate(pan, mu, Double.NaN).getConsistency(), 1e-12);
+		assertEquals(full.getConsistency(), model.estimate(pan, mu, Double.NaN, Double.NaN).getConsistency(), 1e-12);
 
 		// Without mu nothing is taken as an error, and the consistency of all hits decides.
 		ReadErrorModel.Estimate noMu = model.estimate(counts(2215262, 3828, 274410, 1824L, 291L), Double.NaN);
