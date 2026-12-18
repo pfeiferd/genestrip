@@ -41,7 +41,8 @@ import java.util.Map;
  * {@value #GENOME_SHARE_COLUMN}, the share of the node's k-mers one genome of its taxon carries, empty
  * without the rows of the topic model; {@value #CONSISTENCY_COLUMN}, the consistency {@code c} of the
  * corrected hits, with its interval in {@value #CONSISTENCY_LOW_COLUMN} and
- * {@value #CONSISTENCY_HIGH_COLUMN}; and {@value #VERDICT_COLUMN}.
+ * {@value #CONSISTENCY_HIGH_COLUMN}, both empty where the hits do not bound it; and
+ * {@value #VERDICT_COLUMN}.
  * <p>
  * For the database information the reporter adds {@value #SOURCE_COLUMN} as the last column.
  */
@@ -253,8 +254,10 @@ public class GDistReporter extends ResultReporter {
         }
     }
 
+    // An unknown value and one without a bound are both left empty: a consistency with a lower bound
+    // but no upper one is one the hits do not bound, see ReadErrorModel.
     private static void printDouble(double value, PrintStream out) {
-        if (!Double.isNaN(value)) {
+        if (!Double.isNaN(value) && !Double.isInfinite(value)) {
             out.print(DF.format(value));
         }
     }

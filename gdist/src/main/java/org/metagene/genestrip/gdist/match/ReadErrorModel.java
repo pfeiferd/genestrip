@@ -83,7 +83,8 @@ public class ReadErrorModel {
 		 * @param kmersCorrected       the hits without those of the errors
 		 * @param uniqueKMersCorrected the distinct k-mers hit without the errors
 		 * @param lambda               the depth estimated from the corrected hits
-		 * @param consistency          {@code c} on the corrected hits
+		 * @param consistency          {@code c} on the corrected hits, {@code NaN} where the depth is not
+	 *                             pinned down and {@code c} is therefore unbounded above
 		 * @param consistencyLow       the lower bound of the confidence interval of {@code c}
 		 * @param consistencyHigh      the upper bound of the confidence interval of {@code c}
 		 * @param verdict              the verdict
@@ -355,7 +356,10 @@ public class ReadErrorModel {
 		// c falls as lambda rises, so the low bound of lambda gives the high bound of c.
 		double high = consistencyAt(anchor * countFactor, bounds[0], t, n, g);
 		double low = consistencyAt(anchor / countFactor, bounds[1], t, n, g);
-		return new Estimate(errors, sCorr, uCorr, lambda, c, low, high,
+		// Where the depth is unbounded below, so is the consistency, and there is no point estimate of
+		// it either: the hits are those of any depth below about one. The lower bound still says how
+		// little of the node's k-mers were hit for the hits they got.
+		return new Estimate(errors, sCorr, uCorr, lambda, Double.isInfinite(high) ? Double.NaN : c, low, high,
 				high < consistencyMin ? Verdict.BLEED_THROUGH : Verdict.CONSISTENT);
 	}
 
