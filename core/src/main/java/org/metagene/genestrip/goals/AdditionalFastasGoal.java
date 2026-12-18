@@ -35,6 +35,7 @@ import java.util.Map;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.metagene.genestrip.refseq.FastqKMerFilterSpec;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.goals.genbank.FastaFilesGenbankDownloadGoal;
@@ -112,6 +113,45 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 		return node == ADAPTER_NODE;
 	}
 
+	/**
+	 * Handles a line of {@code additional.txt} in place of this goal, which then skips it. A subclass
+	 * can give lines a meaning of their own this way, by what they have in place of the tax id. Called
+	 * for every line but those of adapter files; returns {@code false} by default, so that the line is
+	 * read as a tax id and a fasta or fastq file.
+	 *
+	 * @param taxTree    the taxonomy tree
+	 * @param taxidField what the line has in place of the tax id
+	 * @param path       the path of the file the line names
+	 * @param res        the mapping of files to nodes made so far
+	 * @return whether the line is handled
+	 */
+	protected boolean handleEntry(TaxTree taxTree, String taxidField, String path, Map<File, TaxIdNode> res) {
+		return false;
+	}
+
+	/**
+	 * Called once all lines of {@code additional.txt} are read, before the Genbank and adapter files
+	 * are added to the mapping. A subclass that took lines over by {@link #handleEntry} can map their
+	 * files here, to nodes it may add to the tree. Does nothing by default.
+	 *
+	 * @param taxTree the taxonomy tree
+	 * @param res     the mapping of files to nodes made so far
+	 */
+	protected void entriesRead(TaxTree taxTree, Map<File, TaxIdNode> res) {
+	}
+
+	/**
+	 * Returns how the <i>k</i>-mers of the FASTQ files this goal maps are filtered by occurrence when a
+	 * database is built, see {@link FastqKMerFilterSpec}. Asked once the goal is made. None by default,
+	 * so that every <i>k</i>-mer of a FASTQ file is kept; a subclass that maps FASTQ files of its own can
+	 * size a filter for them.
+	 *
+	 * @return the filter's specification, or {@code null} for no filter
+	 */
+	public FastqKMerFilterSpec getFastqKMerFilter() {
+		return null;
+	}
+
 	@Override
 	protected void doMakeThis() {
 		TaxTree taxTree = taxTreeGoal.get();
@@ -125,6 +165,9 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 					String fastaFilePath = record.get(1);
 					if (ADAPTER_KEY.equals(taxid)) {
 						// Not a genome: an adapter file, see below.
+						continue;
+					}
+					if (handleEntry(taxTree, taxid, fastaFilePath, res)) {
 						continue;
 					}
 					TaxIdNode node = taxTree.getNodeByTaxId(taxid);
@@ -146,6 +189,7 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 				throw new RuntimeException(e);
 			}
 		}
+		entriesRead(taxTree, res);
 		for (TaxIdNode node : fromGenbank.get().keySet()) {
 			for (AssemblyEntry entry : fromGenbank.get().get(node)) {
 				File file = fastaFilesGenbankDownloadGoal.entryToFile(entry);

@@ -154,6 +154,14 @@ public class Fasta2FastqGoal<P extends GSProject> extends FileListGoal<P> {
             dataSize = 0;
         }
 
+        // A FASTQ input is copied read by read, each with qualities of its own length.
+        @Override
+        protected void startRead() {
+            endContig();
+            startContig();
+            infoLine();
+        }
+
         @Override
         protected void dataLine() {
             // Strip the trailing line terminator(s) ('\n', or '\r\n' for CRLF); a final line without

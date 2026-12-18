@@ -30,6 +30,7 @@ import java.util.*;
 
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.goals.*;
+import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.goals.genbank.AssemblyFileDownloadGoal;
 import org.metagene.genestrip.goals.genbank.FastaFilesFromGenbankGoal;
 import org.metagene.genestrip.goals.genbank.FastaFilesGenbankDownloadGoal;
@@ -315,9 +316,8 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         AdapterFastaGoal<P> adapterFastaGoal = new AdapterFastaGoal<P>(project, GSGoalKey.ADAPTER_FASTA, commonSetupGoal);
         registerGoal(adapterFastaGoal);
 
-        AdditionalFastasGoal<P> additionalFastasGoal = new AdditionalFastasGoal<P>(project, GSGoalKey.ADD_FASTAS,
-                taxTreeGoal, fastaFilesFromGenbankGoal, fastaFilesGenbankDownloadGoal, adapterFastaGoal, projectSetupGoal,
-                additionalDownloadsGoal);
+        AdditionalFastasGoal<P> additionalFastasGoal = createAdditionalFastasGoal(taxTreeGoal, fastaFilesFromGenbankGoal,
+                fastaFilesGenbankDownloadGoal, adapterFastaGoal, projectSetupGoal, additionalDownloadsGoal);
         registerGoal(additionalFastasGoal);
 
         AdapterKMersGoal<P> adapterKMersGoal = new AdapterKMersGoal<P>(project, GSGoalKey.ADAPTER_KMERS, additionalFastasGoal);
@@ -531,6 +531,27 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
      */
     protected void createGoalDependingOnLoadDB() {
 
+    }
+
+    /**
+     * Creates the goal that maps the files of {@code additional.txt}, of Genbank and of the adapters to
+     * their nodes. A subclass can return a subclass of {@link AdditionalFastasGoal} that reads lines of
+     * its own, see {@link AdditionalFastasGoal#handleEntry}.
+     *
+     * @param taxTreeGoal                   the goal providing the taxonomy tree
+     * @param fromGenbank                   the goal providing the Genbank assembly entries per node
+     * @param fastaFilesGenbankDownloadGoal the goal downloading the Genbank fasta files
+     * @param adapterFastaGoal              the goal naming and providing the adapter fasta files
+     * @param deps                          further goals the goal depends on
+     * @return the goal, not yet registered
+     */
+    @SuppressWarnings("unchecked")
+    protected AdditionalFastasGoal<P> createAdditionalFastasGoal(ObjectGoal<TaxTree, P> taxTreeGoal,
+            ObjectGoal<Map<TaxIdNode, List<AssemblyEntry>>, P> fromGenbank,
+            FastaFilesGenbankDownloadGoal fastaFilesGenbankDownloadGoal, AdapterFastaGoal<P> adapterFastaGoal,
+            Goal<P>... deps) {
+        return new AdditionalFastasGoal<P>(getProject(), GSGoalKey.ADD_FASTAS, taxTreeGoal, fromGenbank,
+                fastaFilesGenbankDownloadGoal, adapterFastaGoal, deps);
     }
 
     /**

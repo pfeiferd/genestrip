@@ -25,6 +25,7 @@
 package org.metagene.genestrip.fastq;
 
 import java.io.IOException;
+import java.io.PushbackInputStream;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
@@ -119,7 +120,14 @@ public abstract class AbstractLoggingFastqStreamer extends AbstractFastqReader {
                 fastqStartTime = System.currentTimeMillis();
                 logFastqStart();
                 try (ProgressBar pb = isProgressBar() ? GSProgressBarCreator.newGSProgressBar(getProgressBarTaskName(), byteCountAccess, null) : null) {
-                    readFastq(byteCountAccess.getInputStream(), isFastaStream(fastq));
+                    // The format is told by the first byte, not by the name: a URL often has no suffix,
+                    // and a file's suffix may be wrong.
+                    PushbackInputStream in = new PushbackInputStream(byteCountAccess.getInputStream(), 1);
+                    int firstByte = in.read();
+                    if (firstByte >= 0) {
+                        in.unread(firstByte);
+                    }
+                    readFastq(in, isFastaStream(fastq, firstByte));
                 }
                 logFastqDone();
                 totalReads += reads;
@@ -133,7 +141,27 @@ public abstract class AbstractLoggingFastqStreamer extends AbstractFastqReader {
     }
 
     /**
-     * Returns whether the given resource should be parsed as FASTA (based on its type hint).
+     * Returns whether the given resource is parsed as FASTA, judged by its first byte: {@code '>'}
+     * starts a FASTA file and {@code '@'} a FASTQ file. Only if it is neither, as for an empty input,
+     * does the resource's type hint decide, see {@link #isFastaStream(StreamingResource)}.
+     *
+     * @param fastq     the resource to inspect
+     * @param firstByte the first byte of the resource's (uncompressed) content, or {@code -1} if it is empty
+     * @return whether the given resource should be parsed as FASTA
+     */
+    protected boolean isFastaStream(StreamingResource fastq, int firstByte) {
+        if (firstByte == '>') {
+            return true;
+        }
+        if (firstByte == '@') {
+            return false;
+        }
+        return isFastaStream(fastq);
+    }
+
+    /**
+     * Returns whether the given resource should be parsed as FASTA based on its type hint, which its
+     * file name suffix gives.
      *
      * @param fastq the resource to inspect
      * @return whether the given resource should be parsed as FASTA

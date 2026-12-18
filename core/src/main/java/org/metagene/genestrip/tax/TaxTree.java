@@ -251,6 +251,33 @@ public class TaxTree {
 	}
 
 	/**
+	 * Returns the child of the given node with the given name, creating it with the given rank and a
+	 * freshly generated artificial tax id if it does not yet exist. Thread-safe. This is how nodes of
+	 * another origin than the taxonomy, such as a tree computed from genomes, are added to it.
+	 *
+	 * @param node              the parent node
+	 * @param name              the name of the child
+	 * @param rank              the rank of the child if it is created
+	 * @param idStringGenerator generator for the artificial tax id, or {@code null} to skip creation
+	 * @return the child node, or {@code null} if none exists and no generator was given
+	 */
+	public TaxIdNode artificialNode(TaxIdNode node, String name, Rank rank, IDStringGenerator idStringGenerator) {
+		TaxIdNode substitute = node.getChildWithName(name);
+		if (substitute == null) {
+			synchronized (node) {
+				substitute = node.getChildWithName(name);
+				if (substitute == null && idStringGenerator != null) {
+					substitute = taxIdNodeTrie.get(idStringGenerator.generateID(nextArtCounter.getAndIncrement()), true);
+					substitute.rank = (short) rank.ordinal();
+					substitute.name = name;
+					node.addSubNode(substitute);
+				}
+			}
+		}
+		return substitute;
+	}
+
+	/**
 	 * Returns the artificial {@code FILE}-rank child of the given node with the given
 	 * name, creating it (with a freshly generated artificial tax id) if it does not yet
 	 * exist. Thread-safe.
@@ -261,19 +288,7 @@ public class TaxTree {
 	 * @return the file child node, or {@code null} if none exists and no generator was given
 	 */
 	public TaxIdNode fileNode(TaxIdNode node, String name, IDStringGenerator idStringGenerator) {
-		TaxIdNode substitute = node.getChildWithName(name);
-		if (substitute == null) {
-			synchronized (node) {
-				substitute = node.getChildWithName(name);
-				if (substitute == null && idStringGenerator != null) {
-					substitute = taxIdNodeTrie.get(idStringGenerator.generateID(nextArtCounter.getAndIncrement()), true);
-					substitute.rank = (short) Rank.FILE.ordinal();
-					substitute.name = name;
-					node.addSubNode(substitute);
-				}
-			}
-		}
-		return substitute;
+		return artificialNode(node, name, Rank.FILE, idStringGenerator);
 	}
 
 	/**
@@ -353,19 +368,7 @@ public class TaxTree {
 	 * @return the genome child node
 	 */
 	public TaxIdNode genomeNode(TaxIdNode node, String name, IDStringGenerator idStringGenerator) {
-		TaxIdNode substitute = node.getChildWithName(name);
-		if (substitute == null) {
-			synchronized (node) {
-				substitute = node.getChildWithName(name);
-				if (substitute == null) {
-					substitute = taxIdNodeTrie.get(idStringGenerator.generateID(nextArtCounter.getAndIncrement()), true);
-					substitute.rank = (short) Rank.GENOME.ordinal();
-					substitute.name = name;
-					node.addSubNode(substitute);
-				}
-			}
-		}
-		return substitute;
+		return artificialNode(node, name, Rank.GENOME, idStringGenerator);
 	}
 
 	/**

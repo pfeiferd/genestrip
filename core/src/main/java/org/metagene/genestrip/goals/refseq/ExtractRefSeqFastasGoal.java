@@ -167,6 +167,27 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
             }
         }
 
+        // The reads of a FASTQ file go to the file of its first read, each as a record of its own, so
+        // that no sequence spans two reads.
+        @Override
+        protected void startRead() {
+            if (includeContig) {
+                int pos = ByteArrayUtil.indexOf(target, 0, size, ' ');
+                if (pos < 0) {
+                    pos = size;
+                    while (pos > 1 && (target[pos - 1] == '\n' || target[pos - 1] == '\r')) {
+                        pos--;
+                    }
+                }
+                PrintStream ps = new PrintStream(os, false, StandardCharsets.UTF_8);
+                ps.print('>');
+                ps.print(new String(target, 1, pos - 1, StandardCharsets.UTF_8));
+                ps.print("|kraken:taxid|");
+                ps.println(node.getTaxId());
+                ps.flush();
+            }
+        }
+
         @Override
         protected void dataLine() {
             if (includeContig) {
