@@ -35,7 +35,7 @@ import java.util.Map;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.metagene.genestrip.refseq.FastqKMerFilterSpec;
+import org.metagene.genestrip.refseq.StoreKMerFilter;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.goals.genbank.FastaFilesGenbankDownloadGoal;
@@ -141,14 +141,14 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	}
 
 	/**
-	 * Returns how the <i>k</i>-mers of the FASTQ files this goal maps are filtered by occurrence when a
-	 * database is built, see {@link FastqKMerFilterSpec}. Asked once the goal is made. None by default,
-	 * so that every <i>k</i>-mer of a FASTQ file is kept; a subclass that maps FASTQ files of its own can
-	 * size a filter for them.
+	 * Creates a filter that decides which further <i>k</i>-mers a reader building a database leaves out,
+	 * see {@link StoreKMerFilter}. Called once the goal is made, once per reader: each reader gets an
+	 * instance of its own. None by default; a subclass that maps files of its own can filter their
+	 * <i>k</i>-mers this way.
 	 *
-	 * @return the filter's specification, or {@code null} for no filter
+	 * @return a new filter, or {@code null} for none
 	 */
-	public FastqKMerFilterSpec getFastqKMerFilter() {
+	public StoreKMerFilter createStoreKMerFilter() {
 		return null;
 	}
 

@@ -151,7 +151,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         registerGoal(matchResGoal);
 
         GDistMatchGoal<P> matchGoal = new GDistMatchGoal<>(project, matchKey, fastqMapTransfGoal,
-                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, setupGoal);
+                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal, setupGoal);
         registerGoal(matchGoal);
         return storeGoal;
     }

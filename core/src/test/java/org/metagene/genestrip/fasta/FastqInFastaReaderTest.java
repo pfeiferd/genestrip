@@ -37,6 +37,7 @@ import java.util.Random;
 import org.junit.Test;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader.StringLong2DigitTrie;
 import org.metagene.genestrip.refseq.AbstractStoreFastaReader;
+import org.metagene.genestrip.refseq.StoreKMerFilter;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 
 /**
@@ -138,22 +139,79 @@ public class FastqInFastaReaderTest {
 		assertEquals(2 * (length - K + 1), countKMers(fastq.toString(), 100));
 	}
 
+	@Test
+	public void testStoreKMerFilter() throws IOException {
+		Random random = new Random(13);
+		StringBuilder read = new StringBuilder();
+		for (int j = 0; j < READ_LENGTH; j++) {
+			read.append("ACGT".charAt(random.nextInt(4)));
+		}
+		List<String> events = new ArrayList<>();
+		// Leaves out every second k-mer of a FASTQ file and none of a FASTA file.
+		StoreKMerFilter filter = new StoreKMerFilter() {
+			private boolean fastq;
+			private long seen;
+
+			@Override
+			public void startFile(boolean fastq) {
+				this.fastq = fastq;
+				seen = 0;
+				events.add(fastq ? "fastq" : "fasta");
+			}
+
+			@Override
+			public boolean exclude(long kmer) {
+				return fastq && (seen++ % 2) == 0;
+			}
+		};
+		AbstractStoreFastaReader reader = createCountingReader(4096);
+		reader.setStoreKMerFilter(filter);
+		int kmers = READ_LENGTH - K + 1;
+		assertEquals(kmers / 2, read(reader, fastq(read.toString())));
+		assertEquals(kmers - kmers / 2, reader.getExcludedCounter());
+		assertEquals(kmers, read(reader, ">c\n" + read + "\n"));
+		assertEquals(List.of("fastq", "fasta"), events);
+	}
+
+	private static String fastq(String... reads) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < reads.length; i++) {
+			b.append("@r").append(i).append('\n').append(reads[i]).append("\n+\n");
+			for (int j = 0; j < reads[i].length(); j++) {
+				b.append('I');
+			}
+			b.append('\n');
+		}
+		return b.toString();
+	}
+
 	private static long countKMers(String content) throws IOException {
 		return countKMers(content, 4096);
 	}
 
 	private static long countKMers(String content, int bufferSize) throws IOException {
-		long[] count = new long[1];
+		return read(createCountingReader(bufferSize), content);
+	}
+
+	// A reader that counts the k-mers it stores in `stored'.
+	private static AbstractStoreFastaReader createCountingReader(int bufferSize) {
 		AbstractStoreFastaReader reader = new AbstractStoreFastaReader(bufferSize, Collections.emptySet(), null, K, -1, 1,
 				false, new StringLong2DigitTrie(), false) {
 			@Override
 			protected boolean handleStore(long kmer) {
-				count[0]++;
+				stored++;
 				return true;
 			}
 		};
 		reader.ignoreAccessionMap(new TaxIdNode("1"));
+		return reader;
+	}
+
+	private static long stored;
+
+	private static long read(AbstractStoreFastaReader reader, String content) throws IOException {
+		stored = 0;
 		reader.readFasta(new ByteArrayInputStream(content.getBytes(StandardCharsets.US_ASCII)));
-		return count[0];
+		return stored;
 	}
 }

@@ -26,8 +26,6 @@ package org.metagene.genestrip.refseq;
 
 import java.util.Set;
 
-import org.metagene.genestrip.probfilter.ProbFilter;
-import org.metagene.genestrip.probfilter.XORBloomFilter;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 import org.metagene.genestrip.util.CGAT;
@@ -50,11 +48,10 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 	protected long adapterCounter;
 	// The adapter k-mers to leave out, or null for none.
 	private AdapterKMers adapterKMers;
-	/** The number of k-mers of FASTQ inputs dropped at their first occurrence in their file. */
-	protected long firstOccurrenceCounter;
-	// How FASTQ inputs are filtered, or null for not at all; the filter is made on the first FASTQ file.
-	private FastqKMerFilterSpec fastqKMerFilterSpec;
-	private ProbFilter fastqKMerFilter;
+	/** The number of k-mers left out by the {@link StoreKMerFilter}. */
+	protected long excludedCounter;
+	// The further k-mers to leave out, or null for none.
+	private StoreKMerFilter kMerFilter;
 
 	private boolean enableLowerCaseBases;
 	/**
@@ -95,49 +92,33 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 	}
 
 	/**
-	 * Sets how the <i>k</i>-mers of FASTQ inputs are filtered by occurrence, see
-	 * {@link FastqKMerFilterSpec}. Set before the first file is read.
+	 * Sets the filter that decides which further <i>k</i>-mers this reader leaves out. Set before the
+	 * first file is read.
 	 *
-	 * @param spec the filter's specification, or {@code null} to keep every <i>k</i>-mer of FASTQ inputs
+	 * @param kMerFilter the filter, of this reader alone, or {@code null} for none
 	 */
-	public void setFastqKMerFilter(FastqKMerFilterSpec spec) {
-		fastqKMerFilterSpec = spec;
-		fastqKMerFilter = null;
+	public void setStoreKMerFilter(StoreKMerFilter kMerFilter) {
+		this.kMerFilter = kMerFilter;
 	}
 
 	/**
-	 * Returns the number of <i>k</i>-mers of FASTQ inputs left out at their first occurrence in their file.
+	 * Returns the number of <i>k</i>-mers left out by the {@link StoreKMerFilter}.
 	 *
 	 * @return the number
 	 */
-	public long getFirstOccurrenceCounter() {
-		return firstOccurrenceCounter;
+	public long getExcludedCounter() {
+		return excludedCounter;
 	}
 
 	/**
-	 * Clears the occurrence filter at the start of a FASTQ input, so that it counts per file.
+	 * Tells the {@link StoreKMerFilter}, if there is one, that a file starts.
 	 */
 	@Override
 	protected void start() {
 		super.start();
-		if (fastqKMerFilterSpec != null && isFastq()) {
-			if (fastqKMerFilter == null) {
-				fastqKMerFilter = new XORBloomFilter(fastqKMerFilterSpec.getFpp(), fastqKMerFilterSpec.getExpectedKMers());
-			} else {
-				fastqKMerFilter.clear();
-			}
+		if (kMerFilter != null) {
+			kMerFilter.startFile(isFastq());
 		}
-	}
-
-	/**
-	 * Returns whether the given <i>k</i>-mer of a FASTQ input occurs for the first time in its file, and is
-	 * therefore left out. Records the occurrence. Always {@code false} for FASTA inputs and without a filter.
-	 *
-	 * @param kmer the canonical <i>k</i>-mer
-	 * @return whether it is the <i>k</i>-mer's first occurrence in the FASTQ file
-	 */
-	protected final boolean isFirstFastqOccurrence(long kmer) {
-		return fastqKMerFilter != null && isFastq() && fastqKMerFilter.putLong(kmer);
 	}
 
 	/**
@@ -204,8 +185,8 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 							dustCounter++;
 						} else if (isAdapter(kmer)) {
 							adapterCounter++;
-						} else if (isFirstFastqOccurrence(kmer)) {
-							firstOccurrenceCounter++;
+						} else if (kMerFilter != null && kMerFilter.exclude(kmer)) {
+							excludedCounter++;
 						} else if (handleStore(kmer)) {
 							kmersInContig++;
 						}

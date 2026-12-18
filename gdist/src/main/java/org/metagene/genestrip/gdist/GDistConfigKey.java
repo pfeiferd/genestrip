@@ -46,6 +46,14 @@ public enum GDistConfigKey implements ConfigKey {
     @MDDescription("The number of parts the histogram of a data or genome node is coarsened to for the column `genome distribution rho` of `gdmatch`: `exp(H - H(pi))`, with `H` the entropy of the coarsened histogram and `H(pi)` that of the node's *k*-mers over the same parts. Part `b` of `gd.bins` falls into part `b * gd.rhoParts / gd.bins`, so the parts stay equal where `gd.rhoParts` divides `gd.bins`. A few reads cannot cover more parts than they are, so the number of parts sets how many reads a genome needs to reach a given `rho`: about `rho` times the parts its *k*-mers cover. Values above `gd.bins` are taken as `gd.bins`.")
     GD_RHO_PARTS("gd.rhoParts", new ConfigParamInfo.IntConfigParamInfo(1, GDistPositions.MAX_BINS, 24),
             GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
+    /** The least consistency of a node whose hits fit a present organism. */
+    @MDDescription("The least `kmer consistency` of `gdmatch` at which the hits of a tax id fit an organism that is present. If the interval of the consistency lies wholly below it, the `error verdict` is `bleed-through`: few of its *k*-mers are hit, but each about as often as those of an organism that is present, as when the sample carries sequence the database knows only from this tax id. The consistency is computed on the hits that are not taken as sequencing errors. The default is the least consistency of the isolate in 86 isolate samples matched against a database of reference genomes.")
+    GD_CONSISTENCY_MIN("gd.consistencyMin", new ConfigParamInfo.DoubleConfigParamInfo(0, Double.MAX_VALUE, 0.05),
+            GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
+    /** The confidence level of the interval of the consistency. */
+    @MDDescription("The confidence level of the interval from `kmer consistency low` to `kmer consistency high` of `gdmatch`. The `error verdict` is `bleed-through` only if the whole interval lies below `gd.consistencyMin`.")
+    GD_CONSISTENCY_CONFIDENCE("gd.consistencyConfidence", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.95, true),
+            GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
 
     /** The number of primer pairs the goal primer writes per tax id. */
     @MDDescription("The number of primer pairs the goal `primer` writes per tax id: the best rated ones whose amplicons do not overlap.")
