@@ -156,9 +156,17 @@ public class FillDBGoal<P extends GSProject> extends FastaReaderGoal<Database, P
 			// looks up). We must therefore reestablish pre-order positions:
 			taxTree.reinitPositions();
 			long tooManyCounter = 0;
+			long readKmers = 0;
+			long droppedKmers = 0;
 			for (MyFastaReader reader : readers) {
 				tooManyCounter += reader.tooManyCounter;
+				readKmers += reader.getAllKmers();
+				droppedKmers += reader.getDroppedKmers();
 			}
+			// How many k-mers of the genomes the database leaves out on purpose. A read of one of its
+			// genomes lacks that share of its k-mers in the database without any sequencing error.
+			getProject().setAdditionalProperty(GSProject.DB_KMERS_READ, Long.toString(readKmers));
+			getProject().setAdditionalProperty(GSProject.DB_KMERS_DROPPED, Long.toString(droppedKmers));
 			if (getLogger().isWarnEnabled() && tooManyCounter > 0) {
 				getLogger().warn("Not stored kmers: " + tooManyCounter);
 			}

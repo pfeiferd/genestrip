@@ -112,7 +112,9 @@ public class StoreGDistGoal<P extends GSProject> extends FileGoal<P> {
         try {
             Map<String, Object> entries = new HashMap<>();
             for (String entry : new String[] { GDistDBFile.ENTRY, GDistDBFile.PARTS_ENTRY,
-                    GDistDBFile.SOURCES_ENTRY, GDistDBFile.ROWS_ENTRY }) {
+                    GDistDBFile.SOURCES_ENTRY, GDistDBFile.ROWS_ENTRY,
+                    // Computed from the rows: stale without them.
+                    GDistDBFile.JACCARD_ENTRY }) {
                 if (GDistDBFile.has(dbFile, entry)) {
                     entries.put(entry, null);
                 }

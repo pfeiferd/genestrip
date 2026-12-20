@@ -67,6 +67,8 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
     protected final KMerStore<SmallTaxIdNode> kmerStore;
     /** MD5 checksum identifying the database used for matching. */
     protected final String dbMD5;
+    /** A contig of more k-mers than this counts as long, see {@link #getLongContigThreshold()}. */
+    protected int longContigThreshold;
 
     /**
      * This matcher's own record of the distinct k-mers it matched, one bit per store position, or
@@ -107,6 +109,9 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         protected long[] nodeCountInitKeys;
         /** Last read number seen per store index, to count reads with at least one k-mer once. */
         protected long[] readNoPerStat;
+        /** The counts of the tax ids the current read has a k-mer of, and how many of them there are. */
+        protected CountsPerTaxid[] readStats = new CountsPerTaxid[16];
+        protected int readStatsSize;
         /** Buffers collecting a read's k-mers for the batched lookup; {@code null} without batching. */
         protected RadixKMerStore.BatchBuffers buffers;
         /** Prefetched node per k-mer start position of the current read, or {@code null} for a miss. */
@@ -193,6 +198,7 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         this.writeAll = writeAll;
         this.threshold = threshold;
         this.dbMD5 = dbMD5;
+        this.longContigThreshold = kmerStore.getK();
         // Only an optimized radix store can serve batched lookups; anything else keeps the per-k-mer
         // path (a store that is not optimized yet has no buckets to search).
         batchStore = kmerStore instanceof RadixKMerStore && kmerStore.isOptimized()
@@ -609,6 +615,26 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
     }
 
     /**
+     * Returns the number of k-mers above which a contig counts as long for
+     * {@link CountsPerTaxid#getKMersInLongContigs()}. The default is k: a single wrong base in a read
+     * changes at most k consecutive k-mers, so a longer contig cannot come from one sequencing error.
+     *
+     * @return the threshold in k-mers
+     */
+    public int getLongContigThreshold() {
+        return longContigThreshold;
+    }
+
+    /**
+     * Sets the number of k-mers above which a contig counts as long.
+     *
+     * @param longContigThreshold the threshold in k-mers
+     */
+    public void setLongContigThreshold(int longContigThreshold) {
+        this.longContigThreshold = longContigThreshold;
+    }
+
+    /**
      * Sets the callback invoked after each read has been matched.
      *
      * @param afterMatchCallback the callback to invoke, or {@code null} for none
@@ -693,6 +719,12 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         CountsPerTaxid stats = null;
         // The consumer index is constant for this call, so hoist its per-store-index row once.
         final long[] readNoRow = consumer.readNoPerStat;
+        // The k-mers of the read that are not stored, for the mean error over the reads with a k-mer of
+        // a tax id; counted whether the read is classified or not. k-mers with an undetermined base are
+        // no k-mers for this: they count neither as missed nor among the read's k-mers.
+        int missedKMers = 0;
+        int invalidKMers = 0;
+        consumer.readStatsSize = 0;
 
         // Resolve all of this read's k-mers up front when the store supports batched lookups, so the
         // loop below consumes results instead of stalling on one cache miss after another.
@@ -749,6 +781,11 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
             final boolean newContig = taxIdNode != lastTaxid;
             // An invalid k-mer stands for all the k-mers skipped with it: those that contain the bad base.
             final int kmersHere = taxIdNode == INVALID_NODE ? (i >= max ? max - oldIndex : i - oldIndex + 1) : 1;
+            if (taxIdNode == null) {
+                missedKMers++;
+            } else if (taxIdNode == INVALID_NODE) {
+                invalidKMers += kmersHere;
+            }
             if (readTaxErrorCount != -1) {
                 if (taxIdNode == null || taxIdNode == INVALID_NODE) {
                     readTaxErrorCount += kmersHere;
@@ -780,6 +817,9 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                             stats.kmers += contigLen;
                             stats.contigs++;
                             stats.contigLenSquaredSum += ((long) contigLen) * contigLen;
+                            if (contigLen > longContigThreshold) {
+                                stats.kmersInLongContigs += contigLen;
+                            }
                             if (contigLen > stats.maxContigLen) {
                                 stats.maxContigLen = contigLen;
                                 int j = 1;
@@ -822,10 +862,25 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                         synchronized (stats) {
                             stats.reads1KMer++;
                         }
+                        if (consumer.readStatsSize == consumer.readStats.length) {
+                            consumer.readStats = Arrays.copyOf(consumer.readStats, 2 * consumer.readStats.length);
+                        }
+                        consumer.readStats[consumer.readStatsSize++] = stats;
                     }
                 }
             } else {
                 stats = null;
+            }
+        }
+        if (consumer.readStatsSize > 0) {
+            // Every tax id the read has a k-mer of gets the read's share of k-mers that are not stored.
+            final double missed = ((double) missedKMers) / (max - invalidKMers);
+            for (int j = 0; j < consumer.readStatsSize; j++) {
+                final CountsPerTaxid touched = consumer.readStats[j];
+                synchronized (touched) {
+                    touched.errorSum1KMer += missed;
+                    touched.errorSquaredSum1KMer += missed * missed;
+                }
             }
         }
         if (contigLen > 0 && out != null) {
@@ -839,6 +894,9 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                         stats.kmers += contigLen;
                         stats.contigs++;
                         stats.contigLenSquaredSum += ((long) contigLen) * contigLen;
+                        if (contigLen > longContigThreshold) {
+                            stats.kmersInLongContigs += contigLen;
+                        }
                         if (contigLen > stats.maxContigLen) {
                             stats.maxContigLen = contigLen;
                             int j = 1;

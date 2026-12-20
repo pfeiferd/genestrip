@@ -19,6 +19,9 @@ import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FinerTreeMaker;
 import org.metagene.genestrip.gdist.goals.GDistComputeGoal;
 import org.metagene.genestrip.gdist.goals.GDistDBInfoGoal;
+import org.metagene.genestrip.finertree.goals.KMerIntersectCountGoal;
+import org.metagene.genestrip.gdist.goals.GDistJaccardCSVGoal;
+import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistLayoutGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchResultGoal;
@@ -99,6 +102,15 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         StoreGDistGoal<P> gdDBGoal = createDBAndMatchGoals(GDistGoalKey.GD_DB, GDistGoalKey.LOAD_GD,
                 GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, dbFileGoal,
                 computeGoal);
+
+        // The Jaccard field of the genomes, on the database of Genestrip: from its rows and what the
+        // k-mer index of FT counted on it.
+        GDistJaccardGoal<P> jaccardGoal = new GDistJaccardGoal<>(project, GDistGoalKey.GD_JACCARD, gdDBGoal, loadDBGoal,
+                (ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P>) getGoal(FTGoalKey.INTERSECT_COUNT));
+        registerGoal(jaccardGoal);
+        registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,
+                project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
+                loadDBGoal, getGoal(FTGoalKey.FTSETUP)));
 
         // The FT update keeps every k-mer at its store index, so the positions of the database of
         // Genestrip serve the FT database as well: taken from its file if they are there, computed on it

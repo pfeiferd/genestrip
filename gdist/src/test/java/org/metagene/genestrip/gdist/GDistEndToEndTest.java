@@ -440,27 +440,24 @@ public class GDistEndToEndTest {
         int ratio = head.indexOf("genome distribution entropy ratio");
         int pValue = head.indexOf("genome distribution p-value");
         int rho = head.indexOf("genome distribution rho");
-        assertEquals(head.size() - 21, column);
-        assertEquals(head.size() - 20, ratio);
-        assertEquals(head.size() - 19, pValue);
-        assertEquals(head.size() - 18, rho);
-        assertEquals(head.size() - 17, head.indexOf("species genome"));
-        assertEquals(head.size() - 16, head.indexOf("species evo distance"));
-        assertEquals(head.size() - 15, head.indexOf("species evo distance low"));
-        assertEquals(head.size() - 14, head.indexOf("species evo distance high"));
+        assertEquals(head.size() - 18, column);
+        assertEquals(head.size() - 17, ratio);
+        assertEquals(head.size() - 16, pValue);
+        assertEquals(head.size() - 15, rho);
+        assertEquals(head.size() - 14, head.indexOf("species genome"));
+        assertEquals(head.size() - 13, head.indexOf("species evo distance"));
+        assertEquals(head.size() - 12, head.indexOf("species evo distance low"));
+        assertEquals(head.size() - 11, head.indexOf("species evo distance high"));
         // The columns of the error model come last.
-        assertEquals(head.size() - 13, head.indexOf("seq. error mu"));
-        assertEquals(head.size() - 12, head.indexOf("seq. error kmers"));
-        assertEquals(head.size() - 11, head.indexOf("kmers corrected"));
-        assertEquals(head.size() - 10, head.indexOf("unique kmers corrected"));
-        assertEquals(head.size() - 9, head.indexOf("kmers attributed"));
-        assertEquals(head.size() - 8, head.indexOf("unique kmers attributed"));
-        assertEquals(head.size() - 7, head.indexOf("kmer depth"));
-        assertEquals(head.size() - 6, head.indexOf("genome share"));
-        assertEquals(head.size() - 5, head.indexOf("kmer consistency"));
-        assertEquals(head.size() - 4, head.indexOf("kmer consistency low"));
-        assertEquals(head.size() - 3, head.indexOf("kmer consistency high"));
-        assertEquals(head.size() - 2, head.indexOf("error verdict"));
+        assertEquals(head.size() - 10, head.indexOf("seq. error mu"));
+        assertEquals(head.size() - 9, head.indexOf("seq. error kmers"));
+        assertEquals(head.size() - 8, head.indexOf("kmers corrected"));
+        assertEquals(head.size() - 7, head.indexOf("unique kmers corrected"));
+        assertEquals(head.size() - 6, head.indexOf("kmer depth"));
+        assertEquals(head.size() - 5, head.indexOf("genome share"));
+        assertEquals(head.size() - 4, head.indexOf("kmer consistency"));
+        assertEquals(head.size() - 3, head.indexOf("kmer consistency low"));
+        assertEquals(head.size() - 2, head.indexOf("kmer consistency high"));
         // Every row has as many fields as the header. The rows of the topic model are on by default, so
         // nodes with hits have a genome share, which is a share.
         int share = head.indexOf("genome share");

@@ -203,6 +203,16 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 			}
 			DateFormat dateFormat = new SimpleDateFormat("yyyy/MM/dd HH:mm:ss");
 			getProject().setAdditionalProperty(GSProject.DB_CREATION_DATE, dateFormat.format(new Date()));
+			// The counts of k-mers read and left out come with the filled database, which may have been
+			// built by another process.
+			if (wrapper.getConfigInfo() != null) {
+				for (String key : new String[] { GSProject.DB_KMERS_READ, GSProject.DB_KMERS_DROPPED }) {
+					String value = wrapper.getConfigInfo().getProperty(key);
+					if (value != null) {
+						getProject().setAdditionalProperty(key, value);
+					}
+				}
+			}
 			set(new Database(store, wrapper.getTaxTree(), getProject().getAllAsProperties()));
 		} catch (IOException e) {
 			throw new RuntimeException(e);

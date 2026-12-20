@@ -145,6 +145,12 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
     protected long contigLenSquaredSum;
     /** The maximum contig length in k-mers. */
     protected int maxContigLen;
+    /** The sum, over the reads with at least one k-mer of the tax id, of their share of k-mers that are not stored, among those without an undetermined base. */
+    protected double errorSum1KMer;
+    /** The sum of the squares of the shares summed in {@link #errorSum1KMer}. */
+    protected double errorSquaredSum1KMer;
+    /** The number of matched k-mers in contigs longer than the matcher's threshold for a long contig. */
+    protected long kmersInLongContigs;
     /** The number of the tax id's stored k-mers hit exactly once, or -1 where hits were not counted. */
     protected long kmersHitOnce = -1;
     /** The number of the tax id's stored k-mers hit exactly twice, or -1 where hits were not counted. */
@@ -581,6 +587,39 @@ public class CountsPerTaxid implements Serializable, Comparable<CountsPerTaxid> 
     @MDCDescription(pos = 1013, name = "kmers hit twice", desc = "The number of the tax id's `db kmers` hit exactly twice. Only counted with `kmerHitCounterBits=2`.")
     public Long getKMersHitTwice() {
         return kmersHitTwice < 0 ? null : kmersHitTwice;
+    }
+
+    /**
+     * Returns the number of matched k-mers that lie in a long contig, see
+     * {@link FastqKMerMatcher#getLongContigThreshold()}.
+     *
+     * @return the number of k-mers in long contigs
+     */
+    @MDCDescription(pos = 1014, name = "kmers in long contigs", desc = "The number of `kmers` that lie in a contiguous sequence of more than *k* *k*-mers that are specific to the tax id's genome. A single wrong base in a read changes at most *k* consecutive *k*-mers, so a longer contiguous sequence cannot come from one sequencing error.")
+    public long getKMersInLongContigs() {
+        return kmersInLongContigs;
+    }
+
+    /**
+     * Returns the mean share of k-mers that are not in the database over the reads with at least one
+     * k-mer of the tax id. Unlike {@link #getMeanError()} it does not depend on how reads are classified.
+     *
+     * @return the mean share, {@code NaN} without such a read
+     */
+    @MDCDescription(pos = 1015, name = "mean error >=1 kmer", desc = "The mean ratio of a read's *k*-mers that are not in the database per read's *k*-mers, over the reads with at least one *k*-mer of the respective tax id (see `reads >=1 kmer`). *k*-mers with an undetermined base are left out of both counts. Unlike `mean error` it does not depend on the classification of reads.")
+    public double getMeanError1KMer() {
+        return errorSum1KMer / reads1KMer;
+    }
+
+    /**
+     * Returns the standard deviation, over the reads with at least one k-mer of the tax id, of their
+     * share of k-mers that are not in the database, see {@link #getMeanError1KMer()}.
+     *
+     * @return the standard deviation, {@code NaN} with fewer than two such reads
+     */
+    @MDCDescription(pos = 1016, name = "error std. dev. >=1 kmer", desc = "The standard deviation of the `mean error >=1 kmer`.")
+    public double getErrorStdDev1KMer() {
+        return stdDev(errorSquaredSum1KMer, errorSum1KMer, reads1KMer);
     }
 
     /**

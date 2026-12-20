@@ -42,8 +42,10 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 	protected final CGATLongBuffer byteRingBuffer;
 	/** The number of k-mers dropped as low-complexity (DUST). */
 	protected long dustCounter;
-	/** The total number of filled k-mers seen. */
+	/** The number of filled k-mers the sampling kept, whatever became of them after. */
 	protected long totalKmers;
+	/** The number of all filled k-mers, those the sampling left out included. */
+	protected long allKmers;
 	/** The number of k-mers dropped as adapter k-mers. */
 	protected long adapterCounter;
 	// The adapter k-mers to leave out, or null for none.
@@ -122,6 +124,25 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 	}
 
 	/**
+	 * Returns the number of all filled <i>k</i>-mers read, with duplicates.
+	 *
+	 * @return the number of <i>k</i>-mers read
+	 */
+	public long getAllKmers() {
+		return allKmers;
+	}
+
+	/**
+	 * Returns how many of the <i>k</i>-mers read were left out on purpose: by the sampling, as low
+	 * complexity, as adapter <i>k</i>-mers or by the {@link StoreKMerFilter}. With duplicates.
+	 *
+	 * @return the number of <i>k</i>-mers left out
+	 */
+	public long getDroppedKmers() {
+		return allKmers - totalKmers + dustCounter + adapterCounter + excludedCounter;
+	}
+
+	/**
 	 * Returns whether the given <i>k</i>-mer is one of an adapter, and is therefore left out.
 	 *
 	 * @param kmer the canonical <i>k</i>-mer
@@ -180,6 +201,7 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 					// why the database would otherwise misplace the ones it does keep. The canonical
 					// encoding travels on to handleStore(), which would only have to compute it again.
 					long kmer = byteRingBuffer.getStandardKMer();
+					allKmers++;
 					if (KMerSampling.isSampled(kmer, samplingThreshold)) {
 						if (byteRingBuffer.isDust()) {
 							dustCounter++;

@@ -53,7 +53,7 @@ are available from `bin/genestrip.sh` right away. See [the Genestrip-FT document
 
 [Genestrip is free for non-commercial use.](./LICENSE.txt) Please contact [daniel.pfeifer@progotec.de](mailto:daniel.pfeifer@progotec.de) if you are interested in a commercial license.
 
-The modules [gdist](gdist) and [viewer](viewer) are excepted: they are in the public domain under [CC0 1.0 Universal](gdist/LICENSE.txt). In the viewer, `logo.svg` stays under Genestrip's license, see [viewer/NOTICE.txt](viewer/NOTICE.txt).
+The modules [gdist](gdist), [rsimu](rsimu) and [viewer](viewer) are excepted: they are in the public domain under [CC0 1.0 Universal](gdist/LICENSE.txt). In the viewer, `logo.svg` stays under Genestrip's license, see [viewer/NOTICE.txt](viewer/NOTICE.txt).
 
 ## How to cite
 

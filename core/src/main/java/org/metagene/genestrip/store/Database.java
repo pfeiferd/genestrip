@@ -177,6 +177,30 @@ public class Database implements Serializable {
     }
 
     /**
+     * Returns the share of the k-mers of the database's genomes that the build left out on purpose: by
+     * the sampling, as low complexity, as adapter k-mers or by a filter. A read of one of the genomes
+     * lacks that share of its k-mers in the database without any sequencing error.
+     *
+     * @return the share, {@code NaN} for a database built before the counts were kept
+     */
+    public double getDroppedKMerShare() {
+        if (configInfo == null) {
+            return Double.NaN;
+        }
+        String read = configInfo.getProperty(GSProject.DB_KMERS_READ);
+        String dropped = configInfo.getProperty(GSProject.DB_KMERS_DROPPED);
+        if (read == null || dropped == null) {
+            return Double.NaN;
+        }
+        try {
+            long r = Long.parseLong(read);
+            return r <= 0 ? Double.NaN : ((double) Long.parseLong(dropped)) / r;
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    /**
      * Returns the configuration properties describing how this database was created.
      *
      * @return the configuration properties describing how this database was created

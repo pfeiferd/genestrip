@@ -75,6 +75,7 @@
         <module>core</module>
         <module>ft</module>
         <module>gdist</module>
+        <module>rsimu</module>
         <module>viewer</module>
     </modules>
 

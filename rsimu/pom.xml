@@ -1,0 +1,87 @@
+<!--
+ Software: genestrip, module rsimu
+
+ To the extent possible under law, the author(s) have dedicated all copyright and related and
+ neighboring rights to this software to the public domain worldwide (CC0 1.0 Universal, see
+ LICENSE.txt in this module). This software is distributed without any warranty.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <artifactId>genestrip</artifactId>
+        <groupId>org.genestrip</groupId>
+        <version>4.0</version>
+    </parent>
+    <!-- Read simulation: simulated reads of known content, matched by gdist, for learning what a
+         sample of unknown content is read with. Empty so far. -->
+    <artifactId>rsimu</artifactId>
+    <packaging>jar</packaging>
+    <version>4.0</version>
+    <properties>
+        <!-- rsimu is in the public domain (CC0), as gdist is and unlike the rest of Genestrip: its own
+             license file and its own header. -->
+        <licensedir>${project.basedir}</licensedir>
+        <license.header>${project.basedir}/license-header</license.header>
+    </properties>
+    <name>genestrip-rsimu</name>
+    <licenses>
+        <license>
+            <name>CC0 1.0 Universal</name>
+            <url>https://creativecommons.org/publicdomain/zero/1.0/legalcode</url>
+        </license>
+    </licenses>
+    <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>base</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>ft</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- rsimu extends gdist as gdist extends ft: it matches its simulated reads with gdmatch. -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>gdist</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${licensedir}</directory>
+                <includes>
+                    <include>LICENSE.txt</include>
+                </includes>
+                <targetPath>META-INF</targetPath>
+            </resource>
+        </resources>
+        <plugins>
+            <!-- No main class yet, so no runnable jar: once there is one, add the manifest entry and
+                 the repackage and copy executions as in gdist's pom. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <source>10</source>
+                    <target>10</target>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

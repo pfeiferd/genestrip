@@ -29,6 +29,9 @@ import java.io.IOException;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.metagene.genestrip.store.Database;
+import org.metagene.genestrip.make.ObjectGoal;
+import static org.junit.Assert.assertTrue;
 import org.metagene.genestrip.make.Goal;
 
 /**
@@ -107,6 +110,14 @@ public class APITest {
 		// generated result. Making 'filter' triggers any prerequisite goals, e.g. the 'index' goal
 		// that builds the 'human_virus' filtering database if needed.
 		maker.filter(true, null, fastq.toString());
+
+		// The database tells how many of its genomes' k-mers the build left out on purpose (by the dust
+		// filter, the adapter filter or the sampling).
+		@SuppressWarnings("unchecked")
+		ObjectGoal<Database, GSProject> dbGoal = (ObjectGoal<Database, GSProject>) maker.getGoal(GSGoalKey.LOAD_DB);
+		double dropped = dbGoal.get().getDroppedKMerShare();
+		assertTrue("dropped k-mer share " + dropped, dropped >= 0 && dropped < 1);
+		assertTrue(Long.parseLong(dbGoal.get().getConfigInfo().getProperty(GSProject.DB_KMERS_READ)) > 0);
 
 		// Release the resources held by the maker (data cached in memory and its worker threads).
 		maker.dumpAll();

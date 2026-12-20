@@ -19,8 +19,8 @@ import org.metagene.genestrip.match.CountsPerTaxid;
 import org.metagene.genestrip.match.SharedFractionEstimator;
 
 /**
- * The error model of a match: which part of a node's hits come from sequencing errors, and whether
- * the rest fits an organism that is present or only bleed-through.
+ * The error model of a match: which part of a node's hits come from sequencing errors, and how well
+ * the rest fits an organism that is present.
  * <p>
  * A node can receive hits for three reasons. If its organism is present, its reads cover the genome
  * with some depth {@code lambda}, and nearly all its k-mers are hit, each about {@code lambda} times.
@@ -44,27 +44,6 @@ import org.metagene.genestrip.match.SharedFractionEstimator;
  * taken as errors, and {@code c} is computed on all hits.
  */
 public class ReadErrorModel {
-	/** The verdicts on a node. */
-	public enum Verdict {
-		/** The hits fit an organism that is present. */
-		CONSISTENT("consistent"),
-		/** Too few k-mers are hit for how often they are hit. */
-		BLEED_THROUGH("bleed-through"),
-		/** Nearly all k-mers hit are sequencing errors in the reads of another organism. */
-		SEQUENCING_ERROR("sequencing error");
-
-		private final String name;
-
-		Verdict(String name) {
-			this.name = name;
-		}
-
-		@Override
-		public String toString() {
-			return name;
-		}
-	}
-
 	/** What the model says about a node. */
 	public static class Estimate {
 		private final double errorKMers;
@@ -74,7 +53,6 @@ public class ReadErrorModel {
 		private final double consistency;
 		private final double consistencyLow;
 		private final double consistencyHigh;
-		private final Verdict verdict;
 
 		/**
 		 * Creates the estimate.
@@ -87,10 +65,9 @@ public class ReadErrorModel {
 	 *                             pinned down and {@code c} is therefore unbounded above
 		 * @param consistencyLow       the lower bound of the confidence interval of {@code c}
 		 * @param consistencyHigh      the upper bound of the confidence interval of {@code c}
-		 * @param verdict              the verdict
 		 */
 		public Estimate(double errorKMers, double kmersCorrected, double uniqueKMersCorrected, double lambda,
-				double consistency, double consistencyLow, double consistencyHigh, Verdict verdict) {
+				double consistency, double consistencyLow, double consistencyHigh) {
 			this.errorKMers = errorKMers;
 			this.kmersCorrected = kmersCorrected;
 			this.uniqueKMersCorrected = uniqueKMersCorrected;
@@ -98,7 +75,6 @@ public class ReadErrorModel {
 			this.consistency = consistency;
 			this.consistencyLow = consistencyLow;
 			this.consistencyHigh = consistencyHigh;
-			this.verdict = verdict;
 		}
 
 		/**
@@ -163,65 +139,30 @@ public class ReadErrorModel {
 		public double getConsistency() {
 			return consistency;
 		}
-
-		/**
-		 * Returns the verdict.
-		 *
-		 * @return the verdict, {@code null} if there is too little to judge
-		 */
-		public Verdict getVerdict() {
-			return verdict;
-		}
 	}
 
-	private final double consistencyMin;
-	private final double rhoMin;
 	private final double z;
 
 	/**
 	 * Creates the model.
 	 *
-	 * @param consistencyMin the least {@code c} of a consistent node; a node whose interval lies wholly
-	 *                       below it is bleed-through
-	 * @param rhoMin         the least spread of the hits over the genome of a consistent node, which
-	 *                       decides where {@code c} does not
-	 * @param confidence     the confidence level of the interval of {@code c}
+	 * @param confidence the confidence level of the interval of {@code c}
 	 */
-	public ReadErrorModel(double consistencyMin, double rhoMin, double confidence) {
-		this.consistencyMin = consistencyMin;
-		this.rhoMin = rhoMin;
+	public ReadErrorModel(double confidence) {
 		this.z = SharedFractionEstimator.normalQuantile(1 - (1 - confidence) / 2);
-	}
-
-	/**
-	 * Returns the share of a node's distinct k-mers hit from which on its verdict is sequencing error.
-	 *
-	 * @return the share, 0.9
-	 */
-	protected double getErrorShareForVerdict() {
-		return 0.9;
 	}
 
 	/**
 	 * Returns the least depth of the part of a node that is not sequencing error. k-mers hit three times
 	 * and more at a lower depth cannot come from an even cover of the node: their mean hits then tend to
-	 * three, and the depth estimated from them to zero. Bounding the depth keeps such nodes from passing
-	 * as consistent. It also means that an organism present at a depth below about one half is taken
-	 * for bleed-through, since its hits cannot be told from errors.
+	 * three, and the depth estimated from them to zero. Bounding the depth keeps such nodes from getting
+	 * a high consistency. It also means that an organism present at a depth below about one half gets a
+	 * low one, since its hits cannot be told from errors.
 	 *
 	 * @return the depth, 1
 	 */
 	protected double getMinOwnDepth() {
 		return 1;
-	}
-
-	/**
-	 * Returns the least spread of the hits over the genome of a consistent node.
-	 *
-	 * @return the least spread
-	 */
-	public double getRhoMin() {
-		return rhoMin;
 	}
 
 	/**
@@ -290,7 +231,7 @@ public class ReadErrorModel {
 	 * @return the estimate, or {@code null} if the node has no k-mers in the database or none hit
 	 */
 	public Estimate estimate(CountsPerTaxid counts, double mu) {
-		return estimate(counts, mu, 1, Double.NaN);
+		return estimate(counts, mu, 1);
 	}
 
 	/**
@@ -302,13 +243,9 @@ public class ReadErrorModel {
 	 * @param mu          the sample's {@code mu}, see {@link #estimateMu}, or {@code NaN}
 	 * @param genomeShare the share of the node's k-mers one genome of its taxon carries, in (0, 1], or
 	 *                    {@code NaN} for one
-	 * @param rho         how far the hits spread over the genome, or {@code NaN} if not measured or not
-	 *                    measurable; it decides the verdict where the hits do not bound {@code c}. Too
-	 *                    few reads cannot cover enough parts of a genome to reach {@link #getRhoMin()}
-	 *                    however they spread, so there it says nothing and is to be {@code NaN}
 	 * @return the estimate, or {@code null} if the node has no k-mers in the database or none hit
 	 */
-	public Estimate estimate(CountsPerTaxid counts, double mu, double genomeShare, double rho) {
+	public Estimate estimate(CountsPerTaxid counts, double mu, double genomeShare) {
 		double g = Double.isNaN(genomeShare) || genomeShare <= 0 ? 1 : Math.min(1, genomeShare);
 		long n = counts.getDbKMers();
 		long u = counts.getUniqueKMers();
@@ -321,7 +258,7 @@ public class ReadErrorModel {
 		if (f1 == null || f2 == null || Double.isNaN(mu) || mu <= 0) {
 			// Nothing is known of errors: the consistency of all hits.
 			double mean = (double) s / u;
-			return estimateWithInterval(Double.NaN, Double.NaN, Double.NaN, lambda(mean), u, mean, 1, n, g, rho);
+			return estimateWithInterval(Double.NaN, Double.NaN, Double.NaN, lambda(mean), u, mean, 1, n, g);
 		}
 		long f3 = u - f1 - f2;
 		long s3 = s - f1 - 2 * f2;
@@ -349,23 +286,18 @@ public class ReadErrorModel {
 			// or more included, so that the two add up to the k-mers hit.
 			errors = u - Math.max(0, uCorr);
 		}
-		if (uCorr < 1 || errors >= getErrorShareForVerdict() * u) {
-			double own = uCorr < 1 ? 0 : uCorr;
-			double ownHits = own == 0 ? 0 : Math.max(own, s - errors * errorHits);
-			return new Estimate(u - own, ownHits, own, lambda, Double.NaN, Double.NaN, Double.NaN,
-					Verdict.SEQUENCING_ERROR);
+		if (uCorr < 1) {
+			// No part of the node is left beside the errors.
+			return new Estimate(u, 0, 0, lambda, Double.NaN, Double.NaN, Double.NaN);
 		}
 		double sCorr = Math.max(uCorr, s - errors * errorHits);
 		double ownF3 = Math.max(1, f3 - errors * truncatedAtLeast(mu, 3));
-		return estimateWithInterval(errors, sCorr, uCorr, lambda, ownF3, s3 / (double) f3, 3, n, g, rho);
+		return estimateWithInterval(errors, sCorr, uCorr, lambda, ownF3, s3 / (double) f3, 3, n, g);
 	}
 
-	// The estimate with c's interval c * exp(-+ z sd) and the verdict: bleed-through only if the whole
-	// interval lies below consistencyMin.
-	// The estimate with c's interval and the verdict: bleed-through only if the whole interval lies
-	// below consistencyMin, so a node whose depth the hits cannot pin down is never called that.
+	// The estimate with c's interval.
 	private Estimate estimateWithInterval(double errors, double sCorr, double uCorr, double lambda,
-			double anchor, double meanHits, int t, double n, double g, double rho) {
+			double anchor, double meanHits, int t, double n, double g) {
 		double c = consistencyAt(anchor, lambda, t, n, g);
 		// The anchor k-mers are taken as Poisson, so their count carries a relative error of 1/sqrt(anchor).
 		double countFactor = Math.exp(z / Math.sqrt(Math.max(1, anchor)));
@@ -376,29 +308,7 @@ public class ReadErrorModel {
 		// Where the depth is unbounded below, so is the consistency, and there is no point estimate of
 		// it either: the hits are those of any depth below about one. The lower bound still says how
 		// little of the node's k-mers were hit for the hits they got.
-		return new Estimate(errors, sCorr, uCorr, lambda, Double.isInfinite(high) ? Double.NaN : c, low, high,
-				verdict(high, rho));
-	}
-
-	/**
-	 * Returns the verdict on a node that is not all sequencing error. The consistency decides where the
-	 * hits bound it: a node whose whole interval lies below the least consistency is bleed-through.
-	 * Where they do not, which is a depth too low to tell presence from error, the spread of the hits
-	 * over the genome decides instead, since bleed-through comes from few places of it. Without either
-	 * the node counts as consistent, which is to say that nothing speaks against it.
-	 *
-	 * @param consistencyHigh the upper bound of the consistency, infinite if the hits do not bound it
-	 * @param rho             how far the hits spread over the genome, or {@code NaN} if not measured
-	 * @return the verdict
-	 */
-	protected Verdict verdict(double consistencyHigh, double rho) {
-		if (consistencyHigh < consistencyMin) {
-			return Verdict.BLEED_THROUGH;
-		}
-		if (Double.isInfinite(consistencyHigh) && !Double.isNaN(rho) && rho < rhoMin) {
-			return Verdict.BLEED_THROUGH;
-		}
-		return Verdict.CONSISTENT;
+		return new Estimate(errors, sCorr, uCorr, lambda, Double.isInfinite(high) ? Double.NaN : c, low, high);
 	}
 
 	/**

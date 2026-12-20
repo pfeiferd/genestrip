@@ -114,6 +114,8 @@ public class FastqKMerMatcherTest {
 		long[] counters = new long[TAXIDS.length];
 		int[] contigs = new int[TAXIDS.length];
 		int[] maxContigLen = new int[TAXIDS.length];
+		long[] longContigKMers = new long[TAXIDS.length];
+		int longThreshold = matcher.getLongContigThreshold();
 		int previousPos = 0;
 		int contigLen;
 		boolean[] used = new boolean[TAXIDS.length];
@@ -123,10 +125,15 @@ public class FastqKMerMatcherTest {
 			Arrays.fill(counters, 0);
 			Arrays.fill(contigs, 0);
 			Arrays.fill(maxContigLen, 0);
+			Arrays.fill(longContigKMers, 0);
 			Arrays.fill(used, false);
+			int missed = 0;
 			matcher.initStats();
 			matcher.initUniqueCounter();
 			entry.bufferPos = 0;
+			// A read number of its own, as the reads of a file have: reads with a k-mer of a tax id are
+			// counted once per read number.
+			entry.readNo = i;
 			contigLen = 0;
 
 			int t = -1;
@@ -153,11 +160,15 @@ public class FastqKMerMatcherTest {
 					}
 					else {
 						t = -1;
+						missed++;
 					}
 					if (lastT != t && lastT != -1) {
 						contigs[lastT]++;
 						if (contigLen > maxContigLen[lastT]) {
 							maxContigLen[lastT] = contigLen;
+						}
+						if (contigLen > longThreshold) {
+							longContigKMers[lastT] += contigLen;
 						}
 						contigLen = 0;
 					}
@@ -170,6 +181,9 @@ public class FastqKMerMatcherTest {
 				contigs[t]++;
 				if (contigLen > maxContigLen[t]) {
 					maxContigLen[t] = contigLen;
+				}
+				if (contigLen > longThreshold) {
+					longContigKMers[t] += contigLen;
 				}
 			}
 
@@ -193,6 +207,12 @@ public class FastqKMerMatcherTest {
 					assertEquals(1, stats.getUniqueKMers());
 					assertEquals(contigs[j], stats.getContigs());
 					assertEquals(maxContigLen[j], stats.getMaxContigLen());
+					assertEquals(longContigKMers[j], stats.getKMersInLongContigs());
+					// One read: its share of k-mers that are not stored, for every tax id it has a k-mer of.
+					assertEquals(1, stats.getReads1KMer());
+					assertEquals(((double) missed) / (readLength - 1), stats.getMeanError1KMer(), 1e-12);
+					// One read has no spread.
+					assertTrue(Double.isNaN(stats.getErrorStdDev1KMer()));
 				}
 			}
 		}

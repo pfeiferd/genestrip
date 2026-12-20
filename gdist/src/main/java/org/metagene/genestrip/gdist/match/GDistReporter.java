@@ -19,10 +19,8 @@ import org.metagene.genestrip.tax.SmallTaxTree;
 import java.io.PrintStream;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -40,15 +38,11 @@ import java.util.Map;
  * {@link ReadErrorModel}: {@value #ERROR_RATE_COLUMN}, the sample's {@code mu}, the same in every row;
  * {@value #ERROR_KMERS_COLUMN}, the distinct k-mers hit taken as sequencing errors;
  * {@value #KMERS_CORRECTED_COLUMN} and {@value #UNIQUE_KMERS_CORRECTED_COLUMN}, the hits and distinct
- * k-mers hit without them; {@value #KMERS_ATTRIBUTED_COLUMN} and
- * {@value #UNIQUE_KMERS_ATTRIBUTED_COLUMN}, the same after the counts of a tax id judged bleed-through
- * were moved to its closest ancestor with counts, see {@link #moveBleedThrough};
- * {@value #LAMBDA_COLUMN}, the depth estimated from the corrected hits;
+ * k-mers hit without them; {@value #LAMBDA_COLUMN}, the depth estimated from the corrected hits;
  * {@value #GENOME_SHARE_COLUMN}, the share of the node's k-mers one genome of its taxon carries, empty
  * without the rows of the topic model; {@value #CONSISTENCY_COLUMN}, the consistency {@code c} of the
  * corrected hits, with its interval in {@value #CONSISTENCY_LOW_COLUMN} and
- * {@value #CONSISTENCY_HIGH_COLUMN}, both empty where the hits do not bound it; and
- * {@value #VERDICT_COLUMN}.
+ * {@value #CONSISTENCY_HIGH_COLUMN}, both empty where the hits do not bound it.
  * <p>
  * For the database information the reporter adds {@value #SOURCE_COLUMN} as the last column.
  */
@@ -73,10 +67,6 @@ public class GDistReporter extends ResultReporter {
     public static final String KMERS_CORRECTED_COLUMN = "kmers corrected";
     /** The name of the column holding the distinct k-mers hit without sequencing errors. */
     public static final String UNIQUE_KMERS_CORRECTED_COLUMN = "unique kmers corrected";
-    /** The name of the column holding the hits attributed to the tax id. */
-    public static final String KMERS_ATTRIBUTED_COLUMN = "kmers attributed";
-    /** The name of the column holding the distinct k-mers attributed to the tax id. */
-    public static final String UNIQUE_KMERS_ATTRIBUTED_COLUMN = "unique kmers attributed";
     /** The name of the column holding the depth estimated from the corrected hits. */
     public static final String LAMBDA_COLUMN = "kmer depth";
     /** The name of the column holding the share of a node's k-mers one genome of its taxon carries. */
@@ -87,8 +77,6 @@ public class GDistReporter extends ResultReporter {
     public static final String CONSISTENCY_LOW_COLUMN = CONSISTENCY_COLUMN + " low";
     /** The name of the column holding the upper bound of the interval of the consistency. */
     public static final String CONSISTENCY_HIGH_COLUMN = CONSISTENCY_COLUMN + " high";
-    /** The name of the column holding the verdict of the error model. */
-    public static final String VERDICT_COLUMN = "error verdict";
 
     private static final DecimalFormat DF = new DecimalFormat("0.########", new DecimalFormatSymbols(Locale.US));
 
@@ -96,10 +84,9 @@ public class GDistReporter extends ResultReporter {
     private final ReadErrorModel errorModel;
     private Map<String, String> sources;
     private Map<String, Double> genomeKMers;
-    // The sample's mu, the estimate per tax id and the attributed counts, while its result is printed.
+    // The sample's mu and the estimate per tax id, while its result is printed.
     private double mu = Double.NaN;
     private Map<String, ReadErrorModel.Estimate> estimates;
-    private Map<String, double[]> attributed;
 
     /**
      * Creates the reporter.
@@ -146,90 +133,16 @@ public class GDistReporter extends ResultReporter {
         Collection<CountsPerTaxid> all = res.getTaxid2Stats().values();
         mu = errorModel.estimateMu(all);
         estimates = new HashMap<>();
-        attributed = new HashMap<>();
         for (CountsPerTaxid counts : all) {
             if (counts.getPos() == 0) {
                 continue;
             }
-            ReadErrorModel.Estimate estimate = errorModel.estimate(counts, mu, genomeShare(counts), rho(counts));
-            if (estimate == null) {
-                continue;
-            }
-            estimates.put(counts.getTaxid(), estimate);
-            if (!Double.isNaN(estimate.getUniqueKMersCorrected())) {
-                attributed.put(counts.getTaxid(),
-                        new double[] { estimate.getKMersCorrected(), estimate.getUniqueKMersCorrected() });
+            ReadErrorModel.Estimate estimate = errorModel.estimate(counts, mu, genomeShare(counts));
+            if (estimate != null) {
+                estimates.put(counts.getTaxid(), estimate);
             }
         }
-        moveBleedThrough(all);
         super.printMatchResult(res, out);
-    }
-
-    /**
-     * Moves the corrected counts of every tax id judged bleed-through to the closest ancestor that has
-     * counts of its own, so that {@value #KMERS_ATTRIBUTED_COLUMN} and
-     * {@value #UNIQUE_KMERS_ATTRIBUTED_COLUMN} hold them. Those hits are sequence of an organism in the
-     * sample that the database knows only from this tax id; had it known the organism, the update would
-     * have put the k-mers at the lowest common ancestor of the two. Walking up reaches it: a tax id
-     * deeper than that ancestor is judged bleed-through as well and passes them on. The deepest tax ids
-     * are done first, so what a tax id passes on carries what it received.
-     *
-     * @param all the counts of the sample's tax ids
-     */
-    protected void moveBleedThrough(Collection<CountsPerTaxid> all) {
-        Map<String, String> parents = new HashMap<>();
-        List<CountsPerTaxid> deepestFirst = new ArrayList<>(all);
-        for (CountsPerTaxid counts : all) {
-            parents.put(counts.getTaxid(), counts.getParentTaxId());
-        }
-        deepestFirst.sort((a, b) -> Integer.compare(b.getLevel(), a.getLevel()));
-        for (CountsPerTaxid counts : deepestFirst) {
-            ReadErrorModel.Estimate estimate = estimates.get(counts.getTaxid());
-            double[] own = attributed.get(counts.getTaxid());
-            if (estimate == null || own == null || own[1] <= 0
-                    || estimate.getVerdict() != ReadErrorModel.Verdict.BLEED_THROUGH) {
-                continue;
-            }
-            for (String parent = parents.get(counts.getTaxid()); parent != null; parent = parents.get(parent)) {
-                double[] up = attributed.get(parent);
-                if (up != null) {
-                    up[0] += own[0];
-                    up[1] += own[1];
-                    break;
-                }
-            }
-            own[0] = 0;
-            own[1] = 0;
-        }
-    }
-
-    /**
-     * Returns how far the hits of a tax id spread over its genome for the error model to judge by, see
-     * {@link GDistEntropy#getRho}. A few reads cannot cover more parts of the genome than they are, so
-     * below {@link ReadErrorModel#getRhoMin()} times the parts they cannot reach that value however
-     * they spread. There {@code rho} tells a thin cover from hits in one place no better than the
-     * counts do, and the error model is not to judge by it.
-     *
-     * @param counts the counts of the tax id
-     * @return {@code rho}, or {@code NaN} if the tax id has no histogram or too few reads in it
-     */
-    protected double rho(CountsPerTaxid counts) {
-        if (!(counts instanceof GDistCountsPerTaxid)) {
-            return Double.NaN;
-        }
-        long[] histogram = ((GDistCountsPerTaxid) counts).getHistogram();
-        long[] expected = histogram == null ? null : ((GDistCountsPerTaxid) counts).getExpected();
-        if (expected == null) {
-            return Double.NaN;
-        }
-        long reads = 0;
-        for (long r : histogram) {
-            reads += r;
-        }
-        if (reads < errorModel.getRhoMin() * Math.min(rhoParts, histogram.length)) {
-            return Double.NaN;
-        }
-        return new GDistEntropy(histogram, expected).getRho(rhoParts);
     }
 
     /**
@@ -276,9 +189,8 @@ public class GDistReporter extends ResultReporter {
         out.print(SPECIES_DISTANCE_COLUMN + " high");
         out.print(';');
         for (String column : new String[] { ERROR_RATE_COLUMN, ERROR_KMERS_COLUMN, KMERS_CORRECTED_COLUMN,
-                UNIQUE_KMERS_CORRECTED_COLUMN, KMERS_ATTRIBUTED_COLUMN, UNIQUE_KMERS_ATTRIBUTED_COLUMN,
-                LAMBDA_COLUMN, GENOME_SHARE_COLUMN, CONSISTENCY_COLUMN,
-                CONSISTENCY_LOW_COLUMN, CONSISTENCY_HIGH_COLUMN, VERDICT_COLUMN }) {
+                UNIQUE_KMERS_CORRECTED_COLUMN, LAMBDA_COLUMN, GENOME_SHARE_COLUMN, CONSISTENCY_COLUMN,
+                CONSISTENCY_LOW_COLUMN, CONSISTENCY_HIGH_COLUMN }) {
             out.print(column);
             out.print(';');
         }
@@ -328,18 +240,13 @@ public class GDistReporter extends ResultReporter {
         double share = genomeShare(counts);
         ReadErrorModel.Estimate estimate = estimates == null ? null : estimates.get(counts.getTaxid());
         if (estimate == null) {
-            out.print(";;;;;;;;;;;");
+            out.print(";;;;;;;;");
         } else {
             printDouble(estimate.getErrorKMers(), out);
             out.print(';');
             printDouble(estimate.getKMersCorrected(), out);
             out.print(';');
             printDouble(estimate.getUniqueKMersCorrected(), out);
-            out.print(';');
-            double[] moved = attributed == null ? null : attributed.get(counts.getTaxid());
-            printDouble(moved == null ? Double.NaN : moved[0], out);
-            out.print(';');
-            printDouble(moved == null ? Double.NaN : moved[1], out);
             out.print(';');
             printDouble(estimate.getLambda(), out);
             out.print(';');
@@ -350,10 +257,6 @@ public class GDistReporter extends ResultReporter {
             printDouble(estimate.getConsistencyLow(), out);
             out.print(';');
             printDouble(estimate.getConsistencyHigh(), out);
-            out.print(';');
-            if (estimate.getVerdict() != null) {
-                out.print(estimate.getVerdict());
-            }
             out.print(';');
         }
     }

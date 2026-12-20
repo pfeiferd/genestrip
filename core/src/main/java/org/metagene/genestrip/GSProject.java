@@ -64,6 +64,13 @@ public class GSProject extends Project {
     public static final String DB_CREATION_DATE = "dbCreationDate";
     /** Database property key for the MD5 checksum of the database. */
     public static final String DB_MD5 = "dbMD5";
+    /** Database property key for the k-mers of its genomes that the build read, with duplicates. */
+    public static final String DB_KMERS_READ = "dbKMersRead";
+    /**
+     * Database property key for the k-mers of its genomes that the build left out on purpose, with
+     * duplicates: by the sampling, as low complexity, as adapter k-mers or by a filter.
+     */
+    public static final String DB_KMERS_DROPPED = "dbKMersDropped";
 
     /** Name of the configuration properties file loaded from the project, projects and base directories. */
     public static final String CONFIG_PROPERTIES = "config.properties";

@@ -50,6 +50,8 @@ public final class GDistDBFile {
     public static final String SOURCES_ENTRY = "gdist-sources.ser";
     /** The name of the entry holding the rows of the topic model. */
     public static final String ROWS_ENTRY = "gdist-rows.ser";
+    /** The entry of the Jaccard field. */
+    public static final String JACCARD_ENTRY = "gdist-jaccard.ser";
 
     private GDistDBFile() {
     }

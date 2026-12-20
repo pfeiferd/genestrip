@@ -24,7 +24,7 @@ import org.metagene.genestrip.match.CountsPerTaxid;
  * matched against a database of reference genomes.
  */
 public class ReadErrorModelTest {
-	private final ReadErrorModel model = new ReadErrorModel(0.05, 0.5, 0.95);
+	private final ReadErrorModel model = new ReadErrorModel(0.95);
 
 	// Counts with given database k-mers, distinct k-mers hit, hits, and k-mers hit once and twice.
 	private static CountsPerTaxid counts(long n, long u, long s, Long f1, Long f2) {
@@ -85,17 +85,18 @@ public class ReadErrorModelTest {
 	}
 
 	@Test
-	public void testVerdicts() {
+	public void testEstimates() {
 		double mu = 0.3;
-		// The isolate: consistent, depth about 157, few hits taken as errors.
+		// The isolate: a consistency near one, depth about 157, few hits taken as errors.
 		ReadErrorModel.Estimate isolate = model.estimate(counts(2203385, 1918025, 301875967, 6730L, 1180L), mu);
-		assertEquals(ReadErrorModel.Verdict.CONSISTENT, isolate.getVerdict());
+		assertTrue(isolate.getConsistency() > 0.5);
 		assertEquals(157, isolate.getLambda(), 2);
 		assertTrue(isolate.getErrorKMers() < 0.01 * 1918025);
 
-		// S. saccharolyticus: 0.17 % of its k-mers hit at the isolate's depth is bleed-through.
+		// S. saccharolyticus: 0.17 % of its k-mers hit at the isolate's depth is bleed-through, with a
+		// consistency far below one.
 		ReadErrorModel.Estimate bleed = model.estimate(counts(2215262, 3828, 274410, 1824L, 291L), mu);
-		assertEquals(ReadErrorModel.Verdict.BLEED_THROUGH, bleed.getVerdict());
+		assertTrue(bleed.getConsistency() < 0.05);
 		// The k-mers hit once and twice beyond the depth are taken as errors and removed.
 		assertTrue(bleed.getErrorKMers() > 1500 && bleed.getErrorKMers() < 2200);
 		assertEquals(3828 - bleed.getErrorKMers(), bleed.getUniqueKMersCorrected(), 1e-6);
@@ -104,7 +105,6 @@ public class ReadErrorModelTest {
 		// Nearly all k-mers hit once or twice: sequencing errors. The two k-mers hit about seven times
 		// each are kept as the node's own.
 		ReadErrorModel.Estimate errors = model.estimate(counts(2000000, 300, 330, 280L, 18L), mu);
-		assertEquals(ReadErrorModel.Verdict.SEQUENCING_ERROR, errors.getVerdict());
 		assertTrue(errors.getErrorKMers() >= 0.9 * 300);
 		assertTrue(errors.getUniqueKMersCorrected() < 5);
 		assertEquals(300, errors.getErrorKMers() + errors.getUniqueKMersCorrected(), 1e-6);
@@ -120,30 +120,24 @@ public class ReadErrorModelTest {
 		assertTrue(bleed.getConsistencyHigh() < 0.05);
 
 		// A node every k-mer of which was hit once: the depth is not pinned down, so the interval is
-		// open above and the node is not called bleed-through, however few of its k-mers were hit.
+		// open above and there is no point estimate, however few of its k-mers were hit.
 		ReadErrorModel.Estimate thin = model.estimate(counts(591390, 1059, 1059, null, null), Double.NaN);
-		assertEquals(ReadErrorModel.Verdict.CONSISTENT, thin.getVerdict());
+		assertTrue(Double.isNaN(thin.getConsistency()));
 		assertEquals(Double.POSITIVE_INFINITY, thin.getConsistencyHigh(), 0);
 		assertTrue(thin.getConsistencyLow() > 0 && thin.getConsistencyLow() < 1);
-		// Where the hits do not bound the consistency, the spread over the genome decides: a thin cover
-		// spreads, bleed-through comes from few places.
-		assertEquals(ReadErrorModel.Verdict.CONSISTENT,
-				model.estimate(counts(591390, 1059, 1059, null, null), Double.NaN, 1, 0.9).getVerdict());
-		assertEquals(ReadErrorModel.Verdict.BLEED_THROUGH,
-				model.estimate(counts(591390, 1059, 1059, null, null), Double.NaN, 1, 0.1).getVerdict());
 
 		// A node of which one genome carries a tenth only: the same hits are consistent with that genome.
 		// 102,880 own k-mers of 1,575,832 at depth 160 give c = 0.065 at a share of one, 0.65 at a tenth.
 		CountsPerTaxid pan = counts(1575832, 131171, 16614110, 24187L, 3739L);
-		ReadErrorModel.Estimate full = model.estimate(pan, mu, 1, Double.NaN);
-		ReadErrorModel.Estimate tenth = model.estimate(pan, mu, 0.1, Double.NaN);
+		ReadErrorModel.Estimate full = model.estimate(pan, mu, 1);
+		ReadErrorModel.Estimate tenth = model.estimate(pan, mu, 0.1);
 		assertEquals(10 * full.getConsistency(), tenth.getConsistency(), 1e-9);
 		assertEquals(full.getConsistency(), model.estimate(pan, mu).getConsistency(), 1e-12);
-		assertEquals(full.getConsistency(), model.estimate(pan, mu, Double.NaN, Double.NaN).getConsistency(), 1e-12);
+		assertEquals(full.getConsistency(), model.estimate(pan, mu, Double.NaN).getConsistency(), 1e-12);
 
-		// Without mu nothing is taken as an error, and the consistency of all hits decides.
+		// Without mu nothing is taken as an error, and the consistency is that of all hits.
 		ReadErrorModel.Estimate noMu = model.estimate(counts(2215262, 3828, 274410, 1824L, 291L), Double.NaN);
-		assertEquals(ReadErrorModel.Verdict.BLEED_THROUGH, noMu.getVerdict());
+		assertTrue(noMu.getConsistencyHigh() < 0.05);
 		assertTrue(Double.isNaN(noMu.getErrorKMers()));
 	}
 }
