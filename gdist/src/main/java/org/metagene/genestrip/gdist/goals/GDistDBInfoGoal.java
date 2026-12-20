@@ -11,9 +11,10 @@
 package org.metagene.genestrip.gdist.goals;
 
 import org.metagene.genestrip.GSProject;
+import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.match.GDistReporter;
-import org.metagene.genestrip.gdist.match.ReadErrorModel;
+import org.metagene.genestrip.gdist.match.NodeSplit;
 import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.goals.DBInfoGoal;
 import org.metagene.genestrip.make.Goal;
@@ -54,7 +55,7 @@ public class GDistDBInfoGoal<P extends GSProject> extends DBInfoGoal<P> {
     @Override
     protected ResultReporter createReporter() {
         GDistReporter reporter = new GDistReporter(intConfigValue(GDistConfigKey.GD_RHO_PARTS),
-                new ReadErrorModel(doubleConfigValue(GDistConfigKey.GD_CONSISTENCY_CONFIDENCE)));
+                new NodeSplit(doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)));
         reporter.setSources(dataGoal.get().getSources());
         return reporter;
     }

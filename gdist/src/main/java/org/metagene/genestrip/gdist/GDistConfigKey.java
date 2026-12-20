@@ -46,11 +46,6 @@ public enum GDistConfigKey implements ConfigKey {
     @MDDescription("The number of parts the histogram of a data or genome node is coarsened to for the column `genome distribution rho` of `gdmatch`: `exp(H - H(pi))`, with `H` the entropy of the coarsened histogram and `H(pi)` that of the node's *k*-mers over the same parts. Part `b` of `gd.bins` falls into part `b * gd.rhoParts / gd.bins`, so the parts stay equal where `gd.rhoParts` divides `gd.bins`. A few reads cannot cover more parts than they are, so the number of parts sets how many reads a genome needs to reach a given `rho`: about `rho` times the parts its *k*-mers cover. Values above `gd.bins` are taken as `gd.bins`.")
     GD_RHO_PARTS("gd.rhoParts", new ConfigParamInfo.IntConfigParamInfo(1, GDistPositions.MAX_BINS, 24),
             GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
-    /** The confidence level of the interval of the consistency. */
-    @MDDescription("The confidence level of the interval from `kmer consistency low` to `kmer consistency high` of `gdmatch`.")
-    GD_CONSISTENCY_CONFIDENCE("gd.consistencyConfidence", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.95, true),
-            GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
-
     /** The most genomes gdjaccard computes a field for. */
     @MDDescription("The most genomes `gdjaccard` computes a Jaccard field for. The field holds five bytes per pair of genomes, about 250 MB for 10000 genomes; with more genomes than this the goal fails instead.")
     GD_JACCARD_MAX_GENOMES("gd.jaccardMaxGenomes", new ConfigParamInfo.IntConfigParamInfo(2, 60000, 10000),

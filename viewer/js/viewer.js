@@ -14,7 +14,8 @@ GSV.viewer = (function() {
 		// dbinfo files
 		"stored kmers", "requested", "distance", "distance portion",
 		// gdmatch
-		"genome distribution", "kmer consistency"];
+		"genome distribution", "genome shared fraction", "genome evo distance", "genome evo distance low",
+		"genome evo distance high"];
 	var INDENT = 16;
 
 	var state = {

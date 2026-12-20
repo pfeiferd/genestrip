@@ -11,7 +11,6 @@
 package org.metagene.genestrip.gdist.goals;
 
 import org.metagene.genestrip.ExecutionContext;
-import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.match.GDistCounter;
@@ -25,7 +24,6 @@ import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.CountsPerTaxid;
 import org.metagene.genestrip.match.FastqKMerMatcher;
-import org.metagene.genestrip.match.SharedFractionEstimator;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
 import org.metagene.genestrip.tax.Rank;
@@ -86,14 +84,12 @@ public class GDistMatchResultGoal<P extends GSProject> extends MatchResultGoal<P
                         + " nodes in " + (System.currentTimeMillis() - start) / 1000 + " s.");
             }
         }
-        GDistCounter counter = new GDistCounter(positions, store, taxTree, rank, data.getSources(),
-                new SharedFractionEstimator(store.getK(), doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)));
+        GDistCounter counter = new GDistCounter(positions, taxTree, rank, data.getSources());
         setAfterMatchCallback(counter);
         FastqKMerMatcher matcher = super.createMatcher(store, taxTree, bundle, withProbs, dbMD5);
-        // The counter looks for the first k-mer of a read that has a part, not only at its deepest one,
-        // and reads the matcher's hits once a key is done.
+        // The counter looks at the k-mers of a read for those that have a part, not only at its deepest
+        // one.
         matcher.setRecordKMers(true);
-        counter.setMatcher(matcher);
         return matcher;
     }
 

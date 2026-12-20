@@ -42,5 +42,5 @@
 |`kmers hit once`|The number of the tax id's `db kmers` hit exactly once. Only counted with `kmerHitCounterBits=2`.|
 |`kmers hit twice`|The number of the tax id's `db kmers` hit exactly twice. Only counted with `kmerHitCounterBits=2`.|
 |`kmers in long contigs`|The number of `kmers` that lie in a contiguous sequence of more than *k* *k*-mers that are specific to the tax id's genome. A single wrong base in a read changes at most *k* consecutive *k*-mers, so a longer contiguous sequence cannot come from one sequencing error.|
-|`mean error >=1 kmer`|The mean ratio of a read's *k*-mers that are not in the database per read's *k*-mers, over the reads with at least one *k*-mer of the respective tax id (see `reads >=1 kmer`). *k*-mers with an undetermined base are left out of both counts. Unlike `mean error` it does not depend on the classification of reads.|
-|`error std. dev. >=1 kmer`|The standard deviation of the `mean error >=1 kmer`.|
+|`kmers mean error`|The mean, over the `kmers` of the tax id, of the ratio of *k*-mers that are not in the database per total *k*-mers of the read a *k*-mer lies in. A read counts with as many of its *k*-mers as are specific to the tax id, so unlike `mean error` this does not depend on the classification of reads. *k*-mers with an undetermined base are left out of the ratio.|
+|`kmers error std. dev.`|The standard deviation of the ratio averaged in `kmers mean error`, over the `kmers` of the tax id.|

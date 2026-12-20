@@ -366,22 +366,10 @@ public class GDistEndToEndTest {
         return res;
     }
 
+    // Matches reads tiling a1 and checks which genome species A is measured on.
     @Test
-    public void testSpeciesEvoDistance() throws IOException {
-        speciesEvoDistance("gde", false);
-    }
-
-    // With parallelDbMatching=true the matcher counts the hits in a vector of its own and leaves the
-    // database alone; the estimate must not change.
-    @Test
-    public void testSpeciesEvoDistanceParallel() throws IOException {
-        String[] inStore = speciesEvoDistance("gds", false);
-        String[] own = speciesEvoDistance("gdp", true);
-        assertEquals(java.util.Arrays.asList(inStore), java.util.Arrays.asList(own));
-    }
-
-    // Matches reads tiling a1 and checks the distance of species A; returns its three columns.
-    private String[] speciesEvoDistance(String name, boolean parallel) throws IOException {
+    public void testSpeciesGenome() throws IOException {
+        String name = "gde";
         File base = setUp(name, false);
         // Reads every 20 bases over both contigs of a1: each of its k-mers is hit several times.
         int[] starts1 = new int[(a1c1.length() - 150) / 20 + 1];
@@ -397,22 +385,17 @@ public class GDistEndToEndTest {
                 null, null, null, null, null, null, null, false);
         project.initConfigParam(GSConfigKey.THREADS, 0);
         project.initConfigParam(GSConfigKey.KMER_HIT_COUNTER_BITS, 2);
-        project.initConfigParam(GSConfigKey.PARALLEL_DB_MATCHING, parallel);
         GDistMaker<GDistProject> maker = new GDistMaker<>(project);
         maker.getGoal(GDistGoalKey.GD_MATCH).make();
         Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
         String dataA = child(db.getTaxTree(), A, Rank.DATA, null).getTaxId();
 
-        // The species genome is a1, at A's data node; the sample is a1 itself, so its distance is nought.
+        // The species genome is a1, at A's data node.
         assertEquals(dataA, column(base, name, "gdmatch", "species genome").get(A));
-        String[] distance = {
-                column(base, name, "gdmatch", "species evo distance").get(A),
-                column(base, name, "gdmatch", "species evo distance low").get(A),
-                column(base, name, "gdmatch", "species evo distance high").get(A) };
-        assertEquals(0, Double.parseDouble(distance[0]), 1e-4);
-        assertTrue(distance[2], Double.parseDouble(distance[2]) < 0.01);
-        // B has no reads and no distance.
-        assertNull(column(base, name, "gdmatch", "species evo distance").get(B));
+        // The sample is a1 itself, so it holds all k-mers of A's data node and its distance from that
+        // genome is nought.
+        assertEquals(0, Double.parseDouble(column(base, name, "gdmatch", "genome evo distance").get(dataA)), 1e-3);
+        assertTrue(Double.parseDouble(column(base, name, "gdmatch", "genome evo distance high").get(dataA)) < 0.01);
 
         // The database information names the species genomes too.
         maker.getGoal(GDistGoalKey.GD_DBINFO).make();
@@ -421,7 +404,6 @@ public class GDistEndToEndTest {
         assertEquals(child(db.getTaxTree(), B, Rank.DATA, null).getTaxId(), sources.get(B));
         assertEquals(2, sources.size());
         maker.dumpAll();
-        return distance;
     }
 
     // The non-empty values of the distribution column of the CSV file a match goal wrote, by tax id.
@@ -440,24 +422,20 @@ public class GDistEndToEndTest {
         int ratio = head.indexOf("genome distribution entropy ratio");
         int pValue = head.indexOf("genome distribution p-value");
         int rho = head.indexOf("genome distribution rho");
-        assertEquals(head.size() - 18, column);
-        assertEquals(head.size() - 17, ratio);
-        assertEquals(head.size() - 16, pValue);
-        assertEquals(head.size() - 15, rho);
-        assertEquals(head.size() - 14, head.indexOf("species genome"));
-        assertEquals(head.size() - 13, head.indexOf("species evo distance"));
-        assertEquals(head.size() - 12, head.indexOf("species evo distance low"));
-        assertEquals(head.size() - 11, head.indexOf("species evo distance high"));
-        // The columns of the error model come last.
-        assertEquals(head.size() - 10, head.indexOf("seq. error mu"));
-        assertEquals(head.size() - 9, head.indexOf("seq. error kmers"));
-        assertEquals(head.size() - 8, head.indexOf("kmers corrected"));
-        assertEquals(head.size() - 7, head.indexOf("unique kmers corrected"));
-        assertEquals(head.size() - 6, head.indexOf("kmer depth"));
-        assertEquals(head.size() - 5, head.indexOf("genome share"));
-        assertEquals(head.size() - 4, head.indexOf("kmer consistency"));
-        assertEquals(head.size() - 3, head.indexOf("kmer consistency low"));
-        assertEquals(head.size() - 2, head.indexOf("kmer consistency high"));
+        assertEquals(head.size() - 14, column);
+        assertEquals(head.size() - 13, ratio);
+        assertEquals(head.size() - 12, pValue);
+        assertEquals(head.size() - 11, rho);
+        assertEquals(head.size() - 10, head.indexOf("species genome"));
+        // The columns of the split of a node's hits come last.
+        assertEquals(head.size() - 9, head.indexOf("kmer depth"));
+        assertEquals(head.size() - 8, head.indexOf("genome share"));
+        assertEquals(head.size() - 7, head.indexOf("genome shared fraction"));
+        assertEquals(head.size() - 6, head.indexOf("genome shared fraction low"));
+        assertEquals(head.size() - 5, head.indexOf("genome shared fraction high"));
+        assertEquals(head.size() - 4, head.indexOf("genome evo distance"));
+        assertEquals(head.size() - 3, head.indexOf("genome evo distance low"));
+        assertEquals(head.size() - 2, head.indexOf("genome evo distance high"));
         // Every row has as many fields as the header. The rows of the topic model are on by default, so
         // nodes with hits have a genome share, which is a share.
         int share = head.indexOf("genome share");

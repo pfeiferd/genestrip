@@ -208,11 +208,11 @@ public class FastqKMerMatcherTest {
 					assertEquals(contigs[j], stats.getContigs());
 					assertEquals(maxContigLen[j], stats.getMaxContigLen());
 					assertEquals(longContigKMers[j], stats.getKMersInLongContigs());
-					// One read: its share of k-mers that are not stored, for every tax id it has a k-mer of.
 					assertEquals(1, stats.getReads1KMer());
-					assertEquals(((double) missed) / (readLength - 1), stats.getMeanError1KMer(), 1e-12);
-					// One read has no spread.
-					assertTrue(Double.isNaN(stats.getErrorStdDev1KMer()));
+					// One read: each of its k-mers of the tax id brings the read's share of k-mers that
+					// are not stored, so their mean is that share and they do not spread.
+					assertEquals(((double) missed) / (readLength - 1), stats.getKMersMeanError(), 1e-12);
+					assertEquals(0, stats.getKMersErrorStdDev(), 1e-6);
 				}
 			}
 		}

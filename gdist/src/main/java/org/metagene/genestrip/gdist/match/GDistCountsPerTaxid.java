@@ -35,18 +35,6 @@ public class GDistCountsPerTaxid extends CountsPerTaxid {
     private long[] expected;
     /** The tax id of the node the genome measured on is from, for a node the distribution is measured at. */
     private String source;
-    /** The shared fraction with that genome. */
-    private double speciesSharedFraction = Double.NaN;
-    /** The lower bound of {@link #speciesSharedFraction}. */
-    private double speciesSharedFractionLow = Double.NaN;
-    /** The upper bound of {@link #speciesSharedFraction}. */
-    private double speciesSharedFractionHigh = Double.NaN;
-    /** The evolutionary distance from that genome. */
-    private double speciesEvoDistance = Double.NaN;
-    /** The lower bound of {@link #speciesEvoDistance}. */
-    private double speciesEvoDistanceLow = Double.NaN;
-    /** The upper bound of {@link #speciesEvoDistance}. */
-    private double speciesEvoDistanceHigh = Double.NaN;
 
     /**
      * Creates the counts; see {@link CountsPerTaxid#CountsPerTaxid(int, String, int)}.
@@ -155,41 +143,6 @@ public class GDistCountsPerTaxid extends CountsPerTaxid {
      */
     public synchronized String getSource() {
         return source;
-    }
-
-    /**
-     * Sets the shared fraction of the sample with the genome measured on and the evolutionary distance
-     * from it, each with its confidence interval.
-     *
-     * @param sharedFraction the estimate, the lower and the upper bound, any of them {@code NaN}
-     * @param distance       the distance, its lower and its upper bound, any of them {@code NaN}
-     */
-    public synchronized void setSpeciesEstimate(double[] sharedFraction, double[] distance) {
-        speciesSharedFraction = sharedFraction[0];
-        speciesSharedFractionLow = sharedFraction[1];
-        speciesSharedFractionHigh = sharedFraction[2];
-        speciesEvoDistance = distance[0];
-        speciesEvoDistanceLow = distance[1];
-        speciesEvoDistanceHigh = distance[2];
-    }
-
-    /**
-     * Returns the evolutionary distance of the sample from the genome measured on and its confidence
-     * interval.
-     *
-     * @return the distance, its lower and its upper bound, any of them {@code NaN}
-     */
-    public synchronized double[] getSpeciesEvoDistance() {
-        return new double[] { speciesEvoDistance, speciesEvoDistanceLow, speciesEvoDistanceHigh };
-    }
-
-    /**
-     * Returns the shared fraction of the sample with the genome measured on and its confidence interval.
-     *
-     * @return the estimate, the lower and the upper bound, any of them {@code NaN}
-     */
-    public synchronized double[] getSpeciesSharedFraction() {
-        return new double[] { speciesSharedFraction, speciesSharedFractionLow, speciesSharedFractionHigh };
     }
 
     /**

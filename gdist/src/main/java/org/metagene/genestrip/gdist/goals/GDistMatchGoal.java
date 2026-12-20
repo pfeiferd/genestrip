@@ -11,10 +11,11 @@
 package org.metagene.genestrip.gdist.goals;
 
 import org.metagene.genestrip.GSProject;
+import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.match.GDistCountsPerTaxid;
 import org.metagene.genestrip.gdist.match.GDistReporter;
-import org.metagene.genestrip.gdist.match.ReadErrorModel;
+import org.metagene.genestrip.gdist.match.NodeSplit;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.goals.MatchGoal;
 import org.metagene.genestrip.io.StreamingResourceStream;
@@ -64,7 +65,7 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
         this.storeGoal = storeGoal;
         this.dbGoal = dbGoal;
         reporter = new GDistReporter(project.intConfigValue(GDistConfigKey.GD_RHO_PARTS),
-                new ReadErrorModel(project.doubleConfigValue(GDistConfigKey.GD_CONSISTENCY_CONFIDENCE)));
+                new NodeSplit(project.doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)));
     }
 
     /**

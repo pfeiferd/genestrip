@@ -19,8 +19,6 @@ import org.metagene.genestrip.tax.SmallTaxTree;
 import java.io.PrintStream;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -30,19 +28,18 @@ import java.util.Map;
  * {@link GDistCountsPerTaxid#getHistogram()}) as {@code [c1,c2,...]}; {@value #ENTROPY_RATIO_COLUMN}, its
  * entropy ratio; {@value #P_VALUE_COLUMN}, the p-value of its G-test against the node's k-mers per part;
  * {@value #RHO_COLUMN}, its {@code rho} on the coarse parts (these three see {@link GDistEntropy});
- * {@value #SOURCE_COLUMN}, the tax id of the node the genome measured on is from, its genome node or the
- * data node of its taxon; and {@value #SPECIES_DISTANCE_COLUMN} with its bounds, the evolutionary
- * distance of the sample from that genome (see {@link GDistCounter}). All are empty for other tax ids.
+ * and {@value #SOURCE_COLUMN}, the tax id of the node the genome measured on is from, its genome node or
+ * the data node of its taxon. All are empty for other tax ids.
  * <p>
- * For every tax id with k-mers in the database and hits, the columns of the error model follow, see
- * {@link ReadErrorModel}: {@value #ERROR_RATE_COLUMN}, the sample's {@code mu}, the same in every row;
- * {@value #ERROR_KMERS_COLUMN}, the distinct k-mers hit taken as sequencing errors;
- * {@value #KMERS_CORRECTED_COLUMN} and {@value #UNIQUE_KMERS_CORRECTED_COLUMN}, the hits and distinct
- * k-mers hit without them; {@value #LAMBDA_COLUMN}, the depth estimated from the corrected hits;
+ * For every tax id with k-mers in the database and hits, the columns of {@link NodeSplit} follow, of the
+ * larger of the two parts the hits of the node are split into: {@value #LAMBDA_COLUMN}, its depth;
  * {@value #GENOME_SHARE_COLUMN}, the share of the node's k-mers one genome of its taxon carries, empty
- * without the rows of the topic model; {@value #CONSISTENCY_COLUMN}, the consistency {@code c} of the
- * corrected hits, with its interval in {@value #CONSISTENCY_LOW_COLUMN} and
- * {@value #CONSISTENCY_HIGH_COLUMN}, both empty where the hits do not bound it.
+ * without the rows of the topic model; {@value #SHARED_FRACTION_COLUMN}, the share of the k-mers a
+ * genome has at the node that the organism in the sample holds, with its interval in
+ * {@value #SHARED_FRACTION_LOW_COLUMN} and {@value #SHARED_FRACTION_HIGH_COLUMN}, the upper bound empty
+ * where the hits do not bound it; and {@value #EVO_DISTANCE_COLUMN} with its bounds, the evolutionary
+ * distance of the organism from the genomes of the tax id, {@code 1 - f^(1/k)} with {@code f} the
+ * shared fraction, at most one.
  * <p>
  * For the database information the reporter adds {@value #SOURCE_COLUMN} as the last column.
  */
@@ -57,53 +54,44 @@ public class GDistReporter extends ResultReporter {
     public static final String RHO_COLUMN = "genome distribution rho";
     /** The name of the column holding the node the genome measured on is from. */
     public static final String SOURCE_COLUMN = "species genome";
-    /** The name of the column holding the evolutionary distance from the genome measured on. */
-    public static final String SPECIES_DISTANCE_COLUMN = "species evo distance";
-    /** The name of the column holding the sample's mean hits of a k-mer made by a sequencing error. */
-    public static final String ERROR_RATE_COLUMN = "seq. error mu";
-    /** The name of the column holding the distinct k-mers hit that are taken as sequencing errors. */
-    public static final String ERROR_KMERS_COLUMN = "seq. error kmers";
-    /** The name of the column holding the hits without those of sequencing errors. */
-    public static final String KMERS_CORRECTED_COLUMN = "kmers corrected";
-    /** The name of the column holding the distinct k-mers hit without sequencing errors. */
-    public static final String UNIQUE_KMERS_CORRECTED_COLUMN = "unique kmers corrected";
-    /** The name of the column holding the depth estimated from the corrected hits. */
+    /** The name of the column holding the depth of the larger part of the hits of a node. */
     public static final String LAMBDA_COLUMN = "kmer depth";
     /** The name of the column holding the share of a node's k-mers one genome of its taxon carries. */
     public static final String GENOME_SHARE_COLUMN = "genome share";
-    /** The name of the column holding the consistency of the corrected hits. */
-    public static final String CONSISTENCY_COLUMN = "kmer consistency";
-    /** The name of the column holding the lower bound of the interval of the consistency. */
-    public static final String CONSISTENCY_LOW_COLUMN = CONSISTENCY_COLUMN + " low";
-    /** The name of the column holding the upper bound of the interval of the consistency. */
-    public static final String CONSISTENCY_HIGH_COLUMN = CONSISTENCY_COLUMN + " high";
+    /** The name of the column holding the share of a genome's k-mers at the node that the organism holds. */
+    public static final String SHARED_FRACTION_COLUMN = "genome shared fraction";
+    /** The name of the column holding the lower bound of the interval of that share. */
+    public static final String SHARED_FRACTION_LOW_COLUMN = SHARED_FRACTION_COLUMN + " low";
+    /** The name of the column holding the upper bound of the interval of that share. */
+    public static final String SHARED_FRACTION_HIGH_COLUMN = SHARED_FRACTION_COLUMN + " high";
+    /** The name of the column holding the evolutionary distance from the genomes of the tax id. */
+    public static final String EVO_DISTANCE_COLUMN = "genome evo distance";
 
     private static final DecimalFormat DF = new DecimalFormat("0.########", new DecimalFormatSymbols(Locale.US));
 
     private final int rhoParts;
-    private final ReadErrorModel errorModel;
+    private final NodeSplit nodeSplit;
     private Map<String, String> sources;
     private Map<String, Double> genomeKMers;
-    // The sample's mu and the estimate per tax id, while its result is printed.
-    private double mu = Double.NaN;
-    private Map<String, ReadErrorModel.Estimate> estimates;
+    // The k of the result at hand.
+    private int k;
 
     /**
      * Creates the reporter.
      *
      * @param rhoParts   the number of coarse parts {@code rho} is computed on; more than a histogram has
      *                   are taken as its number of parts
-     * @param errorModel the error model of the columns from {@value #ERROR_RATE_COLUMN} on
+     * @param nodeSplit  the split of the hits of a node, for the columns from {@value #LAMBDA_COLUMN} on
      */
-    public GDistReporter(int rhoParts, ReadErrorModel errorModel) {
+    public GDistReporter(int rhoParts, NodeSplit nodeSplit) {
         this.rhoParts = rhoParts;
-        this.errorModel = errorModel;
+        this.nodeSplit = nodeSplit;
     }
 
     /**
      * Sets, per tax id, the mean number of the node's k-mers that a genome at or below it carries, from
      * the rows of the topic model. Divided by the node's k-mers it gives {@value #GENOME_SHARE_COLUMN},
-     * which the error model needs where a node holds more k-mers than one genome carries.
+     * which the split of a node needs where a node holds more k-mers than one genome carries.
      *
      * @param genomeKMers the mean k-mers, or {@code null} to take every node as carried in full by one
      *                    genome
@@ -124,24 +112,9 @@ public class GDistReporter extends ResultReporter {
         return kmers == null || n <= 0 ? Double.NaN : Math.min(1, kmers / n);
     }
 
-    /**
-     * Estimates the sample's {@code mu} from all its nodes before the rows are printed, see
-     * {@link ReadErrorModel#estimateMu}.
-     */
     @Override
     public void printMatchResult(MatchingResult res, PrintStream out) {
-        Collection<CountsPerTaxid> all = res.getTaxid2Stats().values();
-        mu = errorModel.estimateMu(all);
-        estimates = new HashMap<>();
-        for (CountsPerTaxid counts : all) {
-            if (counts.getPos() == 0) {
-                continue;
-            }
-            ReadErrorModel.Estimate estimate = errorModel.estimate(counts, mu, genomeShare(counts));
-            if (estimate != null) {
-                estimates.put(counts.getTaxid(), estimate);
-            }
-        }
+        k = res.getK();
         super.printMatchResult(res, out);
     }
 
@@ -182,15 +155,9 @@ public class GDistReporter extends ResultReporter {
         out.print(';');
         out.print(SOURCE_COLUMN);
         out.print(';');
-        out.print(SPECIES_DISTANCE_COLUMN);
-        out.print(';');
-        out.print(SPECIES_DISTANCE_COLUMN + " low");
-        out.print(';');
-        out.print(SPECIES_DISTANCE_COLUMN + " high");
-        out.print(';');
-        for (String column : new String[] { ERROR_RATE_COLUMN, ERROR_KMERS_COLUMN, KMERS_CORRECTED_COLUMN,
-                UNIQUE_KMERS_CORRECTED_COLUMN, LAMBDA_COLUMN, GENOME_SHARE_COLUMN, CONSISTENCY_COLUMN,
-                CONSISTENCY_LOW_COLUMN, CONSISTENCY_HIGH_COLUMN }) {
+        for (String column : new String[] { LAMBDA_COLUMN, GENOME_SHARE_COLUMN, SHARED_FRACTION_COLUMN,
+                SHARED_FRACTION_LOW_COLUMN, SHARED_FRACTION_HIGH_COLUMN, EVO_DISTANCE_COLUMN,
+                EVO_DISTANCE_COLUMN + " low", EVO_DISTANCE_COLUMN + " high" }) {
             out.print(column);
             out.print(';');
         }
@@ -230,39 +197,50 @@ public class GDistReporter extends ResultReporter {
             out.print(gd.getSource());
         }
         out.print(';');
-        double[] distance = gd == null ? new double[] { Double.NaN, Double.NaN, Double.NaN } : gd.getSpeciesEvoDistance();
-        for (double d : distance) {
-            printDouble(d, out);
-            out.print(';');
-        }
-        printDouble(mu, out);
-        out.print(';');
         double share = genomeShare(counts);
-        ReadErrorModel.Estimate estimate = estimates == null ? null : estimates.get(counts.getTaxid());
-        if (estimate == null) {
+        NodeSplit.Split split = counts.getPos() == 0 ? null : nodeSplit.split(counts, share);
+        NodeSplit.Part part = split == null ? null : split.getLarger();
+        if (part == null) {
             out.print(";;;;;;;;");
         } else {
-            printDouble(estimate.getErrorKMers(), out);
-            out.print(';');
-            printDouble(estimate.getKMersCorrected(), out);
-            out.print(';');
-            printDouble(estimate.getUniqueKMersCorrected(), out);
-            out.print(';');
-            printDouble(estimate.getLambda(), out);
+            printDouble(part.getDepth(), out);
             out.print(';');
             printDouble(share, out);
             out.print(';');
-            printDouble(estimate.getConsistency(), out);
+            printDouble(part.getCover(), out);
             out.print(';');
-            printDouble(estimate.getConsistencyLow(), out);
+            printDouble(part.getCoverLow(), out);
             out.print(';');
-            printDouble(estimate.getConsistencyHigh(), out);
+            printDouble(part.getCoverHigh(), out);
+            out.print(';');
+            // A high share is a low distance, so the bounds change places. A share that is not bounded
+            // above leaves a distance of nought possible.
+            printDouble(evoDistance(part.getCover()), out);
+            out.print(';');
+            printDouble(evoDistance(part.getCoverHigh()), out);
+            out.print(';');
+            printDouble(evoDistance(part.getCoverLow()), out);
             out.print(';');
         }
     }
 
-    // An unknown value and one without a bound are both left empty: a consistency with a lower bound
-    // but no upper one is one the hits do not bound, see ReadErrorModel.
+    /**
+     * Returns the evolutionary distance that goes with a share of k-mers held: the share of positions at
+     * which the organism differs if the k-mers it lacks were lost to point mutations alone.
+     *
+     * @param sharedFraction the share of a genome's k-mers at the node that the organism holds; taken as
+     *                       one where it exceeds one
+     * @return {@code 1 - f^(1/k)}, {@code NaN} if the share is unknown
+     */
+    protected double evoDistance(double sharedFraction) {
+        if (Double.isNaN(sharedFraction) || sharedFraction < 0 || k <= 0) {
+            return Double.NaN;
+        }
+        return 1 - Math.pow(Math.min(1, sharedFraction), 1.0 / k);
+    }
+
+    // An unknown value and one without a bound are both left empty: a shared fraction with a lower bound
+    // but no upper one is one the hits do not bound, see NodeSplit.
     private static void printDouble(double value, PrintStream out) {
         if (!Double.isNaN(value) && !Double.isInfinite(value)) {
             out.print(DF.format(value));

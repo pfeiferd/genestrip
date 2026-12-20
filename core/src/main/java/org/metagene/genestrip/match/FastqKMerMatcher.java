@@ -109,8 +109,16 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         protected long[] nodeCountInitKeys;
         /** Last read number seen per store index, to count reads with at least one k-mer once. */
         protected long[] readNoPerStat;
-        /** The counts of the tax ids the current read has a k-mer of, and how many of them there are. */
+        /**
+         * Per store index the place of its tax id among those the current read has a k-mer of; valid
+         * where {@link #readNoPerStat} holds the read's number.
+         */
+        protected int[] readSlotPerStat;
+        /** The counts of the tax ids the current read has a k-mer of. */
         protected CountsPerTaxid[] readStats = new CountsPerTaxid[16];
+        /** How many k-mers the current read has of each of them. */
+        protected int[] readKMers = new int[16];
+        /** How many tax ids the current read has a k-mer of. */
         protected int readStatsSize;
         /** Buffers collecting a read's k-mers for the batched lookup; {@code null} without batching. */
         protected RadixKMerStore.BatchBuffers buffers;
@@ -235,6 +243,7 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         for (int i = 0; i < consumers; i++) {
             MatcherConsumer consumer = (MatcherConsumer) getConsumer(i);
             consumer.readNoPerStat = new long[kmerStore.getNValues()];
+            consumer.readSlotPerStat = new int[kmerStore.getNValues()];
             if (taxTree != null) {
                 consumer.nodeCounts = new int[nodes];
                 consumer.nodeCountInitKeys = new long[nodes];
@@ -719,9 +728,9 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         CountsPerTaxid stats = null;
         // The consumer index is constant for this call, so hoist its per-store-index row once.
         final long[] readNoRow = consumer.readNoPerStat;
-        // The k-mers of the read that are not stored, for the mean error over the reads with a k-mer of
-        // a tax id; counted whether the read is classified or not. k-mers with an undetermined base are
-        // no k-mers for this: they count neither as missed nor among the read's k-mers.
+        // For the mean error over the k-mers of a tax id: the k-mers of the read that are not stored,
+        // and how many k-mers the read has of each tax id. k-mers with an undetermined base are no
+        // k-mers for this: they count neither as missed nor among the read's k-mers.
         int missedKMers = 0;
         int invalidKMers = 0;
         consumer.readStatsSize = 0;
@@ -811,6 +820,7 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                         printKrakenStyleOut(entry, lastTaxid, contigLen, prints++);
                     }
                     if (stats != null) {
+                        consumer.readKMers[consumer.readSlotPerStat[lastTaxid.getStoreIndex()]] += contigLen;
                         synchronized (stats) {
                             // Batched per contig: for a matched contig contigLen equals the number of
                             // its k-mers, so this replaces the former per-k-mer stats.kmers++.
@@ -864,23 +874,15 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                         }
                         if (consumer.readStatsSize == consumer.readStats.length) {
                             consumer.readStats = Arrays.copyOf(consumer.readStats, 2 * consumer.readStats.length);
+                            consumer.readKMers = Arrays.copyOf(consumer.readKMers, 2 * consumer.readKMers.length);
                         }
+                        consumer.readSlotPerStat[vi] = consumer.readStatsSize;
+                        consumer.readKMers[consumer.readStatsSize] = 0;
                         consumer.readStats[consumer.readStatsSize++] = stats;
                     }
                 }
             } else {
                 stats = null;
-            }
-        }
-        if (consumer.readStatsSize > 0) {
-            // Every tax id the read has a k-mer of gets the read's share of k-mers that are not stored.
-            final double missed = ((double) missedKMers) / (max - invalidKMers);
-            for (int j = 0; j < consumer.readStatsSize; j++) {
-                final CountsPerTaxid touched = consumer.readStats[j];
-                synchronized (touched) {
-                    touched.errorSum1KMer += missed;
-                    touched.errorSquaredSum1KMer += missed * missed;
-                }
             }
         }
         if (contigLen > 0 && out != null) {
@@ -889,6 +891,7 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
         if (found) {
             if (contigLen > 0) {
                 if (stats != null) {
+                    consumer.readKMers[consumer.readSlotPerStat[lastTaxid.getStoreIndex()]] += contigLen;
                     synchronized (stats) {
                         // Batched per contig (final contig): see the boundary block above.
                         stats.kmers += contigLen;
@@ -905,6 +908,19 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
                             }
                             stats.maxContigDescriptor[j - 1] = 0;
                         }
+                    }
+                }
+            }
+            if (consumer.readStatsSize > 0 && max > invalidKMers) {
+                // Every k-mer the read has of a tax id brings the read's share of k-mers that are not
+                // stored, so a read weighs at a tax id by the k-mers it has of it.
+                final double missed = ((double) missedKMers) / (max - invalidKMers);
+                for (int j = 0; j < consumer.readStatsSize; j++) {
+                    final CountsPerTaxid touched = consumer.readStats[j];
+                    final int kmersOfRead = consumer.readKMers[j];
+                    synchronized (touched) {
+                        touched.kmersErrorSum += kmersOfRead * missed;
+                        touched.kmersErrorSquaredSum += kmersOfRead * missed * missed;
                     }
                 }
             }
