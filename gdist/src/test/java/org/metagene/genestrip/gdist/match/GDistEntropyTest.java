@@ -112,6 +112,17 @@ public class GDistEntropyTest {
             half[i] = 100;
         }
         assertEquals(1, of(draw(rnd, half, 12000, 5000), half).getRho(24), 0.01);
+        // Reads spread evenly over half of the parts the k-mers cover: one half, and never above one.
+        long[] inHalf = new long[240];
+        for (int i = 0; i < 120; i++) {
+            inHalf[i] = 50;
+        }
+        assertEquals(0.5, of(inHalf, expected).getRho(24), 1e-9);
+        assertEquals(1, of(expected, expected).getRho(24), 1e-9);
+        // A read in a part without k-mers: zero.
+        long[] outside = new long[240];
+        outside[200] = 10;
+        assertEquals(0, of(outside, half).getRho(24), 0);
         assertTrue(Double.isNaN(of(new long[240], expected).getRho(24)));
     }
 

@@ -227,6 +227,49 @@ public class TaxTree {
 	}
 
 	/**
+	 * The prefix of the tax ids of the taxa {@code additional.txt} defines (see
+	 * {@link #definedNode(TaxIdNode, String)}). No tax id of NCBI starts with a zero, and those this
+	 * class generates are {@code 00} and a number without a leading zero, so none of them has it.
+	 */
+	public static final String DEFINED_TAXID_PREFIX = "000";
+
+	/**
+	 * Returns the taxon with the tax id {@link #DEFINED_TAXID_PREFIX} and the given digits, creating it
+	 * as a child of the given parent, of rank {@code NO_RANK}, if it does not exist. Thread-safe. This is
+	 * how {@code additional.txt} puts a genome the taxonomy does not know under a taxon it knows.
+	 *
+	 * @param parent the parent, a taxon of the taxonomy
+	 * @param id     the digits that follow the prefix
+	 * @return the taxon
+	 * @throws IllegalArgumentException if the digits are none, or if the taxon exists under another
+	 *                                  parent
+	 */
+	public TaxIdNode definedNode(TaxIdNode parent, String id) {
+		if (id == null || id.isEmpty() || !id.chars().allMatch(c -> c >= '0' && c <= '9')) {
+			throw new IllegalArgumentException("The id of a defined taxon must be digits: " + id);
+		}
+		String taxId = DEFINED_TAXID_PREFIX + id;
+		synchronized (taxIdNodeTrie) {
+			TaxIdNode node = taxIdNodeTrie.get(taxId);
+			if (node != null) {
+				if (node.getParent() != parent) {
+					throw new IllegalArgumentException("The defined taxon " + taxId + " is under "
+							+ (node.getParent() == null ? "no taxon" : node.getParent().getTaxId()) + ", not under "
+							+ parent.getTaxId() + ".");
+				}
+				return node;
+			}
+			node = taxIdNodeTrie.get(taxId, true);
+			node.rank = (short) Rank.NO_RANK.ordinal();
+			node.name = "Defined taxon " + taxId;
+			synchronized (parent) {
+				parent.addSubNode(node);
+			}
+			return node;
+		}
+	}
+
+	/**
 	 * Returns the artificial {@code DATA}-rank child of the given node, creating it (with a freshly
 	 * generated artificial tax id) if it does not yet exist and a generator is given. Thread-safe.
 	 *

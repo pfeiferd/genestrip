@@ -123,6 +123,34 @@ public abstract class AbstractKMerStoreTest extends TestCase {
 
 	// --- Shared tests ---------------------------------------------------------
 
+	// A lookup filter turns k-mers down before they are marked: they come back as not stored, and the
+	// marks count only the others. Without a filter the store answers as before.
+	@Test
+	public void testLookupFilter() {
+		Map<Long, Integer> kmerMap = new HashMap<>();
+		KMerStore<Integer> store = buildStore(2000, null, kmerMap);
+		assertTrue(store.setLookupFilter((kmer, value) -> kmer % 2 == 0 ? null : value));
+		assertTrue(store.setMarkVisited(true));
+		long[] expected = new long[store.getMaxValues()];
+		for (Map.Entry<Long, Integer> e : kmerMap.entrySet()) {
+			if (e.getKey() % 2 == 0) {
+				assertNull(store.getLong(e.getKey(), null));
+			} else {
+				assertEquals(e.getValue(), store.getLong(e.getKey(), null));
+				expected[store.getIndexForValue(e.getValue())]++;
+			}
+		}
+		long[] visited = new long[store.getMaxValues()];
+		store.countVisitedPerValueIndex(visited);
+		assertTrue(java.util.Arrays.equals(expected, visited));
+		assertTrue(store.setMarkVisited(false));
+		store.clearVisitedMarks();
+		assertTrue(store.setLookupFilter(null));
+		for (Map.Entry<Long, Integer> e : kmerMap.entrySet()) {
+			assertEquals(e.getValue(), store.getLong(e.getKey(), null));
+		}
+	}
+
 	/**
 	 * The directory temporary files of these tests are written to, created if absent.
 	 * <p>

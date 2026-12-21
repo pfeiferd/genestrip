@@ -104,6 +104,37 @@ public interface KMerStore<V extends Serializable> extends Serializable {
 	public boolean setMarkVisited(boolean markVisited);
 
 	/**
+	 * Decides each hit of a lookup through a store, before the store marks or counts it.
+	 *
+	 * @param <V> the value type of the store
+	 */
+	public interface LookupFilter<V> {
+		/**
+		 * Decides the hit of a k-mer.
+		 *
+		 * @param kmer  the k-mer, in the form it is stored in
+		 * @param value the value it is stored with
+		 * @return the value the lookup returns, or {@code null} for the k-mer to count as not stored
+		 */
+		public V accept(long kmer, V value);
+	}
+
+	/**
+	 * Sets a filter that every lookup through this instance applies to a k-mer it finds, before the
+	 * entry is marked or counted and before the value is returned. A k-mer the filter turns down is
+	 * treated as not stored: the lookup returns {@code null}, a batched lookup leaves it out, and the
+	 * entry is neither marked nor counted. Like the marking it belongs to this instance, so a converted
+	 * copy of a store can filter while others do not. The default refuses, for stores that do not
+	 * support it.
+	 *
+	 * @param filter the filter, or {@code null} for none
+	 * @return whether the filter was set
+	 */
+	public default boolean setLookupFilter(LookupFilter<V> filter) {
+		return filter == null;
+	}
+
+	/**
 	 * Returns whether lookups currently mark the k-mers they find.
 	 *
 	 * @return whether visited marking is on

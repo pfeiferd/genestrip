@@ -89,6 +89,8 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 	private transient LargeBitVector visited;
 	/** Whether lookups through <em>this</em> instance mark the positions they hit; the hot-path flag. */
 	private transient boolean markVisited;
+	/** The filter lookups through <em>this</em> instance apply, see {@link #setLookupFilter}. */
+	private transient LookupFilter<V> lookupFilter;
 	/**
 	 * The hit counters, two bits per storage position (see {@link LargeBitVector#incrementCounter(long)}),
 	 * or {@code null} while counting was never on. Shared by a converted copy like {@link #visited}.
@@ -485,6 +487,10 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 		if (posStore != null) {
 			posStore[0] = pos;
 		}
+		V value = indexMap[index - Short.MIN_VALUE];
+		if (lookupFilter != null && (value = lookupFilter.accept(kmer, value)) == null) {
+			return null;
+		}
 		if (markVisited) {
 			if (countHits) {
 				counters.incrementCounter(pos);
@@ -492,7 +498,13 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 				visited.set(pos);
 			}
 		}
-		return indexMap[index - Short.MIN_VALUE];
+		return value;
+	}
+
+	@Override
+	public boolean setLookupFilter(LookupFilter<V> filter) {
+		lookupFilter = filter;
+		return true;
 	}
 
 	/**

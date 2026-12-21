@@ -97,6 +97,7 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 			Map<String, MatchingResult> matchResults = new LinkedHashMap<>(); // To preserver order of keys.
 			Map<String, StreamingResourceStream> map = fastqMapGoal.get();
 			Database database = null;
+			KMerStore<SmallTaxIdNode> store = null;
 
 			for (String key : map.keySet()) {
 				File filteredFile = null;
@@ -115,7 +116,7 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 				if (matcher == null) {
 					database = storeGoal.get();
 					SmallTaxTree taxTree = database.getTaxTree();
-					KMerStore<SmallTaxIdNode> store = database.convertKMerStore();
+					store = database.convertKMerStore();
 
 					store.setUseFilter(booleanConfigValue(GSConfigKey.USE_BLOOM_FILTER_FOR_MATCH));
 
@@ -132,6 +133,11 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 							}
 						});
 					}
+				}
+				// Set anew for every key, on the matcher's own copy of the store: a key may filter otherwise.
+				KMerStore.LookupFilter<SmallTaxIdNode> lookupFilter = createLookupFilter(database, key);
+				if (!store.setLookupFilter(lookupFilter)) {
+					throw new IllegalStateException("The store of the database cannot filter its lookups.");
 				}
 				MatchingResult res = matcher.runMatcher(fastqs, filteredFile, krakenOutStyleFile);
 				res.completeResults(database);
@@ -157,6 +163,19 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 				}
 			}
 		}
+	}
+
+	/**
+	 * Returns a filter the matcher's lookups apply to every k-mer they find, before it is marked, counted
+	 * or classified (see {@link KMerStore#setLookupFilter}). Asked for every key before its fastq files
+	 * are matched, and set on the matcher's own copy of the store only. None by default.
+	 *
+	 * @param database the database matched against
+	 * @param key      the key whose fastq files are matched next
+	 * @return the filter, or {@code null} for none
+	 */
+	protected KMerStore.LookupFilter<SmallTaxIdNode> createLookupFilter(Database database, String key) {
+		return null;
 	}
 
 	/**

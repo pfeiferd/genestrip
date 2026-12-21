@@ -27,12 +27,15 @@ import org.apache.commons.math3.distribution.ChiSquaredDistribution;
  * the G-test of the histogram against the k-mer distribution, with one degree of freedom less than
  * the parts holding k-mers; it is an approximation that wants about five reads per such part.
  * <p>
- * The third, {@code rho}, decides whether the topics of a node are admitted to the topic model:
- * {@code exp(H - H(pi))}, on the histogram coarsened to fewer parts, with {@code H(pi)} the entropy of
- * the node's k-mers over those parts. Unlike the entropy ratio it is not corrected for the number of
- * reads: a few reads cannot reach more parts than they are, so {@code rho} is small for them as it is
- * for reads that cluster, and one threshold drops both. Many reads spread as the k-mers are bring it
- * close to one. The coarser the parts, the fewer reads a genome needs to reach a given {@code rho}.
+ * The third, {@code rho}, is the spread the topic model reads: {@code 1 / sum_j (p_j^2 / pi_j)}, on
+ * the histogram coarsened to fewer parts, with {@code p_j} the share of the reads in part {@code j}
+ * and {@code pi_j} the share of the node's k-mers there. It is the effective number of parts the
+ * reads cover, relative to the parts the k-mers cover, lies between zero and one, and is one only if
+ * the reads lie as the k-mers do. With {@code chi^2 = sum_j (p_j - pi_j)^2 / pi_j} it is
+ * {@code 1 / (1 + chi^2)}. Unlike the entropy ratio it is not corrected for the number of reads: a
+ * few reads cannot reach more parts than they are, so {@code rho} is small for them as it is for
+ * reads that cluster. Many reads spread as the k-mers are bring it close to one. The coarser the
+ * parts, the fewer reads a genome needs to reach a given {@code rho}.
  */
 public final class GDistEntropy {
     // Standard deviations the summation over a binomial reaches on either side of its mean.
@@ -147,19 +150,33 @@ public final class GDistEntropy {
     }
 
     /**
-     * Returns {@code exp(H - H(pi))} on the histogram and the k-mers coarsened to the given number of
-     * parts: the effective number of parts the reads cover, relative to the effective number of parts
-     * the node's k-mers cover.
+     * Returns {@code 1 / sum_j (p_j^2 / pi_j)} on the histogram and the k-mers coarsened to the given
+     * number of parts, with {@code p_j} the share of the reads and {@code pi_j} the share of the k-mers
+     * in part {@code j}: the effective number of parts the reads cover, relative to the parts the
+     * node's k-mers cover.
      *
      * @param parts the number of coarse parts; more than the histogram has are taken as its number
-     * @return {@code rho}, or {@code NaN} if there are no reads or no k-mers
+     * @return {@code rho}, between zero and one, or {@code NaN} if there are no reads or no k-mers;
+     *         zero if a read lies in a part without k-mers
      */
     public double getRho(int parts) {
         if (reads == 0 || kmers == 0) {
             return Double.NaN;
         }
         int p = Math.min(parts, histogram.length);
-        return Math.exp(entropy(coarsen(histogram, p)) - entropy(coarsen(expected, p)));
+        long[] h = coarsen(histogram, p);
+        long[] e = coarsen(expected, p);
+        double sum = 0;
+        for (int j = 0; j < p; j++) {
+            if (h[j] > 0) {
+                if (e[j] == 0) {
+                    return 0;
+                }
+                double share = (double) h[j] / reads;
+                sum += share * share / ((double) e[j] / kmers);
+            }
+        }
+        return 1 / sum;
     }
 
     /**

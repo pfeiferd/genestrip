@@ -157,6 +157,8 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 	private transient long valueIndexMask;
 	/** Whether lookups through <em>this</em> instance mark the entries they hit; the hot-path flag. */
 	private transient boolean markVisited;
+	/** The filter lookups through <em>this</em> instance apply, see {@link #setLookupFilter}. */
+	private transient LookupFilter<V> lookupFilter;
 	/** Whether lookups through <em>this</em> instance count rather than mark, see {@link #setCountHits(boolean)}. */
 	private transient boolean countHits;
 	/**
@@ -796,11 +798,21 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 			posStore[0] = bucketOffset[radix] + pos;
 		}
 		final long entry = bucket[pos];
+		V value = indexMap[(int) ((entry >>> remainingBits) & valueIndexMask)];
+		if (lookupFilter != null && (value = lookupFilter.accept(kmer, value)) == null) {
+			return null;
+		}
 		if (markVisited) {
 			// Reuses the cache line the search just loaded; see setMarkVisited(boolean).
 			markEntry(bucket, pos, entry);
 		}
-		return indexMap[(int) ((entry >>> remainingBits) & valueIndexMask)];
+		return value;
+	}
+
+	@Override
+	public boolean setLookupFilter(LookupFilter<V> filter) {
+		lookupFilter = filter;
+		return true;
 	}
 
 	@Override
@@ -1013,10 +1025,14 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 				continue;
 			}
 			final long entry = buckets[i][p];
+			V value = indexMap[(int) ((entry >>> remainingBits) & valueIndexMask)];
+			if (lookupFilter != null && (value = lookupFilter.accept(kmers[i], value)) == null) {
+				continue;
+			}
 			if (markVisited) {
 				markEntry(buckets[i], p, entry);
 			}
-			consumer.accept(kmers[i], payload[i], indexMap[(int) ((entry >>> remainingBits) & valueIndexMask)]);
+			consumer.accept(kmers[i], payload[i], value);
 		}
 		b.count = 0;
 	}
@@ -1052,10 +1068,14 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 			// single mask, and keeping it would grow the batch buffers by an int per entry.
 			final long position = bucketOffset[(int) (kmers[i] & radixMask)] + p;
 			final long entry = buckets[i][p];
+			V value = indexMap[(int) ((entry >>> remainingBits) & valueIndexMask)];
+			if (lookupFilter != null && (value = lookupFilter.accept(kmers[i], value)) == null) {
+				continue;
+			}
 			if (markVisited) {
 				markEntry(buckets[i], p, entry);
 			}
-			consumer.accept(kmers[i], payload[i], indexMap[(int) ((entry >>> remainingBits) & valueIndexMask)], position);
+			consumer.accept(kmers[i], payload[i], value, position);
 		}
 		b.count = 0;
 	}
