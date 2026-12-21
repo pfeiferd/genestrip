@@ -56,9 +56,9 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
      * @param storeGoal     the goal loading the database
      * @param bundle        the execution context for matching
      * @param dataGoal      the goal loading the positions and the k-mers per part of the database
-     * @param kmerIndexGoal the goal loading the k-mer index of FT on the database, a dependency without
+     * @param kmerIndexGoal the goal loading the k-mer index of FT on the database, asked for without
      *                      {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
-     * @param carriersGoal  the goal of the carriers of the held-out k-mers, a dependency with
+     * @param carriersGoal  the goal of the carriers of the held-out k-mers, asked for with
      *                      {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
      * @param planGoal      the goal of the sample plan, which tells what is held out
      * @param deps          further goals this goal depends on
@@ -69,13 +69,32 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
                                 ObjectGoal<GDistData, P> dataGoal, ObjectGoal<ProbFilter, P> kmerIndexGoal,
                                 ObjectGoal<HoldOutCarriers, P> carriersGoal, ObjectGoal<SamplePlan, P> planGoal,
                                 Goal<P>... deps) {
-        // What the chosen filter needs is made before matching starts: made from within, it would want
-        // the threads the matcher then holds.
-        super(project, key, fastqMapGoal, storeGoal, bundle, dataGoal, Goal.append(deps, planGoal,
-                project.booleanConfigValue(RSimuConfigKey.RS_HOLD_OUT_EXACT) ? carriersGoal : kmerIndexGoal));
+        super(project, key, fastqMapGoal, storeGoal, bundle, dataGoal, Goal.append(deps, planGoal));
         this.kmerIndexGoal = kmerIndexGoal;
         this.carriersGoal = carriersGoal;
         this.planGoal = planGoal;
+    }
+
+    // What the filter of a sample needs is made before matching starts. An object goal is made when it is
+    // first asked for, and asked for from within the matching it would read files with the threads the
+    // matcher then holds, and wait for them forever.
+    @Override
+    protected void doMakeThis() {
+        boolean holdsOut = false;
+        SamplePlan plan = planGoal.get();
+        for (String sample : plan.getSamples()) {
+            for (SamplePlan.Line line : plan.getLines(sample)) {
+                holdsOut |= line.isHoldOut();
+            }
+        }
+        if (holdsOut) {
+            if (booleanConfigValue(RSimuConfigKey.RS_HOLD_OUT_EXACT)) {
+                carriersGoal.get();
+            } else {
+                kmerIndexGoal.get();
+            }
+        }
+        super.doMakeThis();
     }
 
     @Override
