@@ -346,7 +346,7 @@ public abstract class AbstractKMerIndexGoal<T, P extends FTProject> extends Fast
             } else {
                 updateNodeFromInfoLine();
             }
-            if (node != null && taxNodes.contains(node)) {
+            if (node != null && isSelected(node)) {
                 includeContig = true;
             }
             updateLeafNode();

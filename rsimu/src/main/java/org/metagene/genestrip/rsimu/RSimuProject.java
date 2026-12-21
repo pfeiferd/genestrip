@@ -50,6 +50,32 @@ public class RSimuProject extends GDistProject {
                 quietInit);
     }
 
+    /**
+     * Returns the fastq map file of the samples of {@code rssamples}, in the format of a fastq map file
+     * of Genestrip: per line a sample and its FASTQ file. It is named after the plan file
+     * ({@code rs.plan}), so that each plan has a map of its own.
+     *
+     * @return the file
+     */
+    public File getSamplesMapFile() {
+        String plan = new File(stringConfigValue(RSimuConfigKey.RS_PLAN)).getName();
+        int dot = plan.lastIndexOf('.');
+        return getOutputFile(getFastqDir(), RSimuGoalKey.RS_SAMPLES.getName(), dot > 0 ? plan.substring(0, dot) : plan,
+                null, RSimuFileType.FASTQ_MAP, false);
+    }
+
+    /**
+     * Returns the fastq map file given on the command line, or else that of the samples of
+     * {@code rssamples}, so that the goals of Genestrip that read a fastq map read the samples.
+     *
+     * @return the path of the fastq map file
+     */
+    @Override
+    public String getFastqMapFile() {
+        String file = super.getFastqMapFile();
+        return file != null ? file : getSamplesMapFile().getAbsolutePath();
+    }
+
     @Override
     protected ConfigKey[] getConfigKeys() {
         if (configKeys == null) {

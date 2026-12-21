@@ -752,6 +752,16 @@ public class TaxTree {
 		public TaxIdNode getParent() {
 			return parent;
 		}
+
+		/**
+		 * Returns whether this is a taxon {@code additional.txt} defines, one whose tax id starts with
+		 * {@link TaxTree#DEFINED_TAXID_PREFIX} (see {@link TaxTree#definedNode}).
+		 *
+		 * @return whether the taxon is defined
+		 */
+		public boolean isDefined() {
+			return taxId.startsWith(DEFINED_TAXID_PREFIX);
+		}
 	}
 
 	/**

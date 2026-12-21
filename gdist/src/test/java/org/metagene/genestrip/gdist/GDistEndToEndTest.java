@@ -366,49 +366,6 @@ public class GDistEndToEndTest {
         return res;
     }
 
-    // Holds a1 out of a database with genome nodes: its reads leave nothing at its node, and what a1
-    // shares with a2, which stays entered, stays at the species.
-    @Test
-    public void testHoldOut() throws IOException {
-        String name = "gdh";
-        File base = setUp(name, true);
-        String shared = a1c1.substring(500, 1000);
-        write(new File(base, "projects/" + name + "/fasta/a2.fa"), ">" + A2 + " a2\n" + a2 + shared + "\n");
-        int[] starts1 = new int[(a1c1.length() - 150) / 20 + 1];
-        for (int i = 0; i < starts1.length; i++) {
-            starts1[i] = 20 * i;
-        }
-        File reads = fastq(base, starts1, new int[0]);
-        GDistProject project = new GDistProject(new GSCommon(base), name, null, new String[] { reads.getCanonicalPath() },
-                null, null, null, null, null, null, null, false);
-        project.initConfigParam(GSConfigKey.THREADS, 0);
-        project.initConfigParam(GSConfigKey.KMER_HIT_COUNTER_BITS, 2);
-        GDistMaker<GDistProject> maker = new GDistMaker<>(project);
-        maker.getGoal(GDistGoalKey.GD_MATCH).make();
-        Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
-        String genomeA1 = db.convertKMerStore().getLong(kmer(a1c1, 0), null).getTaxId();
-        Map<String, String> kmers = column(base, name, "gdmatch", "kmers");
-        assertTrue(Long.parseLong(kmers.get(genomeA1)) > 0);
-        long atSpecies = Long.parseLong(kmers.get(A));
-        assertTrue(atSpecies > 0);
-        maker.dumpAll();
-        for (File f : new File(base, "projects/" + name + "/csv").listFiles()) {
-            assertTrue(f.delete());
-        }
-
-        GDistProject held = new GDistProject(new GSCommon(base), name, null, new String[] { reads.getCanonicalPath() },
-                null, null, null, null, null, null, null, false);
-        held.initConfigParam(GSConfigKey.THREADS, 0);
-        held.initConfigParam(GSConfigKey.KMER_HIT_COUNTER_BITS, 2);
-        held.initConfigParam(GDistConfigKey.GD_HOLD_OUT, genomeA1);
-        GDistMaker<GDistProject> heldMaker = new GDistMaker<>(held);
-        heldMaker.getGoal(GDistGoalKey.GD_MATCH).make();
-        Map<String, String> heldKMers = column(base, name, "gdmatch", "kmers");
-        assertTrue(heldKMers.get(genomeA1) == null || Long.parseLong(heldKMers.get(genomeA1)) == 0);
-        assertEquals(atSpecies, Long.parseLong(heldKMers.get(A)));
-        heldMaker.dumpAll();
-    }
-
     // Matches reads tiling a1 and checks which genome species A is measured on.
     @Test
     public void testSpeciesGenome() throws IOException {

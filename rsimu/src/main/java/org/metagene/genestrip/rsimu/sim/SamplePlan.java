@@ -10,26 +10,18 @@
  */
 package org.metagene.genestrip.rsimu.sim;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 
 /**
- * The plan of the samples to simulate: per sample, the genomes its reads are drawn from.
+ * The plan of the samples to simulate: per sample, the genomes its reads are drawn from. It is read by
+ * {@link org.metagene.genestrip.rsimu.goals.RSimuPlanGoal}.
  * <p>
  * A line is {@code sample;taxon;depth;holdOut}. The taxon is a node of the database. A genome node
  * stands for its genome; any other node for every genome node below it, all in the same sample. The
@@ -48,47 +40,6 @@ public class SamplePlan {
      */
     public SamplePlan(Map<String, List<Line>> lines) {
         this.lines = lines;
-    }
-
-    /**
-     * Reads a plan file.
-     *
-     * @param file the file, gzipped or not
-     * @return the plan
-     * @throws IOException if reading fails
-     */
-    public static SamplePlan read(File file) throws IOException {
-        Map<String, List<Line>> res = new LinkedHashMap<>();
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(StreamProvider.getInputStreamForFile(file), StandardCharsets.UTF_8))) {
-            String text;
-            int no = 0;
-            while ((text = reader.readLine()) != null) {
-                no++;
-                text = text.trim();
-                if (text.isEmpty() || text.startsWith("#")) {
-                    continue;
-                }
-                String[] parts = text.split(";", -1);
-                if (parts.length < 3) {
-                    throw new IllegalArgumentException(
-                            "Line " + no + " of " + file + " has not sample, taxon and depth: " + text);
-                }
-                boolean holdOut = true;
-                if (parts.length > 3 && !parts[3].trim().isEmpty()) {
-                    String h = parts[3].trim().toLowerCase();
-                    if (h.equals("no") || h.equals("false")) {
-                        holdOut = false;
-                    } else if (!h.equals("yes") && !h.equals("true")) {
-                        throw new IllegalArgumentException(
-                                "Line " + no + " of " + file + " has neither yes nor no for holding out: " + text);
-                    }
-                }
-                res.computeIfAbsent(parts[0].trim(), s -> new ArrayList<>())
-                        .add(new Line(parts[1].trim(), Double.parseDouble(parts[2].trim()), holdOut));
-            }
-        }
-        return new SamplePlan(res);
     }
 
     /**
@@ -140,23 +91,12 @@ public class SamplePlan {
     }
 
     /**
-     * Returns the genome nodes of all samples on the tree of a database, each once.
+     * Collects the genome nodes at or below a node, in the order of the tree.
      *
-     * @param tree the tree of the database
-     * @return the genome nodes
+     * @param node the node
+     * @param res  the list to add them to
      */
-    public Set<SmallTaxIdNode> getAllGenomes(SmallTaxTree tree) {
-        Set<SmallTaxIdNode> res = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (String sample : lines.keySet()) {
-            for (Genome genome : getGenomes(sample, tree)) {
-                res.add(genome.getNode());
-            }
-        }
-        return res;
-    }
-
-    // The genome nodes at or below a node, in the order of the tree.
-    private static void collectGenomes(SmallTaxIdNode node, List<SmallTaxIdNode> res) {
+    protected void collectGenomes(SmallTaxIdNode node, List<SmallTaxIdNode> res) {
         if (node.getRankOrdinal() == Rank.GENOME.ordinal()) {
             res.add(node);
             return;

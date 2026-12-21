@@ -1,5 +1,5 @@
 /*
- * Software: genestrip, module gdist
+ * Software: genestrip, module rsimu
  *
  * To the extent possible under law, the author(s) have dedicated all copyright and related and
  * neighboring rights to this software to the public domain worldwide. This software is distributed
@@ -8,7 +8,7 @@
  * You should have received a copy of the CC0 Public Domain Dedication along with this software
  * (LICENSE.txt in the module). If not, see <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
-package org.metagene.genestrip.gdist.match;
+package org.metagene.genestrip.rsimu.match;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -20,6 +20,7 @@ import java.util.function.Predicate;
 
 import org.metagene.genestrip.finertree.probfilter.KMerIndexFilterHelper;
 import org.metagene.genestrip.probfilter.ProbFilter;
+import org.metagene.genestrip.store.KMerStore;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 
 /**
@@ -46,7 +47,7 @@ import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
  * The index has entries only at the nodes it was built for, by {@code refinementPositions} of FT; at
  * any other parent the k-mer is kept.
  */
-public class HoldOutFilter {
+public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
     private final Set<SmallTaxIdNode> heldOut;
     private final Map<SmallTaxIdNode, SmallTaxIdNode[]> heldOutByParent;
     private final ProbFilter index;
@@ -93,6 +94,7 @@ public class HoldOutFilter {
      * @param node the node it is stored at, {@code null} if it is not stored
      * @return the node, or {@code null}
      */
+    @Override
     public SmallTaxIdNode accept(long kmer, SmallTaxIdNode node) {
         if (node == null) {
             return null;

@@ -253,7 +253,7 @@ public abstract class AbstractRefSeqFastaReader extends AbstractFastaReader {
 		else {
 			updateNodeFromInfoLine();
 		}
-		if (node != null && (taxNodes.isEmpty() || taxNodes.contains(node))
+		if (node != null && (taxNodes.isEmpty() || isSelected(node))
 				&& (admittedGenomes == null || isAdmittedGenome())) {
 			// The admission check comes before reworkNode() on purpose. reworkNode() calls
 			// markRequired() on the contig's taxon and, in the creating pass, gives it its artificial
@@ -269,6 +269,17 @@ public abstract class AbstractRefSeqFastaReader extends AbstractFastaReader {
 		else {
 			includeContig = false;
 		}
+	}
+
+	/**
+	 * Returns whether a node is among the selected taxa. A taxon {@code additional.txt} defines is made
+	 * after the selection, for a file that is to be entered, and is always selected.
+	 *
+	 * @param node the node
+	 * @return whether it is selected
+	 */
+	protected boolean isSelected(TaxIdNode node) {
+		return taxNodes.contains(node) || node.isDefined();
 	}
 
 	/**

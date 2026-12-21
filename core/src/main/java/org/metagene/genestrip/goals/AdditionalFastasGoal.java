@@ -116,46 +116,19 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 
 	/**
 	 * Returns the taxon a line of {@code additional.txt} defines with {@code id:parent} in place of the
-	 * tax id, creating it under the parent if need be: the tax id
+	 * tax id, creating it under the parent and hooking it into the tree if need be: the tax id
 	 * {@value TaxTree#DEFINED_TAXID_PREFIX}{@code id}, of rank {@code NO_RANK} (see
-	 * {@link TaxTree#definedNode}). Its files are entered there, as those of any other taxon.
+	 * {@link TaxTree#definedNode}). Its files are entered there, as those of any other taxon; the taxon
+	 * counts as selected whatever {@code taxids.txt} says.
 	 *
 	 * @param taxTree the taxonomy tree
 	 * @param field   what the line has in place of the tax id, {@code id:parent}
 	 * @return the taxon, or {@code null} if the parent is not in the taxonomy
 	 */
-	public static TaxIdNode definedNode(TaxTree taxTree, String field) {
+	protected TaxIdNode definedNode(TaxTree taxTree, String field) {
 		int colon = field.indexOf(':');
 		TaxIdNode parent = taxTree.getNodeByTaxId(field.substring(colon + 1));
 		return parent == null ? null : taxTree.definedNode(parent, field.substring(0, colon));
-	}
-
-	/**
-	 * Returns the taxa the lines of an {@code additional.txt} define (see
-	 * {@link #definedNode(TaxTree, String)}), creating them if need be.
-	 *
-	 * @param taxTree the taxonomy tree
-	 * @param file    the file; none if it does not exist
-	 * @return the taxa
-	 * @throws IOException if reading fails
-	 */
-	public static List<TaxIdNode> definedNodes(TaxTree taxTree, File file) throws IOException {
-		List<TaxIdNode> res = new ArrayList<>();
-		if (file.exists()) {
-			try (CSVParser parser = FORMAT
-					.parse(new InputStreamReader(StreamProvider.getInputStreamForFile(file), StandardCharsets.UTF_8))) {
-				for (CSVRecord record : parser) {
-					String field = record.get(0);
-					if (field.indexOf(':') >= 0) {
-						TaxIdNode node = definedNode(taxTree, field);
-						if (node != null) {
-							res.add(node);
-						}
-					}
-				}
-			}
-		}
-		return res;
 	}
 
 	/**

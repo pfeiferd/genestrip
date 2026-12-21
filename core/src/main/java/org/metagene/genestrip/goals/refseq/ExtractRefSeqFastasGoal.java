@@ -100,6 +100,18 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
         }
     }
 
+    /**
+     * Decides whether a contig the selection includes is extracted. Every one is by default; a subclass
+     * can extract a part of them, the genomes it needs.
+     *
+     * @param name the contig's name, its accession
+     * @param node the tax node the contig belongs to
+     * @return whether the contig is written to a file of its own and recorded in the result
+     */
+    protected boolean isExtracted(String name, TaxTree.TaxIdNode node) {
+        return true;
+    }
+
     @Override
     protected AbstractRefSeqFastaReader createFastaReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
         return new MyFastaReader(intConfigValue(GSConfigKey.FASTA_LINE_SIZE_BYTES),
@@ -117,6 +129,8 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
     protected class MyFastaReader extends AbstractRefSeqFastaReader {
         private OutputStream os;
         private final boolean gzip;
+        // Whether the contig in hand is included and extracted.
+        private boolean writing;
 
         /**
          * Creates the reader that writes each included contig to its own FASTA file.
@@ -139,6 +153,7 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
         @Override
         protected void infoLine() {
             super.infoLine();
+            writing = false;
             if (includeContig) {
                 // The name is the accession, i.e. everything up to the description. A header without
                 // a description has none of the latter, so the contig reaches to the end of the line.
@@ -150,6 +165,10 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
                     }
                 }
                 String name = new String(target, 1, pos - 1, StandardCharsets.UTF_8);
+                if (!isExtracted(name, node)) {
+                    return;
+                }
+                writing = true;
                 String taxid = node.getTaxId();
                 descr2TaxId.put(name, taxid);
                 File file = new File(getProject().getFastaDir(), name + (gzip ? ".fa.gz" : ".fa"));
@@ -171,7 +190,7 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
         // that no sequence spans two reads.
         @Override
         protected void startRead() {
-            if (includeContig) {
+            if (writing) {
                 int pos = ByteArrayUtil.indexOf(target, 0, size, ' ');
                 if (pos < 0) {
                     pos = size;
@@ -190,7 +209,7 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
 
         @Override
         protected void dataLine() {
-            if (includeContig) {
+            if (writing) {
                 try {
                     os.write(target, 0, size);
                 } catch (IOException e) {
@@ -200,7 +219,7 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
         }
 
         protected void endContig() {
-            if (includeContig) {
+            if (writing) {
                 try {
                     os.close();
                     os = null;

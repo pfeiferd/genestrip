@@ -21,16 +21,22 @@ import org.metagene.genestrip.make.MDDescription;
  */
 public enum RSimuGoalKey implements GoalKey {
     /** Draws the reads of the samples of the plan. */
-    /** Writes the genomes of the plan to files. */
-    @MDDescription("Write the genomes of the sample plan `rs.plan` to FASTA files in the project's directory `rsimu`, one per genome node, out of the files the database was built from: the RefSeq release and the additional fasta files. One pass reads them all, and only if a file is missing.")
-    RS_GENOMES("rsgenomes", false),
-    @MDDescription("Draw the reads of the samples of the plan file `rs.plan` and write one FASTQ file per sample to the project's `fastq` directory and, per sample, a CSV file of what was drawn from each genome to `csv`. A line of the plan is `sample;taxon;depth;holdOut`. The taxon is a node of the database: a genome node stands for its genome, any other node for every genome node below it, all in the same sample. The depth is that of each genome; `holdOut` is `yes`, the default, or `no`. Lines with the same sample add to it. The genomes come from `rsgenomes`. A read starts at a base drawn evenly over the contigs of its genome, on either strand alike, and carries the tax id of its genome node. Its length is drawn by `rs.readLength` and `rs.readLengthDev`, its errors by `rs.errorRate`: at every base an error with that chance, which is a substitution, a deletion or an insertion by the shares `rs.substitution`, `rs.deletion` and `rs.insertion`. A sample is drawn the same way for the same `rs.seed`.")
+    /** Extracts the contigs of the genomes of the plan. */
+    @MDDescription("Extract the contigs of the genomes of the plan, as `extractrefseqfasta` does for all of a database's, each to a file of its own in the project's `fasta` directory.")
+    RS_EXTRACT("rsextract", false),
+    /** Reads the sample plan. */
+    @MDDescription("Read the sample plan `rs.plan`.")
+    RS_PLAN("rsplan", false),
+    @MDDescription("Draw the reads of the samples of the plan file `rs.plan` and write one FASTQ file per sample to the project's `fastq` directory and, per sample, a CSV file of what was drawn from each genome to `csv`. A line of the plan is `sample;taxon;depth;holdOut`. The taxon is a node of the database: a genome node stands for its genome, any other node for every genome node below it, all in the same sample. The depth is that of each genome; `holdOut` is `yes`, the default, or `no`. Lines with the same sample add to it. The genomes are the contigs `rsextract` writes to the project's `fasta` directory. A read starts at a base drawn evenly over the contigs of its genome, on either strand alike, and carries the tax id of its genome node. Its length is drawn by `rs.readLength` and `rs.readLengthDev`, its errors by `rs.errorRate`: at every base an error with that chance, which is a substitution, a deletion or an insertion by the shares `rs.substitution`, `rs.deletion` and `rs.insertion`. A sample is drawn the same way for the same `rs.seed`. Beside them it writes the fastq map of the samples, `<project>_rssamples_<plan>.txt` in `fastq`, which the project reads as its fastq map unless one is given.")
     RS_SAMPLES("rssamples", true),
     /** The fastq map of the samples. */
-    @MDDescription("Map every sample of the plan to its FASTQ file of `rssamples`, for matching.")
-    RS_FASTQMAP("rsfastqmap", false),
+    @MDDescription("The fastq map of the samples of `rssamples`, read from its map file as Genestrip reads a fastq map file; it makes `rssamples` first.")
+    RS_FASTQ_MAP("rsfastqmap", false),
+    /** The fastq map of the samples as matching takes it. */
+    @MDDescription("The fastq map of `rsfastqmap` as matching takes it, as `fastqmaptransform` does for `fastqmap`.")
+    RS_FASTQ_MAP_TRANSFORM("rsfastqmaptransform", false),
     /** Matches the samples with what their plan holds out. */
-    @MDDescription("Match the samples of `rssamples` as `gdmatchres` does, each with the genomes its plan marks `holdOut=yes` taken out of the database, as `gd.holdOut` takes them out.")
+    @MDDescription("Match the samples of `rssamples`, read through the fastq map of Genestrip, as `gdmatchres` does, each with the genomes its plan marks `holdOut=yes` taken out of the database. A key that is no sample of the plan is matched as `gdmatchres` matches it.")
     RS_MATCHRES("rsmatchres", false),
     /** Writes the match results of the samples. */
     @MDDescription("Write the CSV files of the samples' matches, with the columns of `gdmatch`, one per sample.")

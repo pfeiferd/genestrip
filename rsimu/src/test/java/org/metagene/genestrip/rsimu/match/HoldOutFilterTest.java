@@ -1,5 +1,5 @@
 /*
- * Software: genestrip, module gdist
+ * Software: genestrip, module rsimu
  *
  * To the extent possible under law, the author(s) have dedicated all copyright and related and
  * neighboring rights to this software to the public domain worldwide. This software is distributed
@@ -8,7 +8,7 @@
  * You should have received a copy of the CC0 Public Domain Dedication along with this software
  * (LICENSE.txt in the module). If not, see <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
-package org.metagene.genestrip.gdist.match;
+package org.metagene.genestrip.rsimu.match;
 
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;

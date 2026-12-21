@@ -95,9 +95,6 @@ public class TaxNodesGoal<P extends GSProject> extends ObjectGoal<TaxNodeSelecti
 			Set<TaxIdNode> excludedTaxNodes = taxIdCollector.withDescendants(excludes, null);
 			taxIdNodes = taxIdCollector.withDescendants(taxIdNodes,
 					(Rank) configValue(GSConfigKey.RANK_COMPLETION_DEPTH));
-			// The taxa additional.txt defines are made here already, so that they are in the tree before
-			// anything reads it, and they are requested: their files are there to be entered.
-			taxIdNodes.addAll(AdditionalFastasGoal.definedNodes(taxTreeGoal.get(), getProject().getAdditionalFile()));
 			taxIdNodes.removeAll(excludedTaxNodes);
 			if (getLogger().isDebugEnabled()) {
 				getLogger().debug("Number of completed tax ids: " + taxIdNodes.size());
