@@ -10,7 +10,6 @@
  */
 package org.metagene.genestrip.rsimu.goals;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -113,14 +112,15 @@ public class RSimuSamplesGoalTest {
             assertTrue(lines.get(i), genomeSeq.contains(read) || genomeSeq.contains(reverseComplement(read)));
         }
 
-        // The same seed gives the same sample, whatever else the plan holds.
-        byte[] first = Files.readAllBytes(goal.getFastqFile("s2").toPath());
+        // The same seed gives the same reads, whatever else the plan holds. Only the reads are compared:
+        // the tax id of a genome node in the header is the database's, numbered as the build met it.
+        List<String> first = sequences(goal.getFastqFile("s2"));
         maker.dumpAll();
         File base2 = setUp("rs", "s2;" + B + ";4;no\n");
         RSimuMaker<RSimuProject> maker2 = maker(base2, "rs");
         RSimuSamplesGoal<RSimuProject> goal2 = (RSimuSamplesGoal<RSimuProject>) maker2.getGoal(RSimuGoalKey.RS_SAMPLES);
         goal2.make();
-        assertArrayEquals(first, Files.readAllBytes(goal2.getFastqFile("s2").toPath()));
+        assertEquals(first, sequences(goal2.getFastqFile("s2")));
         maker2.dumpAll();
     }
 
@@ -176,6 +176,17 @@ public class RSimuSamplesGoalTest {
                 res.put(cells[taxid], cells[column]);
             }
         }
+        return res;
+    }
+
+    // The reads of a FASTQ file, without their headers.
+    private static List<String> sequences(File fastq) throws IOException {
+        List<String> lines = Files.readAllLines(fastq.toPath(), StandardCharsets.US_ASCII);
+        List<String> res = new java.util.ArrayList<>();
+        for (int i = 1; i < lines.size(); i += 4) {
+            res.add(lines.get(i));
+        }
+        assertTrue(res.size() > 0);
         return res;
     }
 

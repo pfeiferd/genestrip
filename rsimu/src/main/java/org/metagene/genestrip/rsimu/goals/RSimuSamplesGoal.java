@@ -227,7 +227,7 @@ public class RSimuSamplesGoal<P extends RSimuProject> extends FileListGoal<P> {
      * @param tree the tree of the database
      * @return the files by genome node
      */
-    protected Map<SmallTaxTree.SmallTaxIdNode, List<File>> getContigFiles(SmallTaxTree tree) {
+    public Map<SmallTaxTree.SmallTaxIdNode, List<File>> getContigFiles(SmallTaxTree tree) {
         if (contigFiles == null) {
             Map<SmallTaxTree.SmallTaxIdNode, List<File>> res = new HashMap<>();
             String suffix = booleanConfigValue(GSConfigKey.EXTRACT_REFSEQ_GZIP) ? ".fa.gz" : ".fa";

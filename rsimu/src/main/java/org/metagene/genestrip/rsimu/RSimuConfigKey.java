@@ -43,6 +43,9 @@ public enum RSimuConfigKey implements ConfigKey {
     /** The standard deviation of the length of a read. */
     @MDDescription("The standard deviation of the length of a read, normal around `rs.readLength` and cut off below at `kMerSize`; zero for reads of one length.")
     RS_READ_LENGTH_DEV("readLengthDev", new ConfigParamInfo.DoubleConfigParamInfo(0, 10000000, 0), RSimuGoalKey.RS_SAMPLES),
+    /** How held-out genomes are taken out when the samples are matched. */
+    @MDDescription("How `rsmatch` takes the genomes a sample holds out of the database. `true`: exactly, as a database built without them would hold their *k*-mers; `rscarriers` reads the files the database was built from once for the carriers of their *k*-mers. `false`: from the *k*-mer index of FT (`kmerindexbloom`) alone, which drops what only they bring in and moves a *k*-mer to the one remaining child of its node that carries it, but cannot see further down; quicker where the index is there.")
+    RS_HOLD_OUT_EXACT("holdOutExact", new ConfigParamInfo.BooleanConfigParamInfo(true), RSimuGoalKey.RS_MATCHRES, RSimuGoalKey.RS_MATCH),
     /** The seed of the random numbers. */
     @MDDescription("The seed of the random numbers. Each sample draws from a seed of its own, made from this one and its name, so a sample is the same whatever other samples the plan has.")
     RS_SEED("seed", new ConfigParamInfo.LongConfigParamInfo(Long.MIN_VALUE, Long.MAX_VALUE, 42), RSimuGoalKey.RS_SAMPLES);

@@ -25,6 +25,8 @@ import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.probfilter.ProbFilter;
+import org.metagene.genestrip.rsimu.RSimuConfigKey;
+import org.metagene.genestrip.rsimu.match.HoldOutCarriers;
 import org.metagene.genestrip.rsimu.match.HoldOutFilter;
 import org.metagene.genestrip.rsimu.sim.SamplePlan;
 import org.metagene.genestrip.store.Database;
@@ -40,6 +42,7 @@ import org.metagene.genestrip.tax.SmallTaxTree;
  */
 public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultGoal<P> {
     private final ObjectGoal<ProbFilter, P> kmerIndexGoal;
+    private final ObjectGoal<HoldOutCarriers, P> carriersGoal;
     private final ObjectGoal<SamplePlan, P> planGoal;
     // The k-mer index, once loaded.
     private ProbFilter index;
@@ -53,8 +56,10 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
      * @param storeGoal     the goal loading the database
      * @param bundle        the execution context for matching
      * @param dataGoal      the goal loading the positions and the k-mers per part of the database
-     * @param kmerIndexGoal the goal loading the k-mer index of FT on the database; asked for only when a
-     *                      sample holds genomes out, so that it is loaded, and built if need be, then only
+     * @param kmerIndexGoal the goal loading the k-mer index of FT on the database, a dependency without
+     *                      {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
+     * @param carriersGoal  the goal of the carriers of the held-out k-mers, a dependency with
+     *                      {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
      * @param planGoal      the goal of the sample plan, which tells what is held out
      * @param deps          further goals this goal depends on
      */
@@ -62,9 +67,14 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
     public RSimuMatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                                 ObjectGoal<Database, P> storeGoal, ExecutionContext bundle,
                                 ObjectGoal<GDistData, P> dataGoal, ObjectGoal<ProbFilter, P> kmerIndexGoal,
-                                ObjectGoal<SamplePlan, P> planGoal, Goal<P>... deps) {
-        super(project, key, fastqMapGoal, storeGoal, bundle, dataGoal, Goal.append(deps, planGoal));
+                                ObjectGoal<HoldOutCarriers, P> carriersGoal, ObjectGoal<SamplePlan, P> planGoal,
+                                Goal<P>... deps) {
+        // What the chosen filter needs is made before matching starts: made from within, it would want
+        // the threads the matcher then holds.
+        super(project, key, fastqMapGoal, storeGoal, bundle, dataGoal, Goal.append(deps, planGoal,
+                project.booleanConfigValue(RSimuConfigKey.RS_HOLD_OUT_EXACT) ? carriersGoal : kmerIndexGoal));
         this.kmerIndexGoal = kmerIndexGoal;
+        this.carriersGoal = carriersGoal;
         this.planGoal = planGoal;
     }
 
@@ -82,6 +92,12 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
         }
         if (heldOut.isEmpty()) {
             return null;
+        }
+        if (booleanConfigValue(RSimuConfigKey.RS_HOLD_OUT_EXACT)) {
+            if (getLogger().isInfoEnabled()) {
+                getLogger().info("Sample " + key + ": holding out " + heldOut.size() + " genome nodes, by their carriers.");
+            }
+            return carriersGoal.get().filter(heldOut);
         }
         if (index == null) {
             index = kmerIndexGoal.get();

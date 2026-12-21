@@ -53,8 +53,8 @@ public class HoldOutFilterTest {
         assertNull(filter.accept(9, g1));
         // Only g1 brought k-mer 1 in.
         assertNull(filter.accept(1, s1));
-        // k-mer 2 is still brought in by g2.
-        assertSame(s1, filter.accept(2, s1));
+        // k-mer 2, of g1 and g2: without g1 it is g2's alone, at g2's node.
+        assertSame(g2, filter.accept(2, s1));
         // k-mer 3 has nothing to do with g1.
         assertSame(s1, filter.accept(3, s1));
         // Above the parent nothing is dropped.
@@ -64,6 +64,22 @@ public class HoldOutFilterTest {
         assertNull(filter.accept(9, null));
         // Without index entries at s1 nothing is dropped there.
         assertSame(s1, new HoldOutFilter(Collections.singletonList(g1), index, n -> n != s1).accept(1, s1));
+
+        // k-mer 5 at s1, carried by g1, g2 and g3: it stays.
+        put(index, 5, g1);
+        put(index, 5, g2);
+        put(index, 5, g3);
+        assertSame(s1, filter.accept(5, s1));
+        // k-mer 6 at s1, carried by g1, g2 and OTHER: it stays, OTHER keeps it there.
+        put(index, 6, g1);
+        put(index, 6, g2);
+        put(index, 6, null);
+        assertSame(s1, filter.accept(6, s1));
+        // Holding out h1, the only genome of s2: k-mer 4 of s1 and s2 at the genus moves to s1, whose
+        // genomes still carry it; a k-mer of s2 and s3's chain moves down the chain to its genome.
+        HoldOutFilter outH1 = new HoldOutFilter(Collections.singletonList(h1), index, n -> true);
+        assertSame(s1, outH1.accept(4, g));
+        assertNull(outH1.accept(9, h1));
 
         // Two genomes held out: k-mer 2 goes as well.
         HoldOutFilter both = new HoldOutFilter(Arrays.asList(g1, g2), index, n -> true);
