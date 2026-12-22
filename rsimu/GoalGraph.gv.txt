@@ -1,0 +1,53 @@
+digraph regexp {
+rankdir="BT"
+fontname="Helvetica,Arial,sans-serif"
+node [fontname="Helvetica,Arial,sans-serif", style=rounded, shape=box]
+taxtree [label="o:taxtree" style="rounded, dashed"];
+taxnodes [label="o:taxnodes" style="rounded, dashed"];
+categories [label="o:categories" style="rounded, dashed"];
+refseqfna [label="d:refseqfna" style="rounded, dashed"];
+accmap [label="o:accmap" style="rounded, dashed"];
+addfastas [label="o:addfastas" style="rounded, dashed"];
+loaddb [label="o:loaddb" style="rounded, dashed"];
+gddb [label="f:gddb" style="rounded, dashed"];
+loadgd [label="o:loadgd" style="rounded, dashed"];
+rsplan [label="o:rsplan"];
+rsextract [label="o:rsextract"];
+rssamples [label="f:rssamples" style="bold"];
+rsfastqmap [label="o:rsfastqmap"];
+rsfastqmaptransform [label="o:rsfastqmaptransform"];
+rscarriers [label="o:rscarriers"];
+rsmatchres [label="o:rsmatchres"];
+rssigma [label="f:rssigma" style="bold"];
+rsmatch [label="f:rsmatch" style="bold"];
+rsextract -> taxtree [style=dotted];
+rsextract -> rsplan [style=dotted];
+rsextract -> loaddb [style=dotted];
+rsextract -> accmap [style=dotted];
+rsextract -> categories [style=dotted];
+rsextract -> taxnodes [style=dotted];
+rsextract -> refseqfna;
+rsextract -> addfastas [style=dotted];
+rssamples -> rsplan [style=dotted];
+rssamples -> loaddb [style=dotted];
+rsfastqmap -> rssamples;
+rsfastqmaptransform -> rsfastqmap [style=dotted];
+rscarriers -> taxtree [style=dotted];
+rscarriers -> rsplan [style=dotted];
+rscarriers -> accmap [style=dotted];
+rscarriers -> loaddb [style=dotted];
+rscarriers -> categories [style=dotted];
+rscarriers -> taxnodes [style=dotted];
+rscarriers -> refseqfna;
+rscarriers -> addfastas [style=dotted];
+rsmatchres -> rsplan [style=dotted];
+rsmatchres -> loadgd [style=dotted];
+rsmatchres -> rsfastqmaptransform [style=dotted];
+rsmatchres -> loaddb [style=dotted];
+rssigma -> rsplan [style=dotted];
+rssigma -> loaddb [style=dotted];
+rsmatch -> gddb;
+rsmatch -> loaddb [style=dotted];
+rsmatch -> rsfastqmaptransform [style=dotted];
+rsmatch -> rsmatchres [style=dotted];
+}
