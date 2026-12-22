@@ -10,6 +10,8 @@
  */
 package org.metagene.genestrip.rsimu.match;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
@@ -21,6 +23,8 @@ import java.util.Arrays;
 import java.util.Collections;
 
 import org.junit.Test;
+import org.metagene.genestrip.gdist.store.GDistPositions;
+import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.store.KMerStore;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
@@ -105,5 +109,42 @@ public class HoldOutCarriersTest {
         KMerStore.LookupFilter<SmallTaxIdNode> withoutBoth = carriers.filter(Arrays.asList(g1, h1));
         assertSame(g2, withoutBoth.accept(4, genus));
         assertNull(withoutBoth.accept(5, genus));
+
+        // The genome distribution, measured at the species, in four parts. The database stores k-mer 1 at
+        // g1 (index 0, part 2 of species 11), k-mer 2 at species 11 (index 1, part 3), k-mer 5 at the
+        // genus (index 2, no part: the genus is above the species).
+        SmallTaxIdNode s2 = tree.getNodeByTaxId("12");
+        GDistPositions positions = new GDistPositions(4, 3);
+        positions.add(0, 1);
+        positions.add(1, 2);
+        carriers.setStored(1, 0, g1);
+        carriers.setStored(2, 1, s1);
+        carriers.setStored(5, 2, genus);
+        // In the genomes laid out: k-mer 2 lies in part 3 of species 11, k-mer 5 in part 1 of species 12.
+        carriers.addPart(2, s1, 2);
+        carriers.addPart(5, s2, 0);
+        assertEquals(GDistPositions.NONE, carriers.partAt(5, s1));
+        HoldOut h = carriers.holdOut(Collections.singletonList(g1), positions, Rank.SPECIES);
+        assertNull(h.getFilter().accept(1, g1));
+        assertSame(g2, h.getFilter().accept(2, s1));
+        assertSame(h1, h.getFilter().accept(5, genus));
+        // Dropped, it has no part; moved within species 11, it keeps its part; moved to h1, it takes the
+        // part it has at species 12.
+        assertEquals(GDistPositions.NONE, h.getPart(0, positions.get(0)));
+        assertEquals(3, h.getPart(1, positions.get(1)));
+        assertEquals(1, h.getPart(2, positions.get(2)));
+        // Species 11 loses k-mer 1 in part 2, species 12 gains k-mer 5 in part 1.
+        assertArrayEquals(new long[] { 4, 4, 4, 4 }, h.getExpected("11", new long[] { 4, 5, 4, 4 }));
+        assertArrayEquals(new long[] { 1, 0, 0, 0 }, h.getExpected("12", null));
+        assertArrayEquals(new long[] { 1, 2, 3, 4 }, h.getExpected("10", new long[] { 1, 2, 3, 4 }));
+        // g1 loses k-mer 1, species 11 gives k-mer 2 to g2, the genus k-mer 5 to h1.
+        assertEquals(9, h.getDbKMers(tg1.getTaxId(), 10));
+        assertEquals(9, h.getDbKMers("11", 10));
+        assertEquals(11, h.getDbKMers(tg2.getTaxId(), 10));
+        assertEquals(9, h.getDbKMers("10", 10));
+        assertEquals(11, h.getDbKMers(th1.getTaxId(), 10));
+        // Ambiguous: k-mer 2 found in a second part of species 11.
+        carriers.addPart(2, s1, 0);
+        assertEquals(GDistPositions.AMBIGUOUS, carriers.partAt(2, s1));
     }
 }

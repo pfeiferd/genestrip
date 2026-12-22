@@ -41,6 +41,9 @@ public enum RSimuGoalKey implements GoalKey {
     /** Matches the samples with what their plan holds out. */
     @MDDescription("Match the samples of `rssamples`, read through the fastq map of Genestrip, as `gdmatchres` does, each with the genomes its plan marks `holdOut=yes` taken out of the database. A key that is no sample of the plan is matched as `gdmatchres` matches it.")
     RS_MATCHRES("rsmatchres", false),
+    /** Measures the share of the k-mers changed in one base that the database stores. */
+    @MDDescription("Measure, for every genome of every sample of the plan, the share `sigma` of its *k*-mers changed in one base that the database stores: every *k*-mer of the genome (every `rs.sigmaStep`-th) changed at every position to each other base and looked up, in the database as the sample sees it, without the genomes it holds out. A sequencing error that changes one base of a *k*-mer gives a hit with this chance. One CSV file per sample, one row per genome.")
+    RS_SIGMA("rssigma", true),
     /** Writes the match results of the samples. */
     @MDDescription("Write the CSV files of the samples' matches, with the columns of `gdmatch`, one per sample.")
     RS_MATCH("rsmatch", true);

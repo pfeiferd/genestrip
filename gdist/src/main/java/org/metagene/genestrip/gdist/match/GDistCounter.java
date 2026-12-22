@@ -167,7 +167,7 @@ public class GDistCounter implements MatchResultGoal.AfterMatchCallback {
                 }
             }
             if (wanted) {
-                int value = positions.get(entry.kmerPos[i]);
+                int value = part(entry.kmerPos[i]);
                 if (value == GDistPositions.AMBIGUOUS) {
                     readNodes.ambiguous[index] = true;
                 } else if (value != GDistPositions.NONE) {
@@ -196,6 +196,17 @@ public class GDistCounter implements MatchResultGoal.AfterMatchCallback {
                 c.withoutPosition++;
             }
         }
+    }
+
+    /**
+     * Returns the part of the genome the k-mer at a store index lies in, as the positions hold it.
+     * Called from several matcher threads at once.
+     *
+     * @param storeIndex the store index of the k-mer
+     * @return {@link GDistPositions#NONE}, {@code 1..bins} for a part, or {@link GDistPositions#AMBIGUOUS}
+     */
+    protected int part(long storeIndex) {
+        return positions.get(storeIndex);
     }
 
     private Counts countsOf(Counts[] local, SmallTaxTree.SmallTaxIdNode node) {

@@ -115,11 +115,16 @@ public class HitCountingFastqKMerMatcher extends FastqKMerMatcher {
 			kmerStore.visit((store, kmer, index, pos) -> {
 				final int counter = counters.getCounter(pos);
 				if (counter != 0) {
-					hit[index]++;
+					// Where the store's lookup filter counts the k-mer.
+					final int counted = kmerStore.filteredValueIndex(kmer, index);
+					if (counted < 0) {
+						return;
+					}
+					hit[counted]++;
 					if (counter == 1) {
-						once[index]++;
+						once[counted]++;
 					} else if (counter == 2) {
-						twice[index]++;
+						twice[counted]++;
 					}
 				}
 			});

@@ -84,7 +84,7 @@ public class GDistMatchResultGoal<P extends GSProject> extends MatchResultGoal<P
                         + " nodes in " + (System.currentTimeMillis() - start) / 1000 + " s.");
             }
         }
-        GDistCounter counter = new GDistCounter(positions, taxTree, rank, data.getSources());
+        GDistCounter counter = createCounter(positions, taxTree, rank, data.getSources());
         setAfterMatchCallback(counter);
         FastqKMerMatcher matcher = super.createMatcher(store, taxTree, bundle, withProbs, dbMD5);
         // The counter looks at the k-mers of a read for those that have a part, not only at its deepest
@@ -93,10 +93,54 @@ public class GDistMatchResultGoal<P extends GSProject> extends MatchResultGoal<P
         return matcher;
     }
 
+    /**
+     * Creates the counter of the reads per part of the genome.
+     *
+     * @param positions the positions of the database
+     * @param taxTree   the tree of the database
+     * @param rank      the rank the genome distribution is measured at
+     * @param sources   per tax id of a node measured at, the tax id of the node its genome is from, or
+     *                  {@code null}
+     * @return the counter
+     */
+    protected GDistCounter createCounter(GDistPositions positions, SmallTaxTree taxTree, Rank rank,
+                                         Map<String, String> sources) {
+        return new GDistCounter(positions, taxTree, rank, sources);
+    }
+
+    /**
+     * Returns the k-mers the database stores at or below a node per part of its genome, which its
+     * histogram should follow; set as the counts of the node are created.
+     *
+     * @param taxid the tax id of the node
+     * @return the k-mers per part, or {@code null}
+     */
+    protected long[] expectedFor(String taxid) {
+        return kmersPerPart == null ? null : kmersPerPart.get(taxid);
+    }
+
+    /**
+     * Returns the positions of the database, once the matcher is created.
+     *
+     * @return the positions
+     */
+    protected GDistPositions getPositions() {
+        return positions;
+    }
+
+    /**
+     * Returns the rank the genome distribution is measured at.
+     *
+     * @return the rank
+     */
+    protected Rank getRank() {
+        return rank;
+    }
+
     @Override
     protected CountsPerTaxid createCountsPerTaxid(int level, String taxid, int maxReadSizeBytes) {
         GDistCountsPerTaxid counts = new GDistCountsPerTaxid(level, taxid, maxReadSizeBytes, positions.getBins());
-        counts.setExpected(kmersPerPart == null ? null : kmersPerPart.get(taxid));
+        counts.setExpected(expectedFor(taxid));
         return counts;
     }
 }

@@ -11,8 +11,11 @@
 package org.metagene.genestrip.rsimu.match;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
+
+import org.metagene.genestrip.gdist.store.GDistPositions;
 
 import org.metagene.genestrip.store.KMerStore;
 import org.metagene.genestrip.tax.Rank;
@@ -20,7 +23,9 @@ import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 /**
  * The carriers of the k-mers of held-out genomes, as far as it takes to place a k-mer without some of
@@ -39,6 +44,12 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
  * (zero for none). Further held-out carriers, which only k-mers shared between held-out genomes have,
  * and held-out genomes from the 128th on, are kept in a second map. Filled from several threads,
  * by {@link #add}, once every k-mer has been {@linkplain #register registered}.
+ * <p>
+ * For the genome distribution of gdist, a k-mer also keeps the part of the genome it lies in at each
+ * node the distribution is measured at whose laid out genome holds it ({@link #addPart}), and the store
+ * index and node it has in the database ({@link #setStored}). {@link #holdOut} then gives, beside the
+ * filter, the part a moved k-mer has where it lies then, and the k-mers per part of the nodes this
+ * changes, as gdist's pass would have found them on the database built so.
  */
 public class HoldOutCarriers {
     private static final int POS_BITS = 24;
@@ -55,6 +66,12 @@ public class HoldOutCarriers {
     private final Long2IntOpenHashMap packed;
     private final Long2ObjectOpenHashMap<int[]> moreHeld;
     private final Object[] locks;
+    // Per k-mer, the parts at nodes measured at: the node's position shifted by 8 bits, or'ed with the
+    // part plus one, or AMBIGUOUS.
+    private final Long2ObjectOpenHashMap<int[]> parts;
+    // Per k-mer stored in the database, its store index and the position of its node there.
+    private final Long2LongOpenHashMap storeIndex;
+    private final Long2IntOpenHashMap storedAt;
 
     /**
      * Creates empty carriers.
@@ -74,6 +91,9 @@ public class HoldOutCarriers {
         }
         packed = new Long2IntOpenHashMap();
         moreHeld = new Long2ObjectOpenHashMap<>();
+        parts = new Long2ObjectOpenHashMap<>();
+        storeIndex = new Long2LongOpenHashMap();
+        storedAt = new Long2IntOpenHashMap();
         locks = new Object[LOCKS];
         for (int i = 0; i < LOCKS; i++) {
             locks[i] = new Object();
@@ -152,6 +172,69 @@ public class HoldOutCarriers {
         }
     }
 
+    /**
+     * Records that a registered k-mer lies in a part of the genome laid out for a node measured at; a
+     * k-mer found in two parts there becomes ambiguous. Thread-safe.
+     *
+     * @param kmer   the k-mer
+     * @param anchor the node measured at
+     * @param bin    the part, {@code 0..bins-1}
+     */
+    public void addPart(long kmer, SmallTaxIdNode anchor, int bin) {
+        int key = anchor.getPosition() << 8;
+        int value = key | (bin + 1);
+        synchronized (parts) {
+            int[] old = parts.get(kmer);
+            if (old == null) {
+                parts.put(kmer, new int[] { value });
+                return;
+            }
+            for (int i = 0; i < old.length; i++) {
+                if ((old[i] & ~0xff) == key) {
+                    if (old[i] != value) {
+                        old[i] = key | GDistPositions.AMBIGUOUS;
+                    }
+                    return;
+                }
+            }
+            int[] grown = java.util.Arrays.copyOf(old, old.length + 1);
+            grown[old.length] = value;
+            parts.put(kmer, grown);
+        }
+    }
+
+    /**
+     * Returns the part of the genome laid out for a node measured at that a k-mer lies in.
+     *
+     * @param kmer   the k-mer
+     * @param anchor the node measured at, or {@code null}
+     * @return {@link GDistPositions#NONE}, {@code 1..bins} for a part, or {@link GDistPositions#AMBIGUOUS}
+     */
+    public int partAt(long kmer, SmallTaxIdNode anchor) {
+        int[] p = anchor == null ? null : parts.get(kmer);
+        if (p != null) {
+            int key = anchor.getPosition() << 8;
+            for (int v : p) {
+                if ((v & ~0xff) == key) {
+                    return v & 0xff;
+                }
+            }
+        }
+        return GDistPositions.NONE;
+    }
+
+    /**
+     * Records where the database stores a registered k-mer. Not thread-safe.
+     *
+     * @param kmer  the k-mer
+     * @param index its store index
+     * @param node  the node it is stored at
+     */
+    public void setStored(long kmer, long index, SmallTaxIdNode node) {
+        storeIndex.put(kmer, index);
+        storedAt.put(kmer, node.getPosition());
+    }
+
     private static boolean contains(int[] a, int x) {
         for (int y : a) {
             if (y == x) {
@@ -200,14 +283,7 @@ public class HoldOutCarriers {
      * @return the filter
      */
     public KMerStore.LookupFilter<SmallTaxIdNode> filter(Collection<SmallTaxIdNode> genomes) {
-        boolean[] without = new boolean[heldOut.length];
-        for (SmallTaxIdNode g : genomes) {
-            Integer i = heldIndex.get(g);
-            if (i == null) {
-                throw new IllegalArgumentException("Not a held-out genome: " + g.getTaxId());
-            }
-            without[i] = true;
-        }
+        boolean[] without = without(genomes);
         Long2ObjectOpenHashMap<SmallTaxIdNode> moved = new Long2ObjectOpenHashMap<>();
         for (Long2IntMap.Entry e : packed.long2IntEntrySet()) {
             long kmer = e.getLongKey();
@@ -216,6 +292,75 @@ public class HoldOutCarriers {
             }
         }
         return (kmer, value) -> moved.containsKey(kmer) ? moved.get(kmer) : value;
+    }
+
+    /**
+     * Returns the database as if built without the given genomes, which must be among the held-out
+     * ones: the filter of {@link #filter}, and the parts and k-mers per part of gdist's genome
+     * distribution that go with it. A moved k-mer takes the part it has at the node measured at above
+     * its new node, and the k-mers per part of that node and of the one above its old node change
+     * accordingly, as do the k-mers its old and new node hold.
+     *
+     * @param genomes   the nodes of the genomes taken out
+     * @param positions the positions of the database
+     * @param rank      the rank the genome distribution is measured at
+     * @return the hold-out
+     */
+    public HoldOut holdOut(Collection<SmallTaxIdNode> genomes, GDistPositions positions, Rank rank) {
+        boolean[] without = without(genomes);
+        int bins = positions.getBins();
+        Long2ObjectOpenHashMap<SmallTaxIdNode> moved = new Long2ObjectOpenHashMap<>();
+        Long2IntOpenHashMap partByStoreIndex = new Long2IntOpenHashMap();
+        Map<String, long[]> delta = new HashMap<>();
+        Object2LongOpenHashMap<String> dbKMersDelta = new Object2LongOpenHashMap<>();
+        for (Long2IntMap.Entry e : packed.long2IntEntrySet()) {
+            long kmer = e.getLongKey();
+            if (!carriedBy(kmer, e.getIntValue(), without)) {
+                continue;
+            }
+            SmallTaxIdNode to = placeWithout(kmer, without);
+            moved.put(kmer, to);
+            if (!storeIndex.containsKey(kmer)) {
+                continue;
+            }
+            long index = storeIndex.get(kmer);
+            SmallTaxIdNode from = nodeByPos[storedAt.get(kmer)];
+            if (from != to) {
+                dbKMersDelta.addTo(from.getTaxId(), -1);
+                if (to != null) {
+                    dbKMersDelta.addTo(to.getTaxId(), 1);
+                }
+            }
+            int oldPart = positions.get(index);
+            SmallTaxIdNode oldAnchor = GDistPositions.anchor(from, rank);
+            SmallTaxIdNode newAnchor = to == null ? null : GDistPositions.anchor(to, rank);
+            int newPart = to == null ? GDistPositions.NONE : partAt(kmer, newAnchor);
+            partByStoreIndex.put(index, newPart);
+            if (isPart(oldPart) && oldAnchor != null) {
+                delta.computeIfAbsent(oldAnchor.getTaxId(), t -> new long[bins])[oldPart - 1]--;
+            }
+            if (isPart(newPart) && newAnchor != null) {
+                delta.computeIfAbsent(newAnchor.getTaxId(), t -> new long[bins])[newPart - 1]++;
+            }
+        }
+        return new HoldOut((kmer, value) -> moved.containsKey(kmer) ? moved.get(kmer) : value, partByStoreIndex,
+                delta, dbKMersDelta);
+    }
+
+    private static boolean isPart(int value) {
+        return value != GDistPositions.NONE && value != GDistPositions.AMBIGUOUS;
+    }
+
+    private boolean[] without(Collection<SmallTaxIdNode> genomes) {
+        boolean[] without = new boolean[heldOut.length];
+        for (SmallTaxIdNode g : genomes) {
+            Integer i = heldIndex.get(g);
+            if (i == null) {
+                throw new IllegalArgumentException("Not a held-out genome: " + g.getTaxId());
+            }
+            without[i] = true;
+        }
+        return without;
     }
 
     // Whether one of the given held-out genomes carries the k-mer.

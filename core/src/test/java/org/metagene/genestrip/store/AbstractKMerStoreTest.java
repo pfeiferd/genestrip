@@ -129,15 +129,23 @@ public abstract class AbstractKMerStoreTest extends TestCase {
 	public void testLookupFilter() {
 		Map<Long, Integer> kmerMap = new HashMap<>();
 		KMerStore<Integer> store = buildStore(2000, null, kmerMap);
-		assertTrue(store.setLookupFilter((kmer, value) -> kmer % 2 == 0 ? null : value));
+		// Even k-mers are turned down, those leaving 1 by 3 moved to another value of the store; the
+		// counts per value index count a k-mer where the filter puts it.
+		Integer moveTo = kmerMap.values().iterator().next();
+		assertTrue(store.setLookupFilter((kmer, value) -> kmer % 2 == 0 ? null : kmer % 3 == 1 ? moveTo : value));
 		assertTrue(store.setMarkVisited(true));
 		long[] expected = new long[store.getMaxValues()];
 		for (Map.Entry<Long, Integer> e : kmerMap.entrySet()) {
-			if (e.getKey() % 2 == 0) {
-				assertNull(store.getLong(e.getKey(), null));
+			long kmer = e.getKey();
+			int index = store.getIndexForValue(e.getValue());
+			if (kmer % 2 == 0) {
+				assertNull(store.getLong(kmer, null));
+				assertEquals(-1, store.filteredValueIndex(kmer, index));
 			} else {
-				assertEquals(e.getValue(), store.getLong(e.getKey(), null));
-				expected[store.getIndexForValue(e.getValue())]++;
+				Integer value = kmer % 3 == 1 ? moveTo : e.getValue();
+				assertEquals(value, store.getLong(kmer, null));
+				assertEquals(store.getIndexForValue(value), store.filteredValueIndex(kmer, index));
+				expected[store.getIndexForValue(value)]++;
 			}
 		}
 		long[] visited = new long[store.getMaxValues()];

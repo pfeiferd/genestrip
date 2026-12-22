@@ -135,6 +135,21 @@ public interface KMerStore<V extends Serializable> extends Serializable {
 	}
 
 	/**
+	 * Returns the value index a stored k-mer counts at under this instance's lookup filter (see
+	 * {@link #setLookupFilter}): the index of the value the filter gives it, or {@code -1} if the filter
+	 * turns it down. The counts of hits per value index of this instance ({@link #countVisitedPerValueIndex},
+	 * {@link #countHitsPerValueIndex}) count a k-mer there, and so should a caller that counts hits per
+	 * value index itself. Without a filter, the index it is stored with.
+	 *
+	 * @param kmer  the k-mer, in the form it is stored in
+	 * @param index the value index it is stored with
+	 * @return the value index it counts at, or {@code -1}
+	 */
+	public default int filteredValueIndex(long kmer, int index) {
+		return index;
+	}
+
+	/**
 	 * Returns whether lookups currently mark the k-mers they find.
 	 *
 	 * @return whether visited marking is on

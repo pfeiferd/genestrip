@@ -479,7 +479,11 @@ public class FastqKMerMatcher extends AbstractLoggingFastqStreamer {
             final LargeBitVector bits = uniqueKmerBits;
             kmerStore.visit((store, kmer, index, pos) -> {
                 if (bits.get(pos)) {
-                    uniquePerIndex[index]++;
+                    // Where the store's lookup filter counts the k-mer.
+                    int counted = kmerStore.filteredValueIndex(kmer, index);
+                    if (counted >= 0) {
+                        uniquePerIndex[counted]++;
+                    }
                 }
             });
         } else {

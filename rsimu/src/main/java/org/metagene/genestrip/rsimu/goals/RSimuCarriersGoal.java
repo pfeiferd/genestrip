@@ -21,6 +21,9 @@ import java.util.Set;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.gdist.goals.AbstractGDistGoal;
+import org.metagene.genestrip.gdist.store.GDistData;
+import org.metagene.genestrip.gdist.store.GDistLayout;
+import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.goals.refseq.DBGoal;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.io.StreamProvider;
@@ -35,6 +38,7 @@ import org.metagene.genestrip.rsimu.match.HoldOutCarriers;
 import org.metagene.genestrip.rsimu.sim.GenomeFastaReader;
 import org.metagene.genestrip.rsimu.sim.SamplePlan;
 import org.metagene.genestrip.store.Database;
+import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 import org.metagene.genestrip.tax.TaxNodeSelection;
@@ -50,6 +54,10 @@ import org.metagene.genestrip.util.CGAT;
  * selection entered it, otherwise, if the update reads it, the lowest node of the database's tree
  * above its taxon.
  * <p>
+ * For gdist's genome distribution, the same pass records the part of the genome each such k-mer lies
+ * in at every node measured at whose laid out genome holds it, with the layout of gdist, and the store
+ * index and node of each such k-mer in the database.
+ * <p>
  * As a check, the lowest common ancestor of all carriers of a k-mer is compared with the node the
  * database stores it at; the two should agree, and the log says how often they do.
  *
@@ -58,6 +66,10 @@ import org.metagene.genestrip.util.CGAT;
 public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal<HoldOutCarriers, P> {
     private final ObjectGoal<SamplePlan, P> planGoal;
     private final RSimuSamplesGoal<P> samplesGoal;
+    private final ObjectGoal<GDistLayout, P> layoutGoal;
+    private final ObjectGoal<GDistData, P> dataGoal;
+    private GDistLayout layout;
+    private int bins;
     // Held during the pass.
     private HoldOutCarriers carriers;
     private GSConfigKey.UpdateScope updateScope;
@@ -78,6 +90,8 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
      * @param additionalGoal   the goal of the additional fasta files with their tax nodes
      * @param accessionMapGoal the goal of the map from accessions to tax nodes
      * @param storeGoal        the goal loading the database
+     * @param layoutGoal       the goal laying out the genomes for gdist's positions
+     * @param dataGoal         the goal loading gdist's positions of the database
      * @param deps             further goals this goal depends on
      */
     @SafeVarargs
@@ -87,11 +101,14 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
                              ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                              ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal,
                              ObjectGoal<AccessionMap, P> accessionMapGoal, ObjectGoal<Database, P> storeGoal,
+                             ObjectGoal<GDistLayout, P> layoutGoal, ObjectGoal<GDistData, P> dataGoal,
                              Goal<P>... deps) {
         super(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, accessionMapGoal,
                 storeGoal, true, Goal.append(deps, planGoal));
         this.planGoal = planGoal;
         this.samplesGoal = samplesGoal;
+        this.layoutGoal = layoutGoal;
+        this.dataGoal = dataGoal;
     }
 
     @Override
@@ -108,8 +125,12 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
                     }
                 }
             }
+            // Both read files of their own: asked for before this pass starts.
+            layout = layoutGoal.get();
+            bins = dataGoal.get().getPositions().getBins();
             prepare();
             carriers = new HoldOutCarriers(nodeByPos, heldOut);
+            warnRelayout(heldOut);
             int k = intConfigValue(GSConfigKey.KMER_SIZE);
             for (SmallTaxIdNode genome : heldOut) {
                 List<File> contigFiles = files.get(genome);
@@ -134,19 +155,23 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
             throw new RuntimeException(e);
         } finally {
             carriers = null;
+            layout = null;
             releaseAfterPass();
         }
     }
 
     // Compares the lowest common ancestor of all carriers of each k-mer with the node the database
     // stores it at, and logs how often they agree.
+    // Records where the database stores each k-mer too.
     private void check() {
         long stored = 0;
         long agree = 0;
         long[] kmers = carriers.kmers();
+        long[] index = new long[1];
         for (long kmer : kmers) {
-            SmallTaxIdNode at = kMerSortedArray.getLong(kmer, null);
+            SmallTaxIdNode at = kMerSortedArray.getLong(kmer, index);
             if (at != null) {
+                carriers.setStored(kmer, index[0], at);
                 stored++;
                 if (carriers.placeWithout(kmer, null) == at) {
                     agree++;
@@ -158,6 +183,41 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
                     + " of them stored in the database, and for " + agree
                     + " the lowest common ancestor of the carriers is the node they are stored at.");
         }
+    }
+
+    // A held-out genome laid out for a node measured at that has other genomes: without it, gdist would
+    // lay out another genome there, and the parts of all k-mers there would change. Not done here.
+    private void warnRelayout(Set<SmallTaxIdNode> heldOut) {
+        int count = 0;
+        for (Map.Entry<Integer, Integer> e : layout.getSources().entrySet()) {
+            SmallTaxIdNode source = nodeByPos[e.getValue()];
+            if (heldOut.contains(source)) {
+                SmallTaxIdNode anchor = nodeByPos[e.getKey()];
+                for (SmallTaxIdNode n : nodeByPos) {
+                    if (n != source && n != null && isEnteredBelow(n, anchor)) {
+                        count++;
+                        break;
+                    }
+                }
+            }
+        }
+        if (count > 0 && getLogger().isWarnEnabled()) {
+            getLogger().warn(count + " held-out genomes are laid out for a node measured at that has other genomes. "
+                    + "Without them gdist would lay out another genome there; their parts are kept as they are.");
+        }
+    }
+
+    private boolean isEnteredBelow(SmallTaxIdNode n, SmallTaxIdNode anchor) {
+        int r = n.getRankOrdinal();
+        if (r != Rank.GENOME.ordinal() && r != Rank.DATA.ordinal()) {
+            return false;
+        }
+        for (SmallTaxIdNode a = n; a != null; a = a.getParent()) {
+            if (a == anchor) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -208,6 +268,8 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
     private class CarrierReader extends GDistReader {
         private boolean selected;
         private SmallTaxIdNode carrier;
+        private GDistLayout.Place place;
+        private final int k = intConfigValue(GSConfigKey.KMER_SIZE);
 
         CarrierReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
             super(contigsPerTaxid);
@@ -224,6 +286,13 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
         @Override
         protected void contigStarted() {
             carrier = null;
+            place = null;
+            if (contigAnchor != null) {
+                GDistLayout.Place p = layout.get(target, 1, accessionEnd);
+                if (p != null && p.getNodePos() == contigAnchor.getPosition()) {
+                    place = p;
+                }
+            }
             if (selected) {
                 carrier = leafNode != null ? leafNode : lowestInTree(node);
             } else if (node != null && DBGoal.isContigInScope(updateScope, selectedTaxNodes, excludedTaxNodes, node,
@@ -252,6 +321,10 @@ public class RSimuCarriersGoal<P extends RSimuProject> extends AbstractGDistGoal
         protected boolean handleStore(long kmer) {
             if (carriers.isRegistered(kmer)) {
                 carriers.add(kmer, carrier);
+                if (place != null) {
+                    carriers.addPart(kmer, contigAnchor,
+                            GDistPositions.bin(place.getOffset() + bpsInContig - k, place.getLength(), bins));
+                }
             }
             return false;
         }

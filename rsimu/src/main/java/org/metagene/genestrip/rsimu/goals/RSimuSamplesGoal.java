@@ -72,6 +72,8 @@ public class RSimuSamplesGoal<P extends RSimuProject> extends FileListGoal<P> {
     private final ObjectGoal<Map<String, String>, P> extractGoal;
     // The FASTA files of the contigs of each genome node, read from the table when first needed.
     private Map<SmallTaxTree.SmallTaxIdNode, List<File>> contigFiles;
+    // The tree the files were looked up in: a database loaded again has other node objects.
+    private SmallTaxTree contigFilesTree;
     private final ObjectGoal<SamplePlan, P> planGoal;
     private final Map<File, String> fileToSample;
     private final Set<String> made;
@@ -228,7 +230,7 @@ public class RSimuSamplesGoal<P extends RSimuProject> extends FileListGoal<P> {
      * @return the files by genome node
      */
     public Map<SmallTaxTree.SmallTaxIdNode, List<File>> getContigFiles(SmallTaxTree tree) {
-        if (contigFiles == null) {
+        if (contigFiles == null || contigFilesTree != tree) {
             Map<SmallTaxTree.SmallTaxIdNode, List<File>> res = new HashMap<>();
             String suffix = booleanConfigValue(GSConfigKey.EXTRACT_REFSEQ_GZIP) ? ".fa.gz" : ".fa";
             for (Map.Entry<String, String> e : extractGoal.get().entrySet()) {
@@ -248,6 +250,7 @@ public class RSimuSamplesGoal<P extends RSimuProject> extends FileListGoal<P> {
                 }
             }
             contigFiles = res;
+            contigFilesTree = tree;
         }
         return contigFiles;
     }

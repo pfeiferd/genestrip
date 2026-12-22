@@ -106,6 +106,18 @@ public class MatchingResult implements Serializable {
 	 * @param database the database to finalize the result against
 	 */
 	public void completeResults(Database database) {
+		completeResults(database, database.getStats()::getLong);
+	}
+
+	/**
+	 * Finalizes the result as {@link #completeResults(Database)} does, with the k-mers each tax id holds
+	 * in the database given, for a database matched as if it held other k-mers (see
+	 * {@link org.metagene.genestrip.store.KMerStore#setLookupFilter}).
+	 *
+	 * @param database the database to finalize the result against
+	 * @param dbKMers  the k-mers stored per tax id
+	 */
+	public void completeResults(Database database, java.util.function.ToLongFunction<String> dbKMers) {
 		taxid2Stats.put(globalStats.getTaxid(), globalStats);
 
 		SmallTaxTree tree = database.getTaxTree();
@@ -129,9 +141,8 @@ public class MatchingResult implements Serializable {
 		int pos = 0;
 		for (String key : keys) {
 			CountsPerTaxid stats = taxid2Stats.get(key);
-			long dbKMers = database.getStats().getLong(key);
 			SmallTaxIdNode node = tree.getNodeByTaxId(key);
-			stats.completeValues(pos++, dbKMers, node);
+			stats.completeValues(pos++, dbKMers.applyAsLong(key), node);
 			if (node != null) {
 				for (node = node.getParent(); node != null; node = node.getParent()) {
 					CountsPerTaxid stats2 = taxid2Stats.get(node.getTaxId());

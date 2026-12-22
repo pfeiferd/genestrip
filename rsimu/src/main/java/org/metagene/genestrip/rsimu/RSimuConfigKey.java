@@ -46,6 +46,9 @@ public enum RSimuConfigKey implements ConfigKey {
     /** How held-out genomes are taken out when the samples are matched. */
     @MDDescription("How `rsmatch` takes the genomes a sample holds out of the database. `true`: exactly, as a database built without them would hold their *k*-mers; `rscarriers` reads the files the database was built from once for the carriers of their *k*-mers. `false`: from the *k*-mer index of FT (`kmerindexbloom`) alone, which drops what only they bring in and moves a *k*-mer to the one remaining child of its node that carries it, but cannot see further down; quicker where the index is there.")
     RS_HOLD_OUT_EXACT("holdOutExact", new ConfigParamInfo.BooleanConfigParamInfo(true), RSimuGoalKey.RS_MATCHRES, RSimuGoalKey.RS_MATCH),
+    /** The step between the k-mers of a genome that rssigma changes. */
+    @MDDescription("`rssigma` changes every *k*-mer of a genome whose start is a multiple of this step; `1` takes all.")
+    RS_SIGMA_STEP("sigmaStep", new ConfigParamInfo.IntConfigParamInfo(1, Integer.MAX_VALUE, 1), RSimuGoalKey.RS_SIGMA),
     /** The seed of the random numbers. */
     @MDDescription("The seed of the random numbers. Each sample draws from a seed of its own, made from this one and its name, so a sample is the same whatever other samples the plan has.")
     RS_SEED("seed", new ConfigParamInfo.LongConfigParamInfo(Long.MIN_VALUE, Long.MAX_VALUE, 42), RSimuGoalKey.RS_SAMPLES);

@@ -25,15 +25,21 @@ import org.metagene.genestrip.match.SharedFractionEstimator;
  * depth by {@code E[X | X >= 3]} for a Poisson variable, and their number its size,
  * {@code B = n3 / P(X >= 3)}. There is a deep part only if it is deeper than the k-mers hit once and
  * twice are, {@code lambda > 2 f2 / f1}, and if a k-mer was hit more than three times. Otherwise the
- * k-mers hit three times are those of a thin part, and a depth read from them alone would go to zero
- * and a size to anything.
+ * k-mers hit once, twice and three times or more are of one depth, and there is one part, read from all
+ * hits as without the counters (see below): a depth read from the k-mers hit three times alone would go
+ * to zero and a size to anything, and Chao's estimate of a thin part, which holds for a small depth
+ * only, would grow exponentially with a depth read from the k-mers hit once and twice. That is the case
+ * of bleed-through, which hits a few short stretches of a relative as deep as the organism, so that
+ * the k-mers hit once and twice are only the edges of these stretches.
  * <p>
  * The thin part is read from what the deep part leaves of the k-mers hit once and twice,
  * {@code r1 = f1 - B P(X = 1)} and {@code r2 = f2 - B P(X = 2)}: its depth is {@code 2 r2 / r1} and
- * its size {@code r1 / (lambda e^-lambda)}, which is Chao's estimate. Without a k-mer hit twice its
- * depth cannot be read, and its size is taken as the k-mers that were hit, {@code r1}: sequencing errors
- * make such parts at the nodes of relatives, and taken as large they would pass for a genome that is
- * thinly covered.
+ * its size {@code r1 / (lambda e^-lambda)}, which is Chao's estimate. That estimate is smallest at a
+ * depth of one and grows above it, where fewer k-mers should be left unhit, not more: above a depth of
+ * one the size is the part's hits over its depth, at least the k-mers hit once and twice. Without a
+ * k-mer hit twice its depth cannot be read, and its size is taken as the k-mers that were hit,
+ * {@code r1}: sequencing errors make such parts at the nodes of relatives, and taken as large they
+ * would pass for a genome that is thinly covered.
  * <p>
  * A part covers the share {@code B / (g N)} of what a genome holds at the node, with {@code N} the
  * node's k-mers in the database and {@code g} the share of them one genome of the node's taxon carries.
@@ -240,7 +246,10 @@ public class NodeSplit {
 		double p2 = 0;
 		if (n3 > 0 && s3 > 3 * n3) {
 			double lambda = depthAtLeast3(s3 / (double) n3);
-			if (!(f1 > 0 && f2 > 0 && lambda <= 2.0 * f2 / f1)) {
+			if (f1 > 0 && f2 > 0 && lambda <= 2.0 * f2 / f1) {
+				// One depth for all k-mers hit: one part, read from all hits.
+				return new Split(null, onePart(u, s, n, g));
+			} else {
 				double p0 = Math.exp(-lambda);
 				p1 = p0 * lambda;
 				p2 = p1 * lambda / 2;
@@ -265,7 +274,8 @@ public class NodeSplit {
 			double hits = Math.max(0, s - deepHits);
 			if (r2 > 0) {
 				double lambda = Math.max(2 * r2 / r1, 1e-3);
-				double kmers = Math.min(rest, r1 / (lambda * Math.exp(-lambda)));
+				double kmers = Math.min(rest,
+						lambda <= 1 ? r1 / (lambda * Math.exp(-lambda)) : Math.max(r1 + r2, hits / lambda));
 				// The size is about r1^2 / (2 r2), with Poisson counts r1 and r2.
 				double factor = Math.exp(z * Math.sqrt(4 / r1 + 1 / r2));
 				double low = Math.min(kmers, Math.max(r1 + r2, kmers / factor));

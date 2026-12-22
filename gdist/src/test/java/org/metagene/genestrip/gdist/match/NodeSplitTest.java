@@ -122,6 +122,33 @@ public class NodeSplitTest {
 	}
 
 	@Test
+	public void testBleedThroughOfOneDepth() {
+		// Bleed-through from a few short stretches of a relative: 310 of 17978 k-mers hit, as deep as the
+		// organism, and only 4 hit once and 26 twice, the edges of the stretches. The k-mers hit once and
+		// twice are not thinner than the others, so there is one part, read from all hits; Chao's estimate
+		// at a depth of 13 would have taken the whole node.
+		NodeSplit.Split split = nodeSplit.split(counts(17978, 310, 2371, 4L, 26L), Double.NaN);
+		assertNull(split.getDeep());
+		NodeSplit.Part part = split.getLarger();
+		assertEquals(310.0 / 17978, part.getCover(), 0.001);
+		assertEquals(7.6, part.getDepth(), 0.1);
+		assertTrue(split.getMaxCover() < 0.02);
+
+		// A deep part with more k-mers hit twice than its depth leaves: what is left is a part nearly as
+		// deep, whose size is its hits over its depth, not Chao's estimate, which at a depth of 8 would be
+		// six times all k-mers hit.
+		NodeSplit.Split edges = nodeSplit.split(counts(100000, 1100, 9100, 20L, 80L), Double.NaN);
+		assertNotNull(edges.getDeep());
+		assertTrue(edges.getThin().getDepth() > 1);
+		assertTrue(edges.getThin().getKMers() <= 100);
+		assertTrue(edges.getMaxCover() < 1100.0 / 100000 * 1.1);
+		// The k-mers hit once and twice deeper than the deep part: one part of all hits.
+		NodeSplit.Split deeper = nodeSplit.split(counts(100000, 1100, 9100, 10L, 80L), Double.NaN);
+		assertNull(deeper.getDeep());
+		assertTrue(deeper.getMaxCover() < 1100.0 / 100000 * 1.1);
+	}
+
+	@Test
 	public void testWithoutCounters() {
 		// Without the k-mers hit once and twice there is one part, read from all hits.
 		NodeSplit.Split split = nodeSplit.split(counts(2203385, 1918025, 301875967, null, null), Double.NaN);

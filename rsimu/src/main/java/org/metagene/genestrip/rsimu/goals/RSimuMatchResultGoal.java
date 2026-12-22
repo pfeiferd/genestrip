@@ -19,23 +19,29 @@ import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.gdist.goals.GDistMatchResultGoal;
+import org.metagene.genestrip.gdist.match.GDistCounter;
 import org.metagene.genestrip.gdist.store.GDistData;
+import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.rsimu.RSimuConfigKey;
+import org.metagene.genestrip.rsimu.match.HoldOut;
 import org.metagene.genestrip.rsimu.match.HoldOutCarriers;
 import org.metagene.genestrip.rsimu.match.HoldOutFilter;
 import org.metagene.genestrip.rsimu.sim.SamplePlan;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.KMerStore;
+import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
 
 /**
  * Matches the simulated samples as {@code gdmatch} does, each with the genomes its plan holds out
- * taken out of the database (see {@link HoldOutFilter}). A key that is no sample of the plan is matched
+ * taken out of the database (see {@link HoldOutFilter}). With {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
+ * the genome distribution is measured as on the database built without them too (see {@link HoldOut}).
+ * A key that is no sample of the plan is matched
  * as {@code gdmatch} would match it.
  *
  * @param <P> the project type
@@ -46,6 +52,8 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
     private final ObjectGoal<SamplePlan, P> planGoal;
     // The k-mer index, once loaded.
     private ProbFilter index;
+    // The hold-out of the key being matched, with the exact filter; read by the matcher threads.
+    private volatile HoldOut holdOut;
 
     /**
      * Creates the goal.
@@ -97,8 +105,37 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
         super.doMakeThis();
     }
 
+    // A moved k-mer counts in the part it has where it lies then.
+    @Override
+    protected GDistCounter createCounter(GDistPositions positions, SmallTaxTree taxTree, Rank rank,
+                                         Map<String, String> sources) {
+        return new GDistCounter(positions, taxTree, rank, sources) {
+            @Override
+            protected int part(long storeIndex) {
+                int stored = super.part(storeIndex);
+                HoldOut h = holdOut;
+                return h == null ? stored : h.getPart(storeIndex, stored);
+            }
+        };
+    }
+
+    @Override
+    protected long getDbKMers(Database database, String key, String taxid) {
+        long stored = super.getDbKMers(database, key, taxid);
+        HoldOut h = holdOut;
+        return h == null ? stored : h.getDbKMers(taxid, stored);
+    }
+
+    @Override
+    protected long[] expectedFor(String taxid) {
+        long[] stored = super.expectedFor(taxid);
+        HoldOut h = holdOut;
+        return h == null ? stored : h.getExpected(taxid, stored);
+    }
+
     @Override
     protected KMerStore.LookupFilter<SmallTaxTree.SmallTaxIdNode> createLookupFilter(Database database, String key) {
+        holdOut = null;
         SamplePlan plan = planGoal.get();
         if (!plan.getSamples().contains(key)) {
             return super.createLookupFilter(database, key);
@@ -116,7 +153,8 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
             if (getLogger().isInfoEnabled()) {
                 getLogger().info("Sample " + key + ": holding out " + heldOut.size() + " genome nodes, by their carriers.");
             }
-            return carriersGoal.get().filter(heldOut);
+            holdOut = carriersGoal.get().holdOut(heldOut, getPositions(), getRank());
+            return holdOut.getFilter();
         }
         if (index == null) {
             index = kmerIndexGoal.get();

@@ -18,8 +18,10 @@ import org.metagene.genestrip.gdist.GDistGoalKey;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
 import org.metagene.genestrip.gdist.goals.StoreGDistGoal;
 import org.metagene.genestrip.gdist.store.GDistData;
+import org.metagene.genestrip.gdist.store.GDistLayout;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.rsimu.goals.RSimuCarriersGoal;
+import org.metagene.genestrip.rsimu.goals.RSimuSigmaGoal;
 import org.metagene.genestrip.rsimu.goals.RSimuExtractGoal;
 import org.metagene.genestrip.rsimu.goals.RSimuMatchResultGoal;
 import org.metagene.genestrip.rsimu.goals.RSimuPlanGoal;
@@ -94,14 +96,17 @@ public class RSimuMaker<P extends RSimuProject> extends GDistMaker<P> {
                 (ObjectGoal<TaxNodeSelection, P>) getGoal(GSGoalKey.TAXNODES),
                 (RefSeqFnaFilesDownloadGoal) getGoal(GSGoalKey.REFSEQFNA),
                 (ObjectGoal<Map<File, TaxTree.TaxIdNode>, P>) getGoal(GSGoalKey.ADD_FASTAS),
-                (ObjectGoal<AccessionMap, P>) getGoal(GSGoalKey.ACCMAP), loadDBGoal, setupGoal,
-                getGoal(GSGoalKey.TAXTREE));
+                (ObjectGoal<AccessionMap, P>) getGoal(GSGoalKey.ACCMAP), loadDBGoal,
+                (ObjectGoal<GDistLayout, P>) getGoal(GDistGoalKey.GD_LAYOUT),
+                (ObjectGoal<GDistData, P>) getGoal(GDistGoalKey.LOAD_GD), setupGoal, getGoal(GSGoalKey.TAXTREE));
         registerGoal(carriersGoal);
         RSimuMatchResultGoal<P> matchResGoal = new RSimuMatchResultGoal<>(project, RSimuGoalKey.RS_MATCHRES,
                 fastqMapGoal, loadDBGoal, getExecutionContext(project),
                 (ObjectGoal<GDistData, P>) getGoal(GDistGoalKey.LOAD_GD),
                 (ObjectGoal<ProbFilter, P>) getGoal(FTGoalKey.LOAD_KMER_INDEX), carriersGoal, planGoal, setupGoal);
         registerGoal(matchResGoal);
+        registerGoal(new RSimuSigmaGoal<>(project, RSimuGoalKey.RS_SIGMA, planGoal, loadDBGoal, samplesGoal,
+                carriersGoal, setupGoal));
         registerGoal(new GDistMatchGoal<>(project, RSimuGoalKey.RS_MATCH, fastqMapGoal, matchResGoal,
                 (StoreGDistGoal<P>) getGoal(GDistGoalKey.GD_DB), loadDBGoal, setupGoal));
     }

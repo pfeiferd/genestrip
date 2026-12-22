@@ -517,6 +517,25 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 		return (largeKmers != null ? BigArrays.get(largeValueIndexes, pos) : valueIndexes[(int) pos]) - Short.MIN_VALUE;
 	}
 
+	// The value index the k-mer at the position counts at under the lookup filter, -1 if turned down.
+	private int countedIndexAtPosition(long pos) {
+		int index = indexAtPosition(pos);
+		if (lookupFilter == null) {
+			return index;
+		}
+		return filteredValueIndex(largeKmers != null ? BigArrays.get(largeKmers, pos) : kmers[(int) pos], index);
+	}
+
+	@Override
+	public int filteredValueIndex(long kmer, int index) {
+		if (lookupFilter == null) {
+			return index;
+		}
+		V value = getValueForIndex(index);
+		V filtered = lookupFilter.accept(kmer, value);
+		return filtered == null ? -1 : filtered == value ? index : getIndexForValue(filtered);
+	}
+
 	/**
 	 * Turns the "visited" marking of lookups on or off. While it is on, every lookup that finds a
 	 * k-mer sets the bit of its storage position, so the distinct k-mers a run has matched can be
@@ -603,7 +622,10 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 		}
 		for (long i = 0; i < entries; i++) {
 			if ((visited != null && visited.get(i)) || (counters != null && counters.getCounter(i) != 0)) {
-				counts[indexAtPosition(i)]++;
+				int index = countedIndexAtPosition(i);
+				if (index >= 0) {
+					counts[index]++;
+				}
 			}
 		}
 	}
@@ -616,7 +638,10 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 		for (long i = 0; i < entries; i++) {
 			final int counter = counters.getCounter(i);
 			if (counter != 0) {
-				final int index = indexAtPosition(i);
+				final int index = countedIndexAtPosition(i);
+				if (index < 0) {
+					continue;
+				}
 				hit[index]++;
 				if (counter == 1) {
 					once[index]++;

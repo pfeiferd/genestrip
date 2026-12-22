@@ -140,7 +140,8 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 					throw new IllegalStateException("The store of the database cannot filter its lookups.");
 				}
 				MatchingResult res = matcher.runMatcher(fastqs, filteredFile, krakenOutStyleFile);
-				res.completeResults(database);
+				final Database db = database;
+				res.completeResults(database, taxid -> getDbKMers(db, key, taxid));
 				res.estimateSharedFractions(database, new SharedFractionEstimator(res.getK(),
 						doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)));
 				matchResults.put(key, res);
@@ -163,6 +164,20 @@ public class MatchResultGoal<P extends GSProject> extends ObjectGoal<Map<String,
 				}
 			}
 		}
+	}
+
+	/**
+	 * Returns the k-mers the database holds at a tax id, as the result of a key reports them. By default
+	 * those of the database; a subclass whose lookup filter matches as if the database held other k-mers
+	 * (see {@link #createLookupFilter}) gives those.
+	 *
+	 * @param database the database matched against
+	 * @param key      the key of the fastq files
+	 * @param taxid    the tax id
+	 * @return the k-mers stored at the tax id
+	 */
+	protected long getDbKMers(Database database, String key, String taxid) {
+		return database.getStats().getLong(taxid);
 	}
 
 	/**

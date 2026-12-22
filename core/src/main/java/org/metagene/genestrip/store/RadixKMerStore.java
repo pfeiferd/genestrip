@@ -613,7 +613,11 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 				final long entry = bucket[i];
 				final long counter = entry >>> COUNTER_SHIFT;
 				if (counter != 0) {
-					final int index = (int) ((entry >>> remainingBits) & valueIndexMask);
+					int index = (int) ((entry >>> remainingBits) & valueIndexMask);
+					if (lookupFilter != null
+							&& (index = filteredValueIndex(((entry & remainingMask) << radixBits) | r, index)) < 0) {
+						continue;
+					}
 					hit[index]++;
 					if (counter == 1) {
 						once[index]++;
@@ -671,7 +675,12 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 			for (int i = 0; i < fill; i++) {
 				final long entry = bucket[i];
 				if ((entry & visitedBits) != 0) {
-					counts[(int) ((entry >>> remainingBits) & valueIndexMask)]++;
+					int index = (int) ((entry >>> remainingBits) & valueIndexMask);
+					if (lookupFilter != null
+							&& (index = filteredValueIndex(((entry & remainingMask) << radixBits) | r, index)) < 0) {
+						continue;
+					}
+					counts[index]++;
 				}
 			}
 		}
@@ -813,6 +822,16 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 	public boolean setLookupFilter(LookupFilter<V> filter) {
 		lookupFilter = filter;
 		return true;
+	}
+
+	@Override
+	public int filteredValueIndex(long kmer, int index) {
+		if (lookupFilter == null) {
+			return index;
+		}
+		V value = indexMap[index];
+		V filtered = lookupFilter.accept(kmer, value);
+		return filtered == null ? -1 : filtered == value ? index : getIndexForValue(filtered);
 	}
 
 	@Override
