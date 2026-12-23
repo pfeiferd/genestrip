@@ -28,9 +28,8 @@ import org.metagene.genestrip.match.SharedFractionEstimator;
  * share {@code v} of an unknown member below its level, with a Beta prior of {@code tauV C / 2} hits on
  * either side, the weights, which maximise the likelihood with the assignments under a Dirichlet prior
  * from the spread {@code rho} (scale {@code tau}), and the error share {@code e}, with a prior centred
- * on what the mean error of the reads at the genome topics gives (strength {@code tau C}). A genome
- * carries its own node in full, so its weight is bounded in the maximisation by the depth the k-mers
- * not hit there allow.
+ * on what the mean error of the reads at the genome topics gives (strength {@code tau C}). What the row
+ * of an unknown member puts on its level is spread over the nodes of the level as the sample's hits are.
  */
 public class ChannelTopicFit {
     private static final double TINY = 1e-300;
@@ -347,7 +346,7 @@ public class ChannelTopicFit {
                 errRows[t] = model.getFieldRow(tGenome[t]);
             } else {
                 ChannelTopicModel.AncestorRows rows = ancRows.get(t - nG);
-                ChannelTopicModel.Row up = rows.getUp();
+                ChannelTopicModel.Row up = levelBlock(rows.getUp(), model.getLevel(tNode[t]), s.kmers);
                 ChannelTopicModel.Row down = rows.getDown();
                 int[] nodes = new int[up.size() + down.size()];
                 double[] ru = new double[nodes.length];
@@ -558,8 +557,7 @@ public class ChannelTopicFit {
             for (int t = nG; t < T; t++) {
                 v[t] = hasDL[t] ? (nL[t] + ps / 2) / Math.max(nL[t] + nU[t] + ps, TINY) : 0;
             }
-            th = weights(H, pen, carried, lam, r0, eTopic, eNode, dn, act, e, C, nG, T,
-                    genomeBounds(tNode, ownShare, n0, dn, e, C, nG));
+            th = weights(H, pen, carried, lam, r0, eTopic, eNode, dn, act, e, C, nG, T);
             // The error share, with its prior.
             double sw = 0;
             double se = 0;
@@ -595,6 +593,35 @@ public class ChannelTopicFit {
         }
         intervals(result, s.reads, eTopic, eNode, r0, errRows, e, tNode);
         return result;
+    }
+
+    // The level of an unknown member as one block: what its row puts on its level (the node and the nodes
+    // Genestrip-FT inserted below it) stays, but it is spread over the nodes of the level as the sample's
+    // hits are, not as the mean of the members. A level of one node, as in Genestrip, is left as it is.
+    private ChannelTopicModel.Row levelBlock(ChannelTopicModel.Row up, int[] level, double[] hits) {
+        if (level == null || level.length < 2) {
+            return up;
+        }
+        double mass = 0;
+        double sum = 0;
+        for (int x : level) {
+            mass += up.get(x);
+            sum += hits[x];
+        }
+        if (sum <= 0 || mass <= 0) {
+            return up;
+        }
+        it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap map = new it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap();
+        for (int q = 0; q < up.size(); q++) {
+            map.put(up.node(q), up.value(q));
+        }
+        for (int x : level) {
+            map.remove(x);
+            if (hits[x] > 0) {
+                map.put(x, mass * hits[x] / sum);
+            }
+        }
+        return new ChannelTopicModel.Row(map);
     }
 
     // The intervals of the weights by the Fisher information over the reads (Equations smoothyinfo and
@@ -785,19 +812,6 @@ public class ChannelTopicFit {
         return res;
     }
 
-    // A genome carries its node in full, so its depth cannot exceed what the k-mers not hit there allow,
-    // lambda_max = -ln(N0 / D): the bound this puts on its weight.
-    private double[] genomeBounds(int[] tNode, double[] ownShare, double[] n0, double[] dn, double e, double C,
-                                  int nG) {
-        double[] bound = new double[nG];
-        for (int t = 0; t < nG; t++) {
-            int x = tNode[t];
-            double lmax = -Math.log(Math.max(n0[x] / Math.max(dn[x], 1), 1e-12));
-            bound[t] = Math.min(1, lmax * dn[x] / ((1 - e) * C * Math.max(ownShare[t], TINY)));
-        }
-        return bound;
-    }
-
     // The E step at a node: assigns the hits and the carried k-mers of the classes to the components,
     // the topics with entries at the node and the errors.
     private void eStep(int i, int from, int to, int[] eTopic, double[] mu, double[] lam, double d, double mue,
@@ -887,11 +901,9 @@ public class ChannelTopicFit {
     // unknown member also its channel, b = theta a at every node, a = (1 - e) C psi / (lambda D), with
     // K of the D k-mers carried (binomial), the empty nodes included. A genome topic's cover does not
     // depend on its weight, since its depth grows with it. Maximised under sum theta = 1 with a Lagrange
-    // multiplier nu: per topic (H + sum K - pen) / theta - sum (D - K) a / (1 - theta a) = nu. A genome's
-    // weight is bounded by the depth its own node allows.
+    // multiplier nu: per topic (H + sum K - pen) / theta - sum (D - K) a / (1 - theta a) = nu.
     private double[] weights(double[] H, double[] pen, double[] carried, double[] lam, double[] r0, int[] eTopic,
-                             int[] eNode, double[] dn, boolean[] act, double e, double C, int nG, int T,
-                             double[] genomeBound) {
+                             int[] eNode, double[] dn, boolean[] act, double e, double C, int nG, int T) {
         double[] A = new double[T];
         double sumA = 0;
         for (int t = 0; t < T; t++) {
@@ -931,7 +943,7 @@ public class ChannelTopicFit {
         double[] th = null;
         for (int step = 0; step < 45; step++) {
             double nu = Math.sqrt(lo * hi);
-            th = thetaOf(nu, A, aa, a, dk, eTopic, lim, nG, T, genomeBound);
+            th = thetaOf(nu, A, aa, a, dk, eTopic, lim, nG, T);
             double sum = 0;
             for (double x : th) {
                 sum += x;
@@ -942,7 +954,7 @@ public class ChannelTopicFit {
                 hi = nu;
             }
         }
-        th = thetaOf(Math.sqrt(lo * hi), A, aa, a, dk, eTopic, lim, nG, T, genomeBound);
+        th = thetaOf(Math.sqrt(lo * hi), A, aa, a, dk, eTopic, lim, nG, T);
         double sum = 0;
         for (double x : th) {
             sum += x;
@@ -956,10 +968,10 @@ public class ChannelTopicFit {
     }
 
     private double[] thetaOf(double nu, double[] A, double[] aa, double[] a, double[] dk, int[] eTopic, double[] lim,
-                             int nG, int T, double[] genomeBound) {
+                             int nG, int T) {
         double[] th = new double[T];
         for (int t = 0; t < nG; t++) {
-            th[t] = Math.min(A[t] / nu, genomeBound[t]);
+            th[t] = Math.min(A[t] / nu, 1);
         }
         double[] lo = new double[T];
         double[] hi = lim.clone();
