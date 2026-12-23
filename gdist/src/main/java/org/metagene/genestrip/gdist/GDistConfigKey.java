@@ -55,6 +55,30 @@ public enum GDistConfigKey implements ConfigKey {
     GD_JACCARD_CSV_MIN("jaccardCSVMin", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0),
             GDistGoalKey.GD_JACCARD_CSV),
 
+    /** Whether gdmatch and gdftmatch write the fit of the topic model. */
+    @MDDescription("Whether `gdmatch` and `gdftmatch` write the fit of the topic model with binomial channels (`gdtopics`, `gdfttopics`) as the columns from `topic weight` to `topic error share` (see `gdmatch`); otherwise these stay empty. The fit needs the rows of the topic model (`gd.topicRows`), genome nodes (`genomeNodes`), the Jaccard field of `gdjaccard`, which in turn needs the *k*-mer index of Genestrip-FT, and `kmerHitCounterBits=2`.")
+    GD_TOPICS("topics", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
+
+    /** The scale of the priors on the weights of the topic model and on its error share. */
+    @MDDescription("The scale `tau` of the prior from the spread on the weights of the topic model: a topic loses `tau C (1 - rho)` of its hits, with `C` the hits of the sample and `rho` the spread of its genome, or for an unknown member the spread below it. It is also the strength, as `tau C` hits, of the prior on the error share, which is centred on what `kmers mean error` gives at the genome topics.")
+    GD_TOPIC_TAU("topicTau", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.004), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** The scale of the prior on the share of an unknown member below its level. */
+    @MDDescription("The scale `tauV` of the prior on the share `share below` of an unknown member's hits that lie below its level: a Beta prior with `tauV C / 2` hits on either side.")
+    GD_TOPIC_TAU_V("topicTauV", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.02), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** The share of a genome's k-mers changed in one base that the database stores. */
+    @MDDescription("The share `sigma` of the *k*-mers of a genome changed in one base that the database stores, for the centre of the prior on the error share of the topic model. rsimu measures it per genome with `rssigma`.")
+    GD_TOPIC_SIGMA("topicSigma", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.015), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** The confidence level of the intervals of the topic model. */
+    @MDDescription("The confidence level of the intervals of the topic model, from `topic weight low` to `topic weight high` and from `topic abundance low` to `topic abundance high`. The interval of a weight comes from the Fisher information with the reads that have a *k*-mer counted as the draws, that of an abundance from it by the delta method. A topic of weight zero has none.")
+    GD_TOPIC_CONFIDENCE("topicConfidence", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.95, true), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** The number of EM iterations of the topic model. */
+    @MDDescription("The number of EM iterations of the fit of the topic model.")
+    GD_TOPIC_ITERATIONS("topicIterations", new ConfigParamInfo.IntConfigParamInfo(1, 100000, 400), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
     /** The number of primer pairs the goal primer writes per tax id. */
     @MDDescription("The number of primer pairs the goal `primer` writes per tax id: the best rated ones whose amplicons do not overlap.")
     PRIMER_COUNT(null, "primerCount", new ConfigParamInfo.IntConfigParamInfo(1, Integer.MAX_VALUE, 10), GDistGoalKey.PRIMER),

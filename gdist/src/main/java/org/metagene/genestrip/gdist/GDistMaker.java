@@ -24,6 +24,7 @@ import org.metagene.genestrip.gdist.goals.GDistJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistLayoutGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
+import org.metagene.genestrip.gdist.goals.GDistChannelTopicsGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchResultGoal;
 import org.metagene.genestrip.gdist.goals.LoadGDistGoal;
 import org.metagene.genestrip.gdist.goals.PrimerGoal;
@@ -99,15 +100,17 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 accessionMapGoal, loadDBGoal, layoutGoal, assemblyMetaGoal, dbFile, null, taxTreeGoal);
         registerGoal(computeGoal);
 
-        StoreGDistGoal<P> gdDBGoal = createDBAndMatchGoals(GDistGoalKey.GD_DB, GDistGoalKey.LOAD_GD,
-                GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, dbFileGoal,
-                computeGoal);
+        StoreGDistGoal<P> gdDBGoal = new StoreGDistGoal<>(project, GDistGoalKey.GD_DB, dbFileGoal, computeGoal);
+        registerGoal(gdDBGoal);
 
         // The Jaccard field of the genomes, on the database of Genestrip: from its rows and what the
-        // k-mer index of FT counted on it.
+        // k-mer index of FT counted on it. The topic model of either database takes it, as their genomes
+        // are the same.
         GDistJaccardGoal<P> jaccardGoal = new GDistJaccardGoal<>(project, GDistGoalKey.GD_JACCARD, gdDBGoal, loadDBGoal,
                 (ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P>) getGoal(FTGoalKey.INTERSECT_COUNT));
         registerGoal(jaccardGoal);
+        createMatchGoals(gdDBGoal, GDistGoalKey.LOAD_GD, GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES,
+                GDistGoalKey.GD_TOPICS, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, jaccardGoal);
         registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
                 loadDBGoal, getGoal(FTGoalKey.FTSETUP)));
@@ -122,9 +125,11 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 accessionMapGoal, loadFTDBGoal, layoutGoal, assemblyMetaGoal, gdDBGoal.getFile(), computeGoal,
                 taxTreeGoal);
         registerGoal(ftComputeGoal);
-        createDBAndMatchGoals(GDistGoalKey.GDFT_DB, GDistGoalKey.LOAD_GDFT, GDistGoalKey.GDFT_MATCHMAP, GDistGoalKey.GDFT_MATCHRES,
-                GDistGoalKey.GDFT_MATCH, GDistGoalKey.GDFT_DBINFO, loadFTDBGoal, (FileGoal<P>) getGoal(FTGoalKey.FTDB),
-                ftComputeGoal);
+        StoreGDistGoal<P> gdftDBGoal = new StoreGDistGoal<>(project, GDistGoalKey.GDFT_DB,
+                (FileGoal<P>) getGoal(FTGoalKey.FTDB), ftComputeGoal);
+        registerGoal(gdftDBGoal);
+        createMatchGoals(gdftDBGoal, GDistGoalKey.LOAD_GDFT, GDistGoalKey.GDFT_MATCHMAP, GDistGoalKey.GDFT_MATCHRES,
+                GDistGoalKey.GDFT_TOPICS, GDistGoalKey.GDFT_MATCH, GDistGoalKey.GDFT_DBINFO, loadFTDBGoal, jaccardGoal);
 
         // PCR primer pairs from the genomes and the database of Genestrip, written as db2fastq writes k-mers.
         PrimerPairsGoal<P> primerPairsGoal = new PrimerPairsGoal<>(project, GDistGoalKey.PRIMER_PAIRS,
@@ -136,17 +141,14 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 getGoal(GSGoalKey.SETUP)));
     }
 
-    // The goals that add what the pass computed to a database file, load the positions from it and match with them.
-    private StoreGDistGoal<P> createDBAndMatchGoals(GDistGoalKey dbKey, GDistGoalKey loadKey, GDistGoalKey mapKey,
-                                                    GDistGoalKey matchResKey, GDistGoalKey matchKey,
-                                                    GDistGoalKey dbInfoKey,
-                                                    ObjectGoal<Database, P> loadDBGoal, FileGoal<P> dbFileGoal,
-                                                    ObjectGoal<GDistData, P> computeGoal) {
+    // The goals that load the positions from a database file of gdist, match with them and fit the topic
+    // model to the match results.
+    private void createMatchGoals(StoreGDistGoal<P> storeGoal, GDistGoalKey loadKey, GDistGoalKey mapKey,
+                                  GDistGoalKey matchResKey, GDistGoalKey topicsKey, GDistGoalKey matchKey,
+                                  GDistGoalKey dbInfoKey, ObjectGoal<Database, P> loadDBGoal,
+                                  GDistJaccardGoal<P> jaccardGoal) {
         P project = getProject();
         Goal<P> setupGoal = getGoal(FTGoalKey.FTSETUP);
-
-        StoreGDistGoal<P> storeGoal = new StoreGDistGoal<>(project, dbKey, dbFileGoal, computeGoal);
-        registerGoal(storeGoal);
 
         LoadGDistGoal<P> loadGoal = new LoadGDistGoal<>(project, loadKey, storeGoal);
         registerGoal(loadGoal);
@@ -162,9 +164,14 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 loadDBGoal, getExecutionContext(project), loadGoal, setupGoal, createMissingMatchesDownloadsGoal(matchMapGoal));
         registerGoal(matchResGoal);
 
+        GDistChannelTopicsGoal<P> topicsGoal = new GDistChannelTopicsGoal<>(project, topicsKey,
+                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal, jaccardGoal, setupGoal);
+        registerGoal(topicsGoal);
+
+        // The match goal writes the fits as well where the topic model is on.
         GDistMatchGoal<P> matchGoal = new GDistMatchGoal<>(project, matchKey, fastqMapTransfGoal,
-                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal, setupGoal);
+                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal,
+                project.booleanConfigValue(GDistConfigKey.GD_TOPICS) ? topicsGoal : null, setupGoal);
         registerGoal(matchGoal);
-        return storeGoal;
     }
 }

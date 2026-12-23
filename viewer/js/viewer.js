@@ -15,7 +15,10 @@ GSV.viewer = (function() {
 		"stored kmers", "requested", "distance", "distance portion",
 		// gdmatch
 		"genome distribution", "genome shared fraction", "genome evo distance", "genome evo distance low",
-		"genome evo distance high"];
+		"genome evo distance high",
+		// gdmatch with the topic model (gd.topics)
+		"topic weight", "topic weight low", "topic weight high", "topic abundance", "topic abundance low",
+		"topic abundance high", "topic error share"];
 	var INDENT = 16;
 
 	var state = {

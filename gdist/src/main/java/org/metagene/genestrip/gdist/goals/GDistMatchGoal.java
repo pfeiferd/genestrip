@@ -17,6 +17,7 @@ import org.metagene.genestrip.gdist.match.GDistCountsPerTaxid;
 import org.metagene.genestrip.gdist.match.GDistReporter;
 import org.metagene.genestrip.gdist.match.NodeSplit;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
+import org.metagene.genestrip.gdist.topic.ChannelTopicFit;
 import org.metagene.genestrip.goals.MatchGoal;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.Goal;
@@ -42,7 +43,8 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
     private final ObjectGoal<Map<String, MatchingResult>, P> matchResGoal;
     private final StoreGDistGoal<P> storeGoal;
     private final ObjectGoal<Database, P> dbGoal;
-    private final GDistReporter reporter;
+    private final ObjectGoal<Map<String, ChannelTopicFit.Result>, P> topicsGoal;
+    private Map<String, Double> genomeKMers;
     private boolean genomeKMersSet;
 
     /**
@@ -60,12 +62,32 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
     public GDistMatchGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                           ObjectGoal<Map<String, MatchingResult>, P> matchResGoal, StoreGDistGoal<P> storeGoal,
                           ObjectGoal<Database, P> dbGoal, Goal<P>... deps) {
-        super(project, key, fastqMapGoal, matchResGoal, Goal.append(deps, storeGoal, dbGoal));
+        this(project, key, fastqMapGoal, matchResGoal, storeGoal, dbGoal, null, deps);
+    }
+
+    /**
+     * Creates the goal; with a goal of the topic model it writes the fit of every key too.
+     *
+     * @param project      the project
+     * @param key          the key of the goal
+     * @param fastqMapGoal the goal of the fastq map
+     * @param matchResGoal the goal of the match results
+     * @param storeGoal    the goal of the database file with the rows of the topic model
+     * @param dbGoal       the goal loading the database, for its tax tree
+     * @param topicsGoal   the goal of the fits of the topic model, or {@code null} for none
+     * @param deps         further goals this goal depends on
+     */
+    @SafeVarargs
+    public GDistMatchGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
+                          ObjectGoal<Map<String, MatchingResult>, P> matchResGoal, StoreGDistGoal<P> storeGoal,
+                          ObjectGoal<Database, P> dbGoal, ObjectGoal<Map<String, ChannelTopicFit.Result>, P> topicsGoal,
+                          Goal<P>... deps) {
+        super(project, key, fastqMapGoal, matchResGoal, topicsGoal == null ? Goal.append(deps, storeGoal, dbGoal)
+                : Goal.append(deps, storeGoal, dbGoal, topicsGoal));
+        this.topicsGoal = topicsGoal;
         this.matchResGoal = matchResGoal;
         this.storeGoal = storeGoal;
         this.dbGoal = dbGoal;
-        reporter = new GDistReporter(project.intConfigValue(GDistConfigKey.GD_RHO_PARTS),
-                new NodeSplit(project.doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)));
     }
 
     /**
@@ -120,9 +142,14 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
     @Override
     protected ResultReporter getReporter(String key) {
         if (!genomeKMersSet) {
-            reporter.setGenomeKMers(computeGenomeKMers());
+            genomeKMers = computeGenomeKMers();
             genomeKMersSet = true;
         }
+        // A reporter per key: it carries the fit of the topic model to that key's result.
+        GDistReporter reporter = new GDistReporter(intConfigValue(GDistConfigKey.GD_RHO_PARTS),
+                new NodeSplit(doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)),
+                topicsGoal == null ? null : topicsGoal.get().get(key));
+        reporter.setGenomeKMers(genomeKMers);
         if (getLogger().isInfoEnabled()) {
             long inParts = 0;
             long withoutPosition = 0;

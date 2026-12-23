@@ -422,20 +422,29 @@ public class GDistEndToEndTest {
         int ratio = head.indexOf("genome distribution entropy ratio");
         int pValue = head.indexOf("genome distribution p-value");
         int rho = head.indexOf("genome distribution rho");
-        assertEquals(head.size() - 14, column);
-        assertEquals(head.size() - 13, ratio);
-        assertEquals(head.size() - 12, pValue);
-        assertEquals(head.size() - 11, rho);
-        assertEquals(head.size() - 10, head.indexOf("species genome"));
-        // The columns of the split of a node's hits come last.
-        assertEquals(head.size() - 9, head.indexOf("kmer depth"));
-        assertEquals(head.size() - 8, head.indexOf("genome share"));
-        assertEquals(head.size() - 7, head.indexOf("genome shared fraction"));
-        assertEquals(head.size() - 6, head.indexOf("genome shared fraction low"));
-        assertEquals(head.size() - 5, head.indexOf("genome shared fraction high"));
-        assertEquals(head.size() - 4, head.indexOf("genome evo distance"));
-        assertEquals(head.size() - 3, head.indexOf("genome evo distance low"));
-        assertEquals(head.size() - 2, head.indexOf("genome evo distance high"));
+        assertEquals(head.size() - 23, column);
+        assertEquals(head.size() - 22, ratio);
+        assertEquals(head.size() - 21, pValue);
+        assertEquals(head.size() - 20, rho);
+        assertEquals(head.size() - 19, head.indexOf("species genome"));
+        // The columns of the split of a node's hits follow, then those of the topic model, empty here.
+        assertEquals(head.size() - 18, head.indexOf("kmer depth"));
+        assertEquals(head.size() - 17, head.indexOf("genome share"));
+        assertEquals(head.size() - 16, head.indexOf("genome shared fraction"));
+        assertEquals(head.size() - 15, head.indexOf("genome shared fraction low"));
+        assertEquals(head.size() - 14, head.indexOf("genome shared fraction high"));
+        assertEquals(head.size() - 13, head.indexOf("genome evo distance"));
+        assertEquals(head.size() - 12, head.indexOf("genome evo distance low"));
+        assertEquals(head.size() - 11, head.indexOf("genome evo distance high"));
+        assertEquals(head.size() - 10, head.indexOf("topic weight"));
+        assertEquals(head.size() - 9, head.indexOf("topic weight low"));
+        assertEquals(head.size() - 8, head.indexOf("topic weight high"));
+        assertEquals(head.size() - 7, head.indexOf("topic depth"));
+        assertEquals(head.size() - 6, head.indexOf("topic share below"));
+        assertEquals(head.size() - 5, head.indexOf("topic abundance"));
+        assertEquals(head.size() - 4, head.indexOf("topic abundance low"));
+        assertEquals(head.size() - 3, head.indexOf("topic abundance high"));
+        assertEquals(head.size() - 2, head.indexOf("topic error share"));
         // Every row has as many fields as the header. The rows of the topic model are on by default, so
         // nodes with hits have a genome share, which is a share.
         int share = head.indexOf("genome share");

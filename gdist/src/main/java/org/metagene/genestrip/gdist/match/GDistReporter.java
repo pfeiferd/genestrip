@@ -11,6 +11,7 @@
 package org.metagene.genestrip.gdist.match;
 
 import org.metagene.genestrip.gdist.store.GDistPositions;
+import org.metagene.genestrip.gdist.topic.ChannelTopicFit;
 import org.metagene.genestrip.match.CountsPerTaxid;
 import org.metagene.genestrip.match.MatchingResult;
 import org.metagene.genestrip.match.ResultReporter;
@@ -19,6 +20,7 @@ import org.metagene.genestrip.tax.SmallTaxTree;
 import java.io.PrintStream;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -66,6 +68,22 @@ public class GDistReporter extends ResultReporter {
     public static final String SHARED_FRACTION_HIGH_COLUMN = SHARED_FRACTION_COLUMN + " high";
     /** The name of the column holding the evolutionary distance from the genomes of the tax id. */
     public static final String EVO_DISTANCE_COLUMN = "genome evo distance";
+    /** The column of the weight of the topics at a node. */
+    public static final String TOPIC_WEIGHT_COLUMN = "topic weight";
+    /** The columns of the interval of the weight. */
+    public static final String TOPIC_WEIGHT_LOW_COLUMN = TOPIC_WEIGHT_COLUMN + " low";
+    public static final String TOPIC_WEIGHT_HIGH_COLUMN = TOPIC_WEIGHT_COLUMN + " high";
+    /** The column of the abundance of the topics at a node, their share of the organisms. */
+    public static final String TOPIC_ABUNDANCE_COLUMN = "topic abundance";
+    /** The columns of the interval of the abundance. */
+    public static final String TOPIC_ABUNDANCE_LOW_COLUMN = TOPIC_ABUNDANCE_COLUMN + " low";
+    public static final String TOPIC_ABUNDANCE_HIGH_COLUMN = TOPIC_ABUNDANCE_COLUMN + " high";
+    /** The column of the depth of the topics at a node. */
+    public static final String TOPIC_DEPTH_COLUMN = "topic depth";
+    /** The column of the share of an unknown member's hits below its level. */
+    public static final String TOPIC_SHARE_BELOW_COLUMN = "topic share below";
+    /** The column of the error share of the sample, in the row of the root. */
+    public static final String TOPIC_ERROR_SHARE_COLUMN = "topic error share";
 
     private static final DecimalFormat DF = new DecimalFormat("0.########", new DecimalFormatSymbols(Locale.US));
 
@@ -75,6 +93,12 @@ public class GDistReporter extends ResultReporter {
     private Map<String, Double> genomeKMers;
     // The k of the result at hand.
     private int k;
+    // The fit of the topic model to the result printed: per tax id the weight, the weighted depth, the
+    // share below, the abundance, the bounds of weight and abundance and the number of topics; null
+    // without a fit.
+    private final Map<String, double[]> topics;
+    private final double errorShare;
+    private final String rootTaxId;
 
     /**
      * Creates the reporter.
@@ -84,8 +108,42 @@ public class GDistReporter extends ResultReporter {
      * @param nodeSplit  the split of the hits of a node, for the columns from {@value #LAMBDA_COLUMN} on
      */
     public GDistReporter(int rhoParts, NodeSplit nodeSplit) {
+        this(rhoParts, nodeSplit, null);
+    }
+
+    /**
+     * Creates the reporter for one result with the fit of the topic model to it, which fills the columns
+     * from {@value #TOPIC_WEIGHT_COLUMN} on.
+     *
+     * @param rhoParts  the number of coarse parts {@code rho} is computed on; more than a histogram has
+     *                  are taken as its number of parts
+     * @param nodeSplit the split of the hits of a node, for the columns from {@value #LAMBDA_COLUMN} on
+     * @param fit       the fit, or {@code null} to leave the columns of the topic model empty
+     */
+    public GDistReporter(int rhoParts, NodeSplit nodeSplit, ChannelTopicFit.Result fit) {
         this.rhoParts = rhoParts;
         this.nodeSplit = nodeSplit;
+        if (fit == null) {
+            topics = null;
+            errorShare = Double.NaN;
+            rootTaxId = null;
+        } else {
+            topics = new HashMap<>();
+            for (int t = 0; t < fit.getTopics(); t++) {
+                double[] v = topics.computeIfAbsent(fit.getTaxId(t), x -> new double[9]);
+                v[0] += fit.getWeight(t);
+                v[1] += fit.getWeight(t) * fit.getDepth(t);
+                v[2] = fit.getShareBelow(t);
+                v[3] += fit.getAbundance(t);
+                v[4] = fit.getWeightLow(t);
+                v[5] = fit.getWeightHigh(t);
+                v[6] = fit.getAbundanceLow(t);
+                v[7] = fit.getAbundanceHigh(t);
+                v[8]++;
+            }
+            errorShare = fit.getErrorShare();
+            rootTaxId = fit.getRootTaxId();
+        }
     }
 
     /**
@@ -157,7 +215,10 @@ public class GDistReporter extends ResultReporter {
         out.print(';');
         for (String column : new String[] { LAMBDA_COLUMN, GENOME_SHARE_COLUMN, SHARED_FRACTION_COLUMN,
                 SHARED_FRACTION_LOW_COLUMN, SHARED_FRACTION_HIGH_COLUMN, EVO_DISTANCE_COLUMN,
-                EVO_DISTANCE_COLUMN + " low", EVO_DISTANCE_COLUMN + " high" }) {
+                EVO_DISTANCE_COLUMN + " low", EVO_DISTANCE_COLUMN + " high", TOPIC_WEIGHT_COLUMN,
+                TOPIC_WEIGHT_LOW_COLUMN, TOPIC_WEIGHT_HIGH_COLUMN, TOPIC_DEPTH_COLUMN, TOPIC_SHARE_BELOW_COLUMN,
+                TOPIC_ABUNDANCE_COLUMN, TOPIC_ABUNDANCE_LOW_COLUMN, TOPIC_ABUNDANCE_HIGH_COLUMN,
+                TOPIC_ERROR_SHARE_COLUMN }) {
             out.print(column);
             out.print(';');
         }
@@ -222,6 +283,35 @@ public class GDistReporter extends ResultReporter {
             printDouble(evoDistance(part.getCoverLow()), out);
             out.print(';');
         }
+        double[] topic = topics == null ? null : topics.get(counts.getTaxid());
+        if (topic != null) {
+            // Several topics at one node, genomes sitting there together, have no joint interval.
+            boolean one = topic[8] == 1;
+            printDouble(topic[0], out);
+            out.print(';');
+            printDouble(one ? topic[4] : Double.NaN, out);
+            out.print(';');
+            printDouble(one ? topic[5] : Double.NaN, out);
+            out.print(';');
+            if (topic[0] > 0) {
+                printDouble(topic[1] / topic[0], out);
+            }
+            out.print(';');
+            printDouble(topic[2], out);
+            out.print(';');
+            printDouble(topic[3], out);
+            out.print(';');
+            printDouble(one ? topic[6] : Double.NaN, out);
+            out.print(';');
+            printDouble(one ? topic[7] : Double.NaN, out);
+            out.print(';');
+        } else {
+            out.print(";;;;;;;;");
+        }
+        if (topics != null && counts.getTaxid() != null && counts.getTaxid().equals(rootTaxId)) {
+            printDouble(errorShare, out);
+        }
+        out.print(';');
     }
 
     /**
