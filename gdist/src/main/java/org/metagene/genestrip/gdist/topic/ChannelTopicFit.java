@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.math3.distribution.ChiSquaredDistribution;
 import org.metagene.genestrip.match.SharedFractionEstimator;
 
 /**
@@ -75,6 +76,7 @@ public class ChannelTopicFit {
         final double[] dbKMers;
         final double[] rho;
         final double[] meanError;
+        final double[] runLength;
         double reads;
 
         /**
@@ -96,6 +98,8 @@ public class ChannelTopicFit {
             }
             Arrays.fill(rho, Double.NaN);
             Arrays.fill(meanError, Double.NaN);
+            runLength = new double[n];
+            Arrays.fill(runLength, 1);
         }
 
         /**
@@ -131,6 +135,42 @@ public class ChannelTopicFit {
         public void setReads(double reads) {
             this.reads = reads;
         }
+
+        /**
+         * Sets the contigs of a node, the runs of its k-mers within reads: their number, mean length and
+         * standard deviation of the length, in k-mers. They give the run length {@code b = sum l^2 / sum l}
+         * of the node, the mean length of the run a hit k-mer lies in.
+         *
+         * @param node     the node
+         * @param contigs  the number of contigs
+         * @param mean     their mean length
+         * @param stdDev   the standard deviation of their length
+         */
+        public void setContigs(int node, double contigs, double mean, double stdDev) {
+            if (contigs > 0 && mean > 0 && !Double.isNaN(stdDev)) {
+                runLength[node] = Math.max(1, (stdDev * stdDev + mean * mean) / mean);
+            }
+        }
+
+        /**
+         * Returns the run length of a node, 1 if its contigs are not known.
+         *
+         * @param node the node
+         * @return the run length
+         */
+        public double getRunLength(int node) {
+            return runLength[node];
+        }
+
+        /**
+         * Returns the hits at a node.
+         *
+         * @param node the node
+         * @return the hits
+         */
+        public double getKMers(int node) {
+            return kmers[node];
+        }
     }
 
     /**
@@ -151,6 +191,7 @@ public class ChannelTopicFit {
         private double[] abundance;
         private double[] abundanceLow;
         private double[] abundanceHigh;
+        private double[] fitPValue;
 
         Result(String[] taxIds, String rootTaxId, int[] node, int[] genome, double[] weight, double[] depth,
                double[] shareBelow, double errorShare, double hits) {
@@ -179,6 +220,30 @@ public class ChannelTopicFit {
             return rootTaxId;
         }
 
+        // The topics per tax id of their node, made when first asked for.
+        private Map<String, int[]> byTaxId;
+
+        /**
+         * Returns the topics at the node with a tax id: one unknown member, or the genomes sitting there.
+         *
+         * @param taxId the tax id
+         * @return the topics, empty if there are none
+         */
+        public synchronized int[] getTopicsAt(String taxId) {
+            if (byTaxId == null) {
+                Map<String, List<Integer>> lists = new java.util.HashMap<>();
+                for (int t = 0; t < taxIds.length; t++) {
+                    lists.computeIfAbsent(taxIds[t], x -> new ArrayList<>()).add(t);
+                }
+                byTaxId = new java.util.HashMap<>();
+                for (Map.Entry<String, List<Integer>> e : lists.entrySet()) {
+                    byTaxId.put(e.getKey(), e.getValue().stream().mapToInt(Integer::intValue).toArray());
+                }
+            }
+            int[] res = taxId == null ? null : byTaxId.get(taxId);
+            return res == null ? new int[0] : res;
+        }
+
         /** @return the node of a topic: the genome node of a genome, the node of an unknown member */
         public int getNode(int t) {
             return node[t];
@@ -204,6 +269,17 @@ public class ChannelTopicFit {
 
         public double getErrorShare() {
             return errorShare;
+        }
+
+        /**
+         * Returns the p-value of the fit test of a genome topic: whether the hits the fit gives the genome
+         * lie along its path as its row says.
+         *
+         * @param t the topic
+         * @return the p-value, {@code NaN} for an unknown member or a topic of weight zero
+         */
+        public double getFitPValue(int t) {
+            return fitPValue[t];
         }
 
         /** @return the lower bound of the interval of a weight, {@code NaN} without one */
@@ -429,6 +505,10 @@ public class ChannelTopicFit {
                 pen[t] = tau * C * (1 - rhoG[t]);
             }
         }
+        double[] cw = new double[n];
+        for (int i = 0; i < n; i++) {
+            cw[i] = classWeight(i, s);
+        }
         double[] w = new double[n];
         double[] rn = new double[n];
         double[] r0 = new double[E];
@@ -557,7 +637,7 @@ public class ChannelTopicFit {
             for (int t = nG; t < T; t++) {
                 v[t] = hasDL[t] ? (nL[t] + ps / 2) / Math.max(nL[t] + nU[t] + ps, TINY) : 0;
             }
-            th = weights(H, pen, carried, lam, r0, eTopic, eNode, dn, act, e, C, nG, T);
+            th = weights(H, pen, carried, lam, r0, eTopic, eNode, dn, act, e, C, nG, T, cw);
             // The error share, with its prior.
             double sw = 0;
             double se = 0;
@@ -591,8 +671,83 @@ public class ChannelTopicFit {
             int t = eTopic[q];
             r0[q] = (1 - v[t]) * eRu[q] + v[t] * eDl[q];
         }
-        intervals(result, s.reads, eTopic, eNode, r0, errRows, e, tNode);
+        intervals(result, s, eTopic, eNode, r0, errRows, e, tNode);
+        fitTests(result, s, eTopic, eRu, hits, nG);
         return result;
+    }
+
+    // The fit test of every genome topic (Equation smoothyfit of the paper): the hits the last E step gave
+    // the genome at the nodes of its path against its row, by the G statistic with as many degrees of
+    // freedom as its path has nodes with k-mers, less one. The k-mers of a read enter together, so the
+    // draws are the reads of the genome, R theta, not its hits: G is divided by the hits per read.
+    private void fitTests(Result result, Sample s, int[] eTopic, double[] eRu, double[] hits, int nG) {
+        int T = result.getTopics();
+        result.fitPValue = new double[T];
+        Arrays.fill(result.fitPValue, Double.NaN);
+        double[] n = new double[nG];
+        int[] cells = new int[nG];
+        for (int q = 0; q < eTopic.length; q++) {
+            int t = eTopic[q];
+            if (t < nG && eRu[q] > 0) {
+                n[t] += hits[q];
+                cells[t]++;
+            }
+        }
+        double[] g = new double[nG];
+        for (int q = 0; q < eTopic.length; q++) {
+            int t = eTopic[q];
+            if (t < nG && eRu[q] > 0 && hits[q] > 0 && n[t] > 0) {
+                g[t] += 2 * hits[q] * Math.log(hits[q] / (n[t] * eRu[q]));
+            }
+        }
+        for (int t = 0; t < nG; t++) {
+            double reads = s.reads * result.weight[t];
+            if (result.weight[t] <= 0 || n[t] <= 0 || cells[t] < 2 || reads <= 0) {
+                continue;
+            }
+            double perRead = Math.max(1, n[t] / reads);
+            double stat = Math.max(0, g[t] / perRead);
+            result.fitPValue[t] = 1 - new ChiSquaredDistribution(null, cells[t] - 1).cumulativeProbability(stat);
+        }
+    }
+
+    /**
+     * Returns the independent draws at a node for the interval of the weights. Here the reads, of which
+     * the fit expects the share {@code q} at the node: {@code R q}, as in Equation smoothyinfo of the
+     * paper.
+     *
+     * @param node the node
+     * @param q    the share of the counts the fit expects at the node
+     * @param s    the sample
+     * @param allQ the shares of all nodes
+     * @return the draws
+     */
+    protected double draws(int node, double q, Sample s, double[] allQ) {
+        return s.reads * q;
+    }
+
+    /**
+     * Returns the independent draws of the whole sample, for the constraint that the weights sum to one.
+     * Here the reads.
+     *
+     * @param q the share of the counts the fit expects per node
+     * @param s the sample
+     * @return the draws
+     */
+    protected double totalDraws(double[] q, Sample s) {
+        return s.reads;
+    }
+
+    /**
+     * Returns the weight of a node's carried and not carried k-mers in the weights of the unknown
+     * members. Here one: every k-mer counts.
+     *
+     * @param node the node
+     * @param s    the sample
+     * @return the weight
+     */
+    protected double classWeight(int node, Sample s) {
+        return 1;
     }
 
     // The level of an unknown member as one block: what its row puts on its level (the node and the nodes
@@ -626,7 +781,7 @@ public class ChannelTopicFit {
 
     // The intervals of the weights by the Fisher information over the reads (Equations smoothyinfo and
     // smoothyci of the paper), and the abundances theta / E with intervals by the delta method.
-    private void intervals(Result result, double reads, int[] eTopic, int[] eNode, double[] r0,
+    private void intervals(Result result, Sample s, int[] eTopic, int[] eNode, double[] r0,
                            ChannelTopicModel.Row[] errRows, double e, int[] tNode) {
         int T = result.getTopics();
         double[] th = result.weight;
@@ -660,7 +815,7 @@ public class ChannelTopicFit {
                 keep[t] = K++;
             }
         }
-        if (K == 0 || reads <= 0) {
+        if (K == 0 || s.reads <= 0) {
             return;
         }
         int n = model.getNodeCount();
@@ -707,20 +862,22 @@ public class ChannelTopicFit {
             if (qx <= 0) {
                 continue;
             }
+            double dx = draws(en.getKey(), qx, s, qn);
             List<double[]> list = en.getValue();
             for (double[] a : list) {
                 for (double[] b : list) {
-                    info[(int) a[0]][(int) b[0]] += reads * a[1] * b[1] / qx;
+                    info[(int) a[0]][(int) b[0]] += dx * a[1] * b[1] / (qx * qx);
                 }
             }
         }
+        double total = totalDraws(qn, s);
         double[][] inv = invert(info);
         if (inv == null) {
             return;
         }
         for (int j = 0; j < K; j++) {
             int t = keptTopic[j];
-            double var = inv[j][j] - th[t] * th[t] / reads;
+            double var = inv[j][j] - th[t] * th[t] / total;
             if (var >= 0) {
                 double sd = Math.sqrt(var);
                 result.weightLow[t] = Math.max(0, th[t] - z * sd);
@@ -903,7 +1060,8 @@ public class ChannelTopicFit {
     // depend on its weight, since its depth grows with it. Maximised under sum theta = 1 with a Lagrange
     // multiplier nu: per topic (H + sum K - pen) / theta - sum (D - K) a / (1 - theta a) = nu.
     private double[] weights(double[] H, double[] pen, double[] carried, double[] lam, double[] r0, int[] eTopic,
-                             int[] eNode, double[] dn, boolean[] act, double e, double C, int nG, int T) {
+                             int[] eNode, double[] dn, boolean[] act, double e, double C, int nG, int T,
+                             double[] cw) {
         double[] A = new double[T];
         double sumA = 0;
         for (int t = 0; t < T; t++) {
@@ -925,8 +1083,8 @@ public class ChannelTopicFit {
                 continue;
             }
             a[q] = (1 - e) * C * r0[q] / (lam[t] * dn[x]);
-            ka[t] += carried[q];
-            dk[q] = Math.max(dn[x] - carried[q], 0);
+            ka[t] += cw[x] * carried[q];
+            dk[q] = cw[x] * Math.max(dn[x] - carried[q], 0);
             if (dk[q] > 1e-9) {
                 lim[t] = Math.min(lim[t], 1 / a[q]);
             }

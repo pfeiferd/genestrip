@@ -139,7 +139,7 @@ public class JaccardComputer {
     }
 
     // The k-mers two genomes share: at their meeting node from the index where it has counts, at the
-    // nodes above it estimated.
+    // nodes above it estimated, among the k-mers the child subtree holding both carries there.
     private double sharedKMers(Genome g, Genome h, Map<SmallTaxIdNode, int[]> below, Map<SmallTaxIdNode, int[]> at,
                                byte[] kind) {
         // The paths end at the root: aligned from their ends, they agree up to the meeting node.
@@ -176,7 +176,7 @@ public class JaccardComputer {
             kind[0] = GDistJaccard.ESTIMATED;
         }
         for (dg++, dh++; dg < g.path.length; dg++, dh++) {
-            shared += estimated(g.path[dg], g.kmers[dg], h.kmers[dh]);
+            shared += estimatedIn(g.path[dg], g.path[dg - 1], g.kmers[dg], h.kmers[dh]);
         }
         return shared;
     }
@@ -211,6 +211,30 @@ public class JaccardComputer {
             return 0;
         }
         return Math.min((double) kmersG * kmersH / held, Math.min(kmersG, kmersH));
+    }
+
+    /**
+     * Returns the k-mers at a node above their meeting node that two genomes are estimated to share,
+     * taking the two as independent among the k-mers the child subtree holding both carries at the node,
+     * where the index has counts for it, and otherwise among all the database holds there. Two close
+     * genomes carry much the same of the k-mers at a node above them, which a close third genome put
+     * there; among all the node holds, many of them from other subtrees, they would seem to share few.
+     *
+     * @param node   the node
+     * @param child  the child of the node whose subtree holds both genomes
+     * @param kmersG the k-mers of the one genome at the node
+     * @param kmersH the k-mers of the other genome at the node
+     * @return the estimate, at most the smaller of the two
+     */
+    protected double estimatedIn(SmallTaxIdNode node, SmallTaxIdNode child, long kmersG, long kmersH) {
+        if (!hasCounts(node)) {
+            return estimated(node, kmersG, kmersH);
+        }
+        double carried = carried(node, slots.get(child));
+        if (carried <= 0) {
+            return 0;
+        }
+        return Math.min(kmersG * (double) kmersH / carried, Math.min(kmersG, kmersH));
     }
 
     /**

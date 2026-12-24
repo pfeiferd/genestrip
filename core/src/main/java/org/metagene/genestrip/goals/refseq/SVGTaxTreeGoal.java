@@ -37,6 +37,7 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.TaxTreePainter;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.Rank;
+import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
 import org.metagene.genestrip.util.progressbar.GSProgressUpdate;
 import org.w3c.dom.DOMImplementation;
@@ -71,6 +72,47 @@ public class SVGTaxTreeGoal<P extends GSProject> extends FileGoal<P> {
         this.storeGoal = storeGoal;
     }
 
+    /**
+     * Creates the goal for a subclass that supplies the tree itself, by overriding {@link #getTaxTree()},
+     * {@link #getStats()} and {@link #getK()}, rather than from a database.
+     *
+     * @param project the project this goal belongs to
+     * @param key the goal key identifying this goal
+     * @param deps the goals this goal depends on, among them the one supplying the tree
+     */
+    @SafeVarargs
+    protected SVGTaxTreeGoal(P project, GoalKey key, Goal<P>... deps) {
+        super(project, key, deps);
+        this.storeGoal = null;
+    }
+
+    /**
+     * Returns the tree to render: by default that of the database.
+     *
+     * @return the tree
+     */
+    protected SmallTaxTree getTaxTree() {
+        return storeGoal.get().getTaxTree();
+    }
+
+    /**
+     * Returns the number of k-mers per tax id, shown with the nodes: by default those of the database.
+     *
+     * @return the number of k-mers per tax id
+     */
+    protected Object2LongMap<String> getStats() {
+        return storeGoal.get().getStats();
+    }
+
+    /**
+     * Returns the k-mer size, for the distances: by default that of the database.
+     *
+     * @return the k-mer size
+     */
+    protected int getK() {
+        return storeGoal.get().getKmerStore().getK();
+    }
+
     @Override
     public List<File> getFiles() {
         return Collections.singletonList(getProject().getOutputFile(getKey().getName(), GSProject.GSFileType.SVG, false));
@@ -88,7 +130,7 @@ public class SVGTaxTreeGoal<P extends GSProject> extends FileGoal<P> {
 
         // Create an instance of the SVG Generator.
         SVGGraphics2D svgGenerator = new SVGGraphics2D(document);
-        Dimension d = new TaxTreePainter(storeGoal.get()) {
+        Dimension d = new TaxTreePainter(getTaxTree(), getStats(), getK()) {
             @Override
             protected void initParams() {
                 int fontSize = intConfigValue(GSConfigKey.SVG_FONT_SIZE);

@@ -22,6 +22,13 @@ import org.metagene.genestrip.gdist.goals.GDistDBInfoGoal;
 import org.metagene.genestrip.finertree.goals.KMerIntersectCountGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
+import org.metagene.genestrip.gdist.goals.GDistJaccardTreeGoal;
+import org.metagene.genestrip.gdist.goals.GDistJaccardTreeDBGoal;
+import org.metagene.genestrip.gdist.goals.eval.GDistTrueJaccardCSVGoal;
+import org.metagene.genestrip.gdist.goals.GDistJaccardRankTreeGoal;
+import org.metagene.genestrip.goals.LoadDBGoal;
+import org.metagene.genestrip.goals.refseq.StoreDBGoal;
+import org.metagene.genestrip.gdist.goals.GDistJaccardTreeSVGGoal;
 import org.metagene.genestrip.gdist.goals.GDistLayoutGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
 import org.metagene.genestrip.gdist.goals.GDistChannelTopicsGoal;
@@ -33,6 +40,7 @@ import org.metagene.genestrip.gdist.goals.StoreGDistGoal;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.FileGoal;
+import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.MatchingResult;
@@ -111,6 +119,30 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         registerGoal(jaccardGoal);
         createMatchGoals(gdDBGoal, GDistGoalKey.LOAD_GD, GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES,
                 GDistGoalKey.GD_TOPICS, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, jaccardGoal);
+        registerGoal(new GDistTrueJaccardCSVGoal<>(project, GDistGoalKey.GD_TRUE_JACCARD_CSV,
+                project.getOutputFile(GDistGoalKey.GD_TRUE_JACCARD_CSV.getName(), GSFileType.CSV, false),
+                (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV), loadDBGoal, jaccardGoal,
+                (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS), additionalGoal,
+                getGoal(FTGoalKey.FTSETUP)));
+        GDistJaccardTreeGoal<P> jaccardTreeGoal = new GDistJaccardTreeGoal<>(project, GDistGoalKey.GD_JACCARD_TREE,
+                loadDBGoal, jaccardGoal, getGoal(FTGoalKey.FTSETUP));
+        registerGoal(jaccardTreeGoal);
+        GDistJaccardRankTreeGoal<P> jaccardRankTreeGoal = new GDistJaccardRankTreeGoal<>(project,
+                GDistGoalKey.GD_JACCARD_RANK_TREE, loadDBGoal, jaccardTreeGoal);
+        registerGoal(jaccardRankTreeGoal);
+        GDistJaccardTreeDBGoal<P> jaccardTreeUpdateGoal = new GDistJaccardTreeDBGoal<>(project,
+                GDistGoalKey.GD_JACCARD_TREE_UPDATE, getExecutionContext(project), categoriesGoal, taxNodesGoal,
+                taxTreeGoal, fnaFilesGoal, additionalGoal, accessionMapGoal, loadDBGoal, jaccardRankTreeGoal,
+                getGoal(FTGoalKey.FTSETUP));
+        registerGoal(jaccardTreeUpdateGoal);
+        StoreDBGoal<P> jaccardTreeStoreGoal = new StoreDBGoal<>(project, GDistGoalKey.GD_JACCARD_TREE_DB,
+                project.getOutputFile(GDistGoalKey.GD_JACCARD_TREE_DB.getName(), GSFileType.DB, false),
+                jaccardTreeUpdateGoal);
+        registerGoal(jaccardTreeStoreGoal);
+        registerGoal(new LoadDBGoal<>(project, GDistGoalKey.LOAD_GD_JACCARD_TREE_DB, jaccardTreeUpdateGoal,
+                jaccardTreeStoreGoal));
+        registerGoal(new GDistJaccardTreeSVGGoal<P>(project, GDistGoalKey.GD_JACCARD_TREE_SVG, jaccardRankTreeGoal,
+                getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
                 loadDBGoal, getGoal(FTGoalKey.FTSETUP)));

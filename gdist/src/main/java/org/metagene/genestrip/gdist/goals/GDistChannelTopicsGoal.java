@@ -23,6 +23,7 @@ import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
 import org.metagene.genestrip.gdist.topic.ChannelTopicFit;
 import org.metagene.genestrip.gdist.topic.ChannelTopicModel;
+import org.metagene.genestrip.gdist.topic.ContigChannelTopicFit;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -120,6 +121,12 @@ public class GDistChannelTopicsGoal<P extends GSProject> extends ObjectGoal<Map<
      * @return the fit
      */
     protected ChannelTopicFit createFit(ChannelTopicModel model, int k) {
+        if (configValue(GDistConfigKey.GD_TOPIC_MODEL) == GDistConfigKey.TopicModel.CONTIG) {
+            return new ContigChannelTopicFit(model, doubleConfigValue(GDistConfigKey.GD_TOPIC_TAU),
+                    doubleConfigValue(GDistConfigKey.GD_TOPIC_TAU_V), doubleConfigValue(GDistConfigKey.GD_TOPIC_SIGMA),
+                    intConfigValue(GDistConfigKey.GD_TOPIC_ITERATIONS), k,
+                    doubleConfigValue(GDistConfigKey.GD_TOPIC_CONFIDENCE));
+        }
         return new ChannelTopicFit(model, doubleConfigValue(GDistConfigKey.GD_TOPIC_TAU),
                 doubleConfigValue(GDistConfigKey.GD_TOPIC_TAU_V), doubleConfigValue(GDistConfigKey.GD_TOPIC_SIGMA),
                 intConfigValue(GDistConfigKey.GD_TOPIC_ITERATIONS), k,
@@ -157,6 +164,7 @@ public class GDistChannelTopicsGoal<P extends GSProject> extends ObjectGoal<Map<
             sample.set(i, counts.getKMers(), counts.getUniqueKMers(), once == null ? 0 : once,
                     twice == null ? 0 : twice, counts.getDbKMers() > 0 ? counts.getDbKMers() : -1,
                     rho(counts, rhoParts), counts.getKMersMeanError());
+            sample.setContigs(i, counts.getContigs(), counts.getAverageContigLen(), counts.getContigLenStdDev());
         }
         sample.setReads(reads);
         return sample;

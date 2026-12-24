@@ -52,12 +52,21 @@ public class EvoDistanceEstimator {
      * @return a map from each taxonomy node to its distance information
      */
     public Map<SmallTaxTree.SmallTaxIdNode, DistanceInfo> computeDistances(Database database) {
-        SmallTaxTree tree = database.getTaxTree();
-        Object2LongMap<String> stats = database.getStats();
+        return computeDistances(database.getTaxTree(), database.getStats(), database.getKmerStore().getK());
+    }
 
+    /**
+     * Computes {@link DistanceInfo} for every node of a taxonomy tree from k-mer counts per tax id.
+     *
+     * @param tree  the taxonomy tree
+     * @param stats the number of k-mers per tax id
+     * @param k     the k-mer size
+     * @return a map from each taxonomy node to its distance information
+     */
+    public Map<SmallTaxTree.SmallTaxIdNode, DistanceInfo> computeDistances(SmallTaxTree tree,
+                                                                          Object2LongMap<String> stats, int k) {
         Map<SmallTaxTree.SmallTaxIdNode, DistanceInfo> distances = new HashMap<>();
         Iterator<SmallTaxTree.SmallTaxIdNode> iterator = tree.iterator();
-        int k = database.getKmerStore().getK();
         while (iterator.hasNext()) {
             SmallTaxTree.SmallTaxIdNode node = iterator.next();
             distances.put(node, new DistanceInfo(node, stats, k));

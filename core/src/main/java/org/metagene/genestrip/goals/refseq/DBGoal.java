@@ -48,6 +48,7 @@ import org.metagene.genestrip.store.KMerStore;
 import org.metagene.genestrip.store.KMerStore.UpdateValueProvider;
 import org.metagene.genestrip.store.RadixKMerStore;
 import org.metagene.genestrip.tax.Rank;
+import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 import org.metagene.genestrip.tax.TaxNodeSelection;
@@ -213,7 +214,7 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 					}
 				}
 			}
-			set(new Database(store, wrapper.getTaxTree(), getProject().getAllAsProperties()));
+			set(new Database(store, getResultTaxTree(wrapper), getProject().getAllAsProperties()));
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		} finally {
@@ -221,6 +222,31 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 			selectedTaxNodes = null;
 			excludedTaxNodes = null;
 		}
+	}
+
+	/**
+	 * Returns the new value of a k-mer found in a contig: the lowest common ancestor of its value so far
+	 * and the contig's node. A subclass may place k-mers in another tree; called concurrently.
+	 *
+	 * @param taxTree  the taxonomy
+	 * @param oldValue the k-mer's value so far
+	 * @param node     the node of the contig
+	 * @return the new value
+	 */
+	protected String getUpdateValue(TaxTree taxTree, String oldValue, TaxIdNode node) {
+		TaxIdNode lcaNode = taxTree.getLowestCommonAncestor(taxTree.getNodeByTaxId(oldValue), node);
+		return lcaNode != null ? lcaNode.getTaxId() : oldValue;
+	}
+
+	/**
+	 * Returns the tree of the updated database: that of the filled one. For a subclass placing k-mers in
+	 * another tree.
+	 *
+	 * @param filled the filled database
+	 * @return the tree
+	 */
+	protected SmallTaxTree getResultTaxTree(Database filled) {
+		return filled.getTaxTree();
 	}
 
 	protected AbstractStoreFastaReader createFastaReader(AbstractRefSeqFastaReader.StringLong2DigitTrie contigsPerTaxid) {
@@ -313,12 +339,9 @@ public class DBGoal<P extends GSProject> extends FastaReaderGoal<Database, P> {
 						return lastLCA;
 					}
 
-					TaxIdNode oldNode = taxTree.getNodeByTaxId(oldValue);
-					TaxIdNode lcaNode = taxTree.getLowestCommonAncestor(oldNode, node);
-
 					lastOldValue = oldValue;
 					lastNode = node;
-					lastLCA = lcaNode != null ? lcaNode.getTaxId() : oldValue;
+					lastLCA = DBGoal.this.getUpdateValue(taxTree, oldValue, node);
 
 					return lastLCA;
 				}

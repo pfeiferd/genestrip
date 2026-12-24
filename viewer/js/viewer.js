@@ -18,7 +18,7 @@ GSV.viewer = (function() {
 		"genome evo distance high",
 		// gdmatch with the topic model (gd.topics)
 		"topic weight", "topic weight low", "topic weight high", "topic abundance", "topic abundance low",
-		"topic abundance high", "topic error share"];
+		"topic abundance high", "topic fit p-value", "topic error share"];
 	var INDENT = 16;
 
 	var state = {

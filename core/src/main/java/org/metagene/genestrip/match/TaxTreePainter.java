@@ -51,7 +51,9 @@ import java.util.function.BiConsumer;
 public abstract class TaxTreePainter {
     private static final DecimalFormat DF = new DecimalFormat("0.000", new DecimalFormatSymbols(Locale.US));
 
-    private final Database database;
+    private final SmallTaxTree tree;
+    private final Object2LongMap<String> stats;
+    private final int k;
 
     /** The font used to render standard (non-requested) node labels. */
     protected Font font;
@@ -91,7 +93,20 @@ public abstract class TaxTreePainter {
      * @param database the database whose taxonomy tree and stats are rendered
      */
     public TaxTreePainter(Database database) {
-        this.database = database;
+        this(database.getTaxTree(), database.getStats(), database.getKmerStore().getK());
+    }
+
+    /**
+     * Creates a painter for a taxonomy tree with k-mer counts per tax id.
+     *
+     * @param tree  the taxonomy tree to render
+     * @param stats the number of k-mers per tax id; may be empty
+     * @param k     the k-mer size, for the distances
+     */
+    public TaxTreePainter(SmallTaxTree tree, Object2LongMap<String> stats, int k) {
+        this.tree = tree;
+        this.stats = stats;
+        this.k = k;
         initParams();
     }
 
@@ -120,8 +135,6 @@ public abstract class TaxTreePainter {
         graphics.setColor(Color.black);
         graphics.setStroke(new BasicStroke(fontHeight / 10f));
 
-        SmallTaxTree tree = database.getTaxTree();
-        Object2LongMap<String> stats = database.getStats();
         long[] maxKMers = new long[1];
         stats.forEach(new BiConsumer<String, Long>() {
             @Override
@@ -138,7 +151,7 @@ public abstract class TaxTreePainter {
         boolean[] drawLines = new boolean[indentNodeWidths.length];
 
         int[] c = new int[1];
-        Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> distances = new EvoDistanceEstimator().computeDistances(database);
+        Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> distances = new EvoDistanceEstimator().computeDistances(tree, stats, k);
 
         GSProgressUpdate update = new GSProgressUpdate() {
             @Override

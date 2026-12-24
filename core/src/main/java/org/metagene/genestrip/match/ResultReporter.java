@@ -127,6 +127,31 @@ public class ResultReporter {
      * @param ps the stream to write the Markdown table to
      */
     public static void printMDColumnInfo(PrintStream ps) {
+        printMDColumnInfo(ps, CountsPerTaxid.class);
+    }
+
+    /**
+     * Prints a Markdown table describing the columns of the CSV files this reporter writes: those of
+     * the annotated getters of {@link #getCountsClass()}.
+     *
+     * @param ps the stream to print to
+     */
+    public void printColumnInfo(PrintStream ps) {
+        printMDColumnInfo(ps, getCountsClass());
+    }
+
+    /**
+     * Returns the class whose getters annotated with {@link MDCDescription} give the columns of the CSV
+     * file of a match: {@link CountsPerTaxid}, or a subclass that adds columns. A row whose counts are not
+     * of that class leaves the added columns empty.
+     *
+     * @return the class
+     */
+    protected Class<? extends CountsPerTaxid> getCountsClass() {
+        return CountsPerTaxid.class;
+    }
+
+    private static void printMDColumnInfo(PrintStream ps, Class<? extends CountsPerTaxid> countsClass) {
         ps.print('|');
         ps.print("Name");
         ps.print('|');
@@ -141,7 +166,7 @@ public class ResultReporter {
         ps.print('|');
         ps.println();
 
-        for (MethodAndDescription methodAndDescription : getSortedMethodAndDescriptions()) {
+        for (MethodAndDescription methodAndDescription : getSortedMethodAndDescriptions(countsClass)) {
             MDCDescription description = methodAndDescription.getDescription();
             ps.print('|');
             if (description.pos() == 998) {
@@ -180,9 +205,9 @@ public class ResultReporter {
         }
     }
 
-    private static List<MethodAndDescription> getSortedMethodAndDescriptions() {
+    private static List<MethodAndDescription> getSortedMethodAndDescriptions(Class<?> countsClass) {
         List<MethodAndDescription> methodAndDescriptions = new ArrayList<>();
-        Method[] methods = CountsPerTaxid.class.getMethods();
+        Method[] methods = countsClass.getMethods();
         for (Method method : methods) {
             MDCDescription description = method.getAnnotation(MDCDescription.class);
             if (description != null) {
@@ -201,7 +226,7 @@ public class ResultReporter {
      * @param out the stream to write the CSV rows to
      */
     public void printMatchResult(MatchingResult res, PrintStream out) {
-        List<MethodAndDescription> methodAndDescriptions = getSortedMethodAndDescriptions();
+        List<MethodAndDescription> methodAndDescriptions = getSortedMethodAndDescriptions(getCountsClass());
 
         for (MethodAndDescription methodAndDescription : methodAndDescriptions) {
             MDCDescription description = methodAndDescription.getDescription();
@@ -256,6 +281,9 @@ public class ResultReporter {
                         }
                         out.print(';');
                     }
+                } else if (!methodAndDescription.getMethod().getDeclaringClass().isInstance(counts)) {
+                    // A column of a subclass, and counts that are not of it.
+                    out.print(';');
                 } else {
                     Method method = methodAndDescription.getMethod();
                     try {

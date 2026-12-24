@@ -14,6 +14,8 @@ import java.io.PrintStream;
 import java.lang.annotation.Annotation;
 
 import org.metagene.genestrip.GSConfigKey;
+import org.metagene.genestrip.finertree.FTConfigKey;
+import org.metagene.genestrip.finertree.cluster.SimpleAggloClustering;
 import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.make.ConfigKey;
@@ -53,11 +55,15 @@ public enum GDistConfigKey implements ConfigKey {
     /** The least Jaccard index of a pair gdjaccardcsv writes. */
     @MDDescription("The least Jaccard index of a pair of genomes that `gdjaccardcsv` writes.")
     GD_JACCARD_CSV_MIN("jaccardCSVMin", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0),
-            GDistGoalKey.GD_JACCARD_CSV),
+            GDistGoalKey.GD_JACCARD_CSV, GDistGoalKey.GD_TRUE_JACCARD_CSV),
 
     /** Whether gdmatch and gdftmatch write the fit of the topic model. */
     @MDDescription("Whether `gdmatch` and `gdftmatch` write the fit of the topic model with binomial channels (`gdtopics`, `gdfttopics`) as the columns from `topic weight` to `topic error share` (see `gdmatch`); otherwise these stay empty. The fit needs the rows of the topic model (`gd.topicRows`), genome nodes (`genomeNodes`), the Jaccard field of `gdjaccard`, which in turn needs the *k*-mer index of Genestrip-FT, and `kmerHitCounterBits=2`.")
     GD_TOPICS("topics", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
+
+    /** Which form of the topic model gdtopics and gdfttopics fit. */
+    @MDDescription("Which form of the topic model `gdtopics` and `gdfttopics` fit. `channel`: the topic model with binomial channels, the reads as the draws of the intervals. `contig`: the same with the contigs as the draws: the hits of a node come in runs, the contigs of `gdmatch`, of mean length `b = sum l^2 / sum l` for a hit *k*-mer, so they are worth `hits / b` draws. The reads stay the draws of the sample, as a read spreads its *k*-mers over several nodes, but the intervals of the weights and abundances divide them over the nodes in proportion to the expected hits over `b` rather than to the expected hits; in the weights of the unknown members the *k*-mers of a node count with `1 / b`.")
+    GD_TOPIC_MODEL("topicModel", new TopicModelConfigParamInfo(TopicModel.CHANNEL), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
 
     /** The scale of the priors on the weights of the topic model and on its error share. */
     @MDDescription("The scale `tau` of the prior from the spread on the weights of the topic model: a topic loses `tau C (1 - rho)` of its hits, with `C` the hits of the sample and `rho` the spread of its genome, or for an unknown member the spread below it. It is also the strength, as `tau C` hits, of the prior on the error share, which is centred on what `kmers mean error` gives at the genome topics.")
@@ -78,6 +84,11 @@ public enum GDistConfigKey implements ConfigKey {
     /** The number of EM iterations of the topic model. */
     @MDDescription("The number of EM iterations of the fit of the topic model.")
     GD_TOPIC_ITERATIONS("topicIterations", new ConfigParamInfo.IntConfigParamInfo(1, 100000, 400), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** The linkage of the clustering of gdjaccardtree. */
+    @MDDescription("How `gdjaccardtree` merges clusters: the similarity of two clusters is that of their nearest (`SINGLE_LINKAGE`) or farthest (`COMPLETE_LINKAGE`) members, or the mean over the pairs of their members (`UPGMA`, each genome alike; `WPGMA`, each of the two merged clusters alike).")
+    GD_JACCARD_TREE_METHOD("jaccardTreeMethod", new FTConfigKey.MethodConfigParamInfo(SimpleAggloClustering.Method.UPGMA),
+            GDistGoalKey.GD_JACCARD_TREE),
 
     /** The number of primer pairs the goal primer writes per tax id. */
     @MDDescription("The number of primer pairs the goal `primer` writes per tax id: the best rated ones whose amplicons do not overlap.")
@@ -106,6 +117,89 @@ public enum GDistConfigKey implements ConfigKey {
     private final String name;
     private final ConfigParamInfo<?> param;
     private final GoalKey[] forGoals;
+
+    /** The forms of the topic model. */
+    public enum TopicModel {
+        /** Binomial channels, the reads as the draws. */
+        CHANNEL("channel"),
+        /** Binomial channels, the contigs as the draws. */
+        CONTIG("contig");
+
+        private final String name;
+
+        TopicModel(String name) {
+            this.name = name;
+        }
+
+        /**
+         * Returns the name of the form in a configuration file.
+         *
+         * @return the name
+         */
+        public String getName() {
+            return name;
+        }
+
+        /**
+         * Returns the form of a name, or {@code null} if there is none.
+         *
+         * @param name the name
+         * @return the form
+         */
+        public static TopicModel byName(String name) {
+            for (TopicModel each : values()) {
+                if (each.name.equalsIgnoreCase(name)) {
+                    return each;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** Parameter info for {@link TopicModel}. */
+    public static class TopicModelConfigParamInfo extends ConfigParamInfo<TopicModel> {
+        /**
+         * Creates the info.
+         *
+         * @param defaultValue the default form
+         */
+        public TopicModelConfigParamInfo(TopicModel defaultValue) {
+            super(defaultValue);
+        }
+
+        @Override
+        public boolean isValueInRange(Object o) {
+            return o instanceof TopicModel;
+        }
+
+        @Override
+        protected TopicModel fromString(String s) {
+            return TopicModel.byName(s);
+        }
+
+        @Override
+        public String getMDDefaultValue() {
+            TopicModel value = defaultValue();
+            return value == null ? "" : value.getName();
+        }
+
+        @Override
+        public String getMDRangeDescriptor() {
+            StringBuilder builder = new StringBuilder();
+            for (TopicModel value : TopicModel.values()) {
+                if (builder.length() > 0) {
+                    builder.append(", ");
+                }
+                builder.append('`').append(value.getName()).append('`');
+            }
+            return builder.toString();
+        }
+
+        @Override
+        public String getTypeDescriptor() {
+            return "nominal";
+        }
+    }
 
     /** The namespace of the keys, which their names are qualified with. */
     public static final String GD = "gd";

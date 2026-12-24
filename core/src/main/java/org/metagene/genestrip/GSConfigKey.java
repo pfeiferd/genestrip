@@ -550,7 +550,7 @@ public enum GSConfigKey implements ConfigKey {
 	SVG_REQ_NODES("svgReqNodesBold", new BooleanConfigParamInfo(true), false, GSGoalKey.SVG_TAX_TREE),
 	/** Whether the rank is shown in the node text. */
 	@MDDescription("Whether to add the rank in the node text.")
-	SVG_SHOW_RANK("svgShowRank", new BooleanConfigParamInfo(false), false, GSGoalKey.SVG_TAX_TREE),
+	SVG_SHOW_RANK("svgShowRank", new BooleanConfigParamInfo(true), false, GSGoalKey.SVG_TAX_TREE),
 	/** Distance threshold above which a dashed line indicates unreliable measurement. */
 	@MDDescription("Indicates a too large distance for reliable measuring via a dashed horizontal line")
 	SVG_TOO_LARGE_DISTANCE("svgTooLargeDistance", new DoubleConfigParamInfo(0, 1, 1), false, GSGoalKey.SVG_TAX_TREE),

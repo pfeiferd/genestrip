@@ -77,6 +77,9 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
 
     // volatile / atomic: written by dump() and the consumer threads, read by the producer's spin loop.
     private volatile boolean dump;
+    // What the consumer threads of the pass failed with, recorded by themselves before they count their
+    // file as done; see checkAndLogConsumerThreadProblem().
+    private final List<Throwable> consumerThrowables = Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger doneCounter = new AtomicInteger();
     private ProgressBar progressBar;
     // Decided once, when the goal is created, because it also decides whether the RefSeq download
@@ -239,6 +242,11 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
                 }
             }
             endOfPass(blockingQueue);
+            // A consumer failing on the last file counts it as done before its throwable could reach
+            // the context's list, so the wait above may end without having seen it. The consumer's own
+            // record is made before the count, so it is checked here; clearing the context's list
+            // unchecked, as was done here, lost the failure and reported a pass that read nothing.
+            checkAndLogConsumerThreadProblem();
         }
         bundle.clearThrowableList();
         afterReadFastas(contigsPerTaxid);
@@ -354,14 +362,20 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
      * Logs and rethrows any exceptions collected from the consumer threads.
      */
     protected void checkAndLogConsumerThreadProblem() {
-        if (!bundle.getThrowableList().isEmpty()) {
-            // Copied before iterating: a consumer still dying adds to the list while we walk it.
-            List<Throwable> throwables = new ArrayList<>(bundle.getThrowableList());
+        if (!consumerThrowables.isEmpty() || !bundle.getThrowableList().isEmpty()) {
+            // Copied before iterating: a consumer still dying adds to the list while we walk it. The
+            // consumers' own records first: the context's list holds the same throwables, once they
+            // have left their threads.
+            List<Throwable> throwables = new ArrayList<>(consumerThrowables);
+            if (throwables.isEmpty()) {
+                throwables.addAll(bundle.getThrowableList());
+            }
             for (Throwable t : throwables) {
                 if (getLogger().isErrorEnabled()) {
                     getLogger().error("Error in consumer thread: ", t);
                 }
             }
+            consumerThrowables.clear();
             bundle.clearThrowableList();
             // The first one as the cause, as AbstractFastqReader does it: a caller that catches this
             // and prints only the message would otherwise be left with nothing to act on.
@@ -455,6 +469,15 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
                             if (progressBar != null) {
                                 progressBar.step();
                             }
+                        } catch (Throwable t) {
+                            // Recorded before the file is counted as done below, so that the main
+                            // thread cannot find the pass over without finding the failure. An
+                            // interrupt is no failure of its own if the pass is aborted, or if another
+                            // consumer failed already: a failing consumer interrupts all others.
+                            if (!(t instanceof InterruptedException && (dump || !consumerThrowables.isEmpty()))) {
+                                consumerThrowables.add(t);
+                            }
+                            throw t;
                         } finally {
                             doneCounter.decrementAndGet();
                         }
@@ -512,6 +535,7 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
      */
     protected void readyForAnotherPass() {
         dump = false;
+        consumerThrowables.clear();
     }
 
     /**

@@ -17,11 +17,13 @@ import org.metagene.genestrip.AbstractGenDocFiles;
 import org.metagene.genestrip.GSCommon;
 import org.metagene.genestrip.GSMaker;
 import org.metagene.genestrip.finertree.FTGoalKey;
+import org.metagene.genestrip.gdist.match.GDistReporter;
+import org.metagene.genestrip.gdist.match.NodeSplit;
 import org.metagene.genestrip.make.GoalKey;
 
 /**
- * The documentation of gdist: {@code ConfigParams.md}, {@code Goals.md} and the goal graph, written into
- * the module directory.
+ * The documentation of gdist: {@code ConfigParams.md}, {@code Goals.md}, {@code CSVColumns.md} and the goal
+ * graph, written into the module directory.
  */
 // Rendered as a test because normally not needed - just for releases...
 public class GenDocFiles extends AbstractGenDocFiles {
@@ -33,6 +35,12 @@ public class GenDocFiles extends AbstractGenDocFiles {
 	@Override
 	protected void printGoals(PrintStream ps) {
 		GDistGoalKey.printGoalInfo(ps);
+	}
+
+	// The columns of gdmatch: those of match and the ones gdist adds.
+	@Override
+	protected void writeMoreDocFiles() {
+		writeDocFile("CSVColumns.md", new GDistReporter(1, new NodeSplit(0.95))::printColumnInfo);
 	}
 
 	@Override

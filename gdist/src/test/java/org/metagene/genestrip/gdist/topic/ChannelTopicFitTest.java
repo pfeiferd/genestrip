@@ -142,9 +142,18 @@ public class ChannelTopicFitTest {
         ChannelTopicFit.Sample sample = new ChannelTopicFit.Sample(model);
         set(sample, genomes[0], OWN[0], 1, 10, 1);
         set(sample, "10", SHARED, 1, 10, Double.NaN);
+        sample.setReads(100);
         ChannelTopicFit.Result result = new ChannelTopicFit(model, 0.004, 0.02, 0.015, 200, 31, 0.95).fit(sample);
         // The unknown member of the genus keeps a little of the genus's hits, about 0.06 here.
         assertTrue(weightAt(result, genomes[0]) > 0.9);
+        // The genome's hits lie along its path as its row says: the fit test passes.
+        for (int t = 0; t < result.getTopics(); t++) {
+            if (result.getNode(t) == node(genomes[0])) {
+                assertTrue(result.getFitPValue(t) > 0.05);
+            } else if (result.getGenome(t) < 0) {
+                assertTrue(Double.isNaN(result.getFitPValue(t)));
+            }
+        }
     }
 
     @Test
@@ -209,6 +218,36 @@ public class ChannelTopicFitTest {
                 assertTrue(more.getWeightHigh(t) - more.getWeightLow(t) < result.getWeightHigh(t) - result.getWeightLow(t));
             }
         }
+    }
+
+    @Test
+    public void testContigs() {
+        ChannelTopicFit.Sample sample = new ChannelTopicFit.Sample(model);
+        set(sample, genomes[0], OWN[0], 1, 10, 1);
+        set(sample, genomes[1], OWN[1], 1, 2, 1);
+        set(sample, "10", SHARED, 1, 12, Double.NaN);
+        sample.setReads(1000);
+        // Runs of one length everywhere: the reads divide over the nodes in proportion to the hits expected.
+        for (String t : new String[] { genomes[0], genomes[1], "10" }) {
+            sample.setContigs(node(t), sample.getKMers(node(t)) / 50, 50, 0);
+        }
+        assertEquals(50, sample.getRunLength(node(genomes[0])), 1e-9);
+        ChannelTopicFit.Result even = new ContigChannelTopicFit(model, 0.004, 0.02, 0.015, 200, 31, 0.95).fit(sample);
+        // Long runs at the node of the first genome only: fewer of the reads fall there, its interval widens.
+        sample.setContigs(node(genomes[0]), sample.getKMers(node(genomes[0])) / 500, 500, 0);
+        ChannelTopicFit.Result uneven = new ContigChannelTopicFit(model, 0.004, 0.02, 0.015, 200, 31, 0.95).fit(sample);
+        boolean seen = false;
+        for (int t = 0; t < even.getTopics(); t++) {
+            if (even.getWeight(t) > 0.01) {
+                assertTrue(even.getWeightLow(t) <= even.getWeight(t) && even.getWeight(t) <= even.getWeightHigh(t));
+                if (even.getNode(t) == node(genomes[0])) {
+                    double we = even.getWeightHigh(t) - even.getWeightLow(t);
+                    assertTrue(uneven.getWeightHigh(t) - uneven.getWeightLow(t) > 1.5 * we);
+                    seen = true;
+                }
+            }
+        }
+        assertTrue(seen);
     }
 
     @Test
