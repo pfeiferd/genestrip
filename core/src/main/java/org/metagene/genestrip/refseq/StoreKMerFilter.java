@@ -24,6 +24,8 @@
  */
 package org.metagene.genestrip.refseq;
 
+import java.io.File;
+
 /**
  * Decides which <i>k</i>-mers a reader that builds a database leaves out, beside the dusty ones and
  * those of adapters. Each reader gets an instance of its own, so an implementation may keep state per
@@ -33,9 +35,10 @@ public interface StoreKMerFilter {
 	/**
 	 * Called at the start of every file the reader reads.
 	 *
+	 * @param file  the file, or {@code null} if the reader was handed a stream rather than a file
 	 * @param fastq whether the file is FASTQ rather than FASTA
 	 */
-	void startFile(boolean fastq);
+	void startFile(File file, boolean fastq);
 
 	/**
 	 * Returns whether the reader leaves the given <i>k</i>-mer out. Asked for every <i>k</i>-mer that is

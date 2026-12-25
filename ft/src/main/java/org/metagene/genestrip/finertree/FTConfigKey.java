@@ -635,14 +635,20 @@ public enum FTConfigKey implements ConfigKey {
         }
 
         /**
-         * Finds the first refinement position in the collection that matches the given node.
+         * Finds the first refinement position in the collection that matches the given node. The node of
+         * the isolates that {@code additional.txt} hooks in below a taxon (see
+         * {@link TaxIdInfo#isIsolatesNode()}) is refined whatever the positions say: clustering its
+         * isolates is what it is there for.
          *
          * @param node                the taxonomy node to match
          * @param refinementPositions the refinement positions to search
-         * @return the first refinement position in the collection that matches the given node, or
-         *         {@code null} if none matches
+         * @return the first refinement position in the collection that matches the given node,
+         *         {@link #ALL_POSITIONS} for the node of the isolates, or {@code null} if none matches
          */
         public static RefinementPosition getMatchingNodeFor(TaxIdInfo node, Collection<RefinementPosition> refinementPositions) {
+            if (node.isIsolatesNode()) {
+                return ALL_POSITIONS;
+            }
             for (RefinementPosition interval : refinementPositions) {
                 if (interval.isMatchingNodeForPosition(node)) {
                     return interval;

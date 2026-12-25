@@ -338,6 +338,8 @@ public class GSMaker<P extends GSProject> extends Maker<P> {
         ObjectGoal<FillSizeGoal.KMerCounts, P> basicSizeGoal = new FillSizeGoal(project, GSGoalKey.FILLSIZE, getExecutionContext(project), categoriesGoal, taxNodesGoal, refSeqFnaFilesGoal,
                 additionalFastasGoal, adapterKMersGoal, accessionMapGoal);
         registerGoal(basicSizeGoal);
+        // The filter against sequencing errors in isolate reads is sized by fillsize, which needs addfastas.
+        additionalFastasGoal.setFillSizeGoal(basicSizeGoal);
 
         ObjectGoal<FillBloomFilterGoal.DBSize, P> fillSizeGoal = new FillBloomFilterGoal(project, GSGoalKey.TEMPINDEX, getExecutionContext(project), categoriesGoal,
                 taxNodesGoal, refSeqFnaFilesGoal, additionalFastasGoal, adapterKMersGoal, accessionMapGoal, taxTreeGoal, basicSizeGoal);

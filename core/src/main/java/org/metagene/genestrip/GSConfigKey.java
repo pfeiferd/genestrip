@@ -387,6 +387,9 @@ public enum GSConfigKey implements ConfigKey {
 			return "list of Strings";
 		}
 	}, GSGoalKey.DB),
+	/** False positive probability of the Bloom filter against sequencing errors in isolate reads. */
+	@MDDescription("The false positive probability of the Bloom filter that leaves out the *k*-mers met only once in a FASTQ file of an isolate line `<id>?<taxid> <file>` of `additional.txt`: the share of such *k*-mers, mostly made by sequencing errors, that pass nonetheless. The filter is sized for the largest isolate file, by the distinct *k*-mers `fillsize` estimates per FASTQ file, and takes about `1.44 log2(1 / fpp)` bits per distinct *k*-mer of it, once per reader thread.")
+	ISOLATE_FILTER_FPP("isolateFilterFpp", new DoubleConfigParamInfo(0, 1, 0.001d, true), GSGoalKey.DB),
 	/** False positive probability of the temporary Bloom filter used by the tempindex goal. */
 	TEMP_BLOOM_FILTER_FPP("tempBloomFilterFpp", new DoubleConfigParamInfo(0, 1, 0.001d, true), true, GSGoalKey.TEMPINDEX),
 	/** Which of the two k-mer counts the temporary Bloom filter is sized from. */

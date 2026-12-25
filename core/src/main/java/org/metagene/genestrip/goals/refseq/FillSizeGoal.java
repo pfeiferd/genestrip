@@ -28,9 +28,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.agkn.hll.HLL;
 
@@ -38,6 +41,7 @@ import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.refseq.StoreKMerFilter;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.AbstractRefSeqFastaReader;
@@ -74,6 +78,8 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 		private final long withDuplicates;
 		/** The number of distinct k-mers. */
 		private final long distinct;
+		/** The number of distinct k-mers per FASTQ file. */
+		private final Map<File, Long> distinctPerFastq;
 		/**
 		 * Creates the pair of counts.
 		 *
@@ -81,8 +87,31 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 		 * @param distinct the estimated number of distinct k-mers among them
 		 */
 		public KMerCounts(long withDuplicates, long distinct) {
+			this(withDuplicates, distinct, Collections.emptyMap());
+		}
+
+		/**
+		 * Creates the counts with those per FASTQ file.
+		 *
+		 * @param withDuplicates   the number of k-mers counted as they come, duplicates included
+		 * @param distinct         the estimated number of distinct k-mers among them
+		 * @param distinctPerFastq the estimated number of distinct k-mers of each FASTQ file
+		 */
+		public KMerCounts(long withDuplicates, long distinct, Map<File, Long> distinctPerFastq) {
 			this.withDuplicates = withDuplicates;
 			this.distinct = distinct;
+			this.distinctPerFastq = Collections.unmodifiableMap(new HashMap<>(distinctPerFastq));
+		}
+
+		/**
+		 * Returns the estimated number of distinct k-mers of each FASTQ file read, sequencing errors
+		 * included, for instance to size a filter that works per file (see
+		 * {@code AdditionalFastasGoal#createStoreKMerFilter()}).
+		 *
+		 * @return the estimates per file
+		 */
+		public Map<File, Long> getDistinctPerFastq() {
+			return distinctPerFastq;
 		}
 
 		/**
@@ -127,6 +156,19 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	private final ObjectGoal<AccessionMap, P> accessionMapGoal;
 	private final ObjectGoal<AdapterKMers, P> adapterKMersGoal;
 	private final List<MyFastaReader> readers;
+	private final Map<File, Long> distinctPerFastq;
+
+	/**
+	 * Returns no filter: this pass measures what a filter of further k-mers needs, the number of distinct
+	 * k-mers per FASTQ file, and so counts before any such filter. Its estimate of the distinct k-mers
+	 * altogether sizes only the temporary Bloom filter, which a few k-mers too many do not harm.
+	 *
+	 * @return {@code null}
+	 */
+	@Override
+	protected StoreKMerFilter createStoreKMerFilter() {
+		return null;
+	}
 
 	/**
 	 * Creates the goal, wiring the accession-map goal alongside the FASTA inputs it counts.
@@ -152,6 +194,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 		this.accessionMapGoal = accessionMapGoal;
 		this.adapterKMersGoal = adapterKMersGoal;
 		readers = new ArrayList<>();
+		distinctPerFastq = new ConcurrentHashMap<>();
 	}
 
 	@Override
@@ -162,6 +205,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 	@Override
 	protected void doMakeThis() {
 		try {
+			distinctPerFastq.clear();
 			readFastas();
 			long counter = 0;
 			long dustSum = 0;
@@ -181,7 +225,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 				distinctSketch.union(reader.getDistinctSketch());
 			}
 			long distinct = distinctSketch.cardinality();
-			set(new KMerCounts(counter, distinct));
+			set(new KMerCounts(counter, distinct, distinctPerFastq));
 			if (getLogger().isInfoEnabled()) {
 				getLogger().info("All included kmers with duplicates: " + counter);
 				getLogger().info("Estimated distinct kmers: " + distinct);
@@ -228,7 +272,7 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 				intConfigValue(GSConfigKey.KMER_SAMPLING),
 				booleanConfigValue(GSConfigKey.ASSEMBLY_ACCESSIONS_ONLY),
 				contigsPerTaxid,
-				booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES));
+				booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES), distinctPerFastq);
 		readers.add(fastaReader);
 		return fastaReader;
 	}
@@ -240,6 +284,9 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 		// One sketch per reader, merged by the goal once the readers are done. A single shared sketch
 		// would have to be locked for every k-mer, which is the hottest path there is here.
 		private final HLL distinctSketch = newSketch();
+		// The sketch of the FASTQ file in hand, null for a FASTA file, and where it goes when the file ends.
+		private HLL fileSketch;
+		private final Map<File, Long> distinctPerFastq;
 
 		/**
 		 * Creates a counting FASTA reader.
@@ -253,11 +300,29 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 		 * @param assemblyAccessionsOnly whether only genomic accessions are considered, dropping `NG_`, `NT_` and `NW_`
 		 * @param contigsPerTaxid the per-tax-id contig trie
 		 * @param enableLowerCaseBases whether lowercase bases are accepted
+		 * @param distinctPerFastq where the estimate of the distinct k-mers of each FASTQ file goes
 		 */
 		public MyFastaReader(int bufferSize, Set<TaxIdNode> taxNodes, AccessionMap accessionMap, int k,
-				int maxDust, int kMerSampling, boolean assemblyAccessionsOnly, StringLong2DigitTrie contigsPerTaxid, boolean enableLowerCaseBases) {
+				int maxDust, int kMerSampling, boolean assemblyAccessionsOnly, StringLong2DigitTrie contigsPerTaxid, boolean enableLowerCaseBases,
+				Map<File, Long> distinctPerFastq) {
 			super(bufferSize, taxNodes, accessionMap, k,
 					maxDust, kMerSampling, assemblyAccessionsOnly, contigsPerTaxid, enableLowerCaseBases);
+			this.distinctPerFastq = distinctPerFastq;
+		}
+
+		@Override
+		protected void start() {
+			super.start();
+			fileSketch = isFastq() && file != null ? newSketch() : null;
+		}
+
+		@Override
+		protected void done() {
+			super.done();
+			if (fileSketch != null) {
+				distinctPerFastq.put(file, fileSketch.cardinality());
+				fileSketch = null;
+			}
 		}
 
 		/**
@@ -301,7 +366,11 @@ public class FillSizeGoal<P extends GSProject> extends FastaReaderGoal<FillSizeG
 			// Hashing first matters: HyperLogLog reads its register index and its leading zeroes out of
 			// the bits it is given, and a k-mer encodes two bits per base, so neighbouring k-mers would
 			// otherwise land in neighbouring registers and the estimate would come out badly.
-			distinctSketch.addRaw(MurmurHash3DropIn.hash64(kmer, HASH_BASE));
+			long hash = MurmurHash3DropIn.hash64(kmer, HASH_BASE);
+			distinctSketch.addRaw(hash);
+			if (fileSketch != null) {
+				fileSketch.addRaw(hash);
+			}
 			return true;
 		}
 	}

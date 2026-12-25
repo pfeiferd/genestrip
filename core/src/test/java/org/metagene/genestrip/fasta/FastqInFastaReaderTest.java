@@ -27,6 +27,7 @@ package org.metagene.genestrip.fasta;
 import static org.junit.Assert.assertEquals;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -153,7 +154,7 @@ public class FastqInFastaReaderTest {
 			private long seen;
 
 			@Override
-			public void startFile(boolean fastq) {
+			public void startFile(File file, boolean fastq) {
 				this.fastq = fastq;
 				seen = 0;
 				events.add(fastq ? "fastq" : "fasta");

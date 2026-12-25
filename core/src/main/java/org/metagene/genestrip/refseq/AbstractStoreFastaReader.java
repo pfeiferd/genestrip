@@ -119,7 +119,7 @@ public abstract class AbstractStoreFastaReader extends AbstractRefSeqFastaReader
 	protected void start() {
 		super.start();
 		if (kMerFilter != null) {
-			kMerFilter.startFile(isFastq());
+			kMerFilter.startFile(file, isFastq());
 		}
 	}
 

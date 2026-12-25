@@ -131,4 +131,16 @@ public abstract class TaxIdInfo implements Serializable, Comparable<TaxIdInfo> {
 	 * @return the parent node, or {@code null} if this is the root
 	 */
 	public abstract TaxIdInfo getParent();
+
+	/**
+	 * Returns whether this node is the node of the isolates hooked in below its parent by the lines
+	 * {@code <id>?<taxid>} of {@code additional.txt}: the defined taxon whose tax id is
+	 * {@value TaxTree#DEFINED_TAXID_PREFIX} and the tax id of its parent.
+	 *
+	 * @return whether it is
+	 */
+	public boolean isIsolatesNode() {
+		TaxIdInfo parent = getParent();
+		return parent != null && taxId.equals(TaxTree.DEFINED_TAXID_PREFIX + parent.taxId);
+	}
 }

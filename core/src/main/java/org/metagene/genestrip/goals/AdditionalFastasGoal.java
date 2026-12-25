@@ -23,29 +23,37 @@
  * 
  */
 package org.metagene.genestrip.goals;
-import java.nio.charset.StandardCharsets;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.metagene.genestrip.refseq.StoreKMerFilter;
+import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.genbank.AssemblySummaryReader.AssemblyEntry;
 import org.metagene.genestrip.goals.genbank.FastaFilesGenbankDownloadGoal;
+import org.metagene.genestrip.goals.refseq.FillSizeGoal;
 import org.metagene.genestrip.io.StreamProvider;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
-import org.metagene.genestrip.tax.TaxTree;
+import org.metagene.genestrip.refseq.IsolateKMerFilter;
+import org.metagene.genestrip.refseq.StoreKMerFilter;
+import org.metagene.genestrip.tax.Rank;
+import org.metagene.genestrip.tax.TaxIdInfo;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
+import org.metagene.genestrip.tax.TaxTree;
 
 /**
  * Produces the mapping from additional local fasta files to their taxonomic node, combining entries listed in
@@ -59,10 +67,17 @@ import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
  * @param <P> the project type
  */
 public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<File, TaxIdNode>, P> {
-	private static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder().setQuote(null).setCommentMarker('#')
+	/** The format of {@code additional.txt}: blank-separated fields, {@code #} for comments. */
+	public static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder().setQuote(null).setCommentMarker('#')
 			.setDelimiter(' ').setRecordSeparator('\n').build();
 
 	private final ObjectGoal<TaxTree, P> taxTreeGoal;
+	// Per node of isolates, its isolates by id, in the order of their first line.
+	private final Map<TaxIdNode, Map<String, TaxIdNode>> isolates = new HashMap<>();
+	// The files of the isolate lines.
+	private final Set<File> isolateFiles = new HashSet<>();
+	// The goal whose estimates of the distinct k-mers per FASTQ file size the filter of the isolate files.
+	private ObjectGoal<FillSizeGoal.KMerCounts, P> fillSizeGoal;
 	private final ObjectGoal<Map<TaxIdNode, List<AssemblyEntry>>, P> fromGenbank;
 	private final FastaFilesGenbankDownloadGoal fastaFilesGenbankDownloadGoal;
 	private final AdapterFastaGoal<P> adapterFastaGoal;
@@ -72,6 +87,12 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	 * than a genome, and the tax id of {@link #ADAPTER_NODE}.
 	 */
 	public static final String ADAPTER_KEY = "adapter";
+
+	/**
+	 * What separates the id of an isolate from the tax id of its hook in a line {@code <id>?<taxid> <file>}
+	 * (see {@link #isolateEntry}).
+	 */
+	public static final char ISOLATE_MARK = '?';
 
 	/**
 	 * The node the adapter files are mapped to. It is not in the tax tree: its tax id is
@@ -132,6 +153,69 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	}
 
 	/**
+	 * Sets the goal whose estimates of the distinct k-mers per FASTQ file size the filter against
+	 * sequencing errors in isolate reads. No dependency: {@code fillsize} depends on this goal.
+	 *
+	 * @param fillSizeGoal the goal
+	 */
+	public void setFillSizeGoal(ObjectGoal<FillSizeGoal.KMerCounts, P> fillSizeGoal) {
+		this.fillSizeGoal = fillSizeGoal;
+	}
+
+	/**
+	 * Hooks in the isolate of a line {@code <id>?<taxid> <file>}: an isolate's reads or sequence, to be
+	 * hooked in below the taxon {@code <taxid>}, the hook. Below the hook comes one node for its isolates,
+	 * the defined taxon {@value TaxTree#DEFINED_TAXID_PREFIX}{@code <taxid>} (see
+	 * {@link TaxIdInfo#isIsolatesNode()}), and below it one {@code GENOME} node per isolate, named by its id.
+	 * Lines with the same id below the same hook are one isolate, for instance the two files of paired
+	 * reads; without an id, each file is an isolate of its own.
+	 * <p>
+	 * The update puts the k-mers all isolates share with a genome elsewhere below the hook, a reference
+	 * genome for instance, at the hook, and the other k-mers shared by isolates at the node of the
+	 * isolates, which FT refines. The tax ids depend only on the hook and the order of the lines, so that
+	 * every process gets the same nodes; their prefix has the files read whatever {@code taxids.txt}
+	 * selects. The k-mers of an isolate's FASTQ files are filtered against sequencing errors, see
+	 * {@link #createStoreKMerFilter()}.
+	 *
+	 * @param taxTree the taxonomy tree
+	 * @param field   what the line has in place of the tax id, {@code <id>?<taxid>}
+	 * @param path    the path of the file
+	 * @param res     the mapping of files to nodes made so far
+	 */
+	protected void isolateEntry(TaxTree taxTree, String field, String path, Map<File, TaxIdNode> res) {
+		int mark = field.indexOf(ISOLATE_MARK);
+		File file = getProject().fastaFileFromPath(path);
+		if (file == null) {
+			if (getLogger().isWarnEnabled()) {
+				getLogger().warn("Ignoring missing isolate file " + path + ".");
+			}
+			return;
+		}
+		TaxIdNode hook = taxTree.getNodeByTaxId(field.substring(mark + 1));
+		if (hook == null) {
+			if (getLogger().isWarnEnabled()) {
+				getLogger().warn("Unknown hook taxid in additional file (omitting the isolate file): " + field);
+			}
+			return;
+		}
+		String id = mark == 0 ? file.getName() : field.substring(0, mark);
+		TaxIdNode node = taxTree.definedNode(hook, hook.getTaxId());
+		Map<String, TaxIdNode> atNode = isolates.computeIfAbsent(node, x -> new HashMap<>());
+		TaxIdNode leaf = atNode.get(id);
+		if (leaf == null) {
+			String taxId = node.getTaxId() + "0" + (atNode.size() + 1);
+			TaxIdNode other = taxTree.getNodeByTaxId(taxId);
+			if (other != null && other.getParent() != node) {
+				throw new IllegalStateException("The tax id " + taxId + " for the isolate " + id + " is taken.");
+			}
+			leaf = taxTree.artificialNode(node, id, Rank.GENOME, counter -> taxId);
+			atNode.put(id, leaf);
+		}
+		res.put(file, leaf);
+		isolateFiles.add(file);
+	}
+
+	/**
 	 * Handles a line of {@code additional.txt} in place of this goal, which then skips it. A subclass
 	 * can give lines a meaning of their own this way, by what they have in place of the tax id. Called
 	 * for every line but those of adapter files; returns {@code false} by default, so that the line is
@@ -167,12 +251,87 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	 * @return a new filter, or {@code null} for none
 	 */
 	public StoreKMerFilter createStoreKMerFilter() {
-		return null;
+		if (isolateFiles.isEmpty()) {
+			return null;
+		}
+		return new IsolateKMerFilter(isolateFiles, isolateFilterCapacity(),
+				doubleConfigValue(GSConfigKey.ISOLATE_FILTER_FPP));
+	}
+
+	/**
+	 * Returns the distinct k-mers of the largest isolate file, which size the filter of
+	 * {@link #createStoreKMerFilter()}. They come from {@code fillsize}. As {@code fillsize} is dropped once
+	 * {@code tempindex} is made, and a process may run the update only, they are kept in a file next to the
+	 * database, {@code <project>_isolatefilter.csv}, which holds as long as it lists exactly the isolate
+	 * files.
+	 *
+	 * @return the number
+	 */
+	protected synchronized long isolateFilterCapacity() {
+		try {
+			File file = getIsolateFilterFile();
+			Map<File, Long> sizes = readIsolateSizes(file);
+			Set<File> absolute = new HashSet<>();
+			for (File f : isolateFiles) {
+				absolute.add(f.getAbsoluteFile());
+			}
+			if (!sizes.keySet().equals(absolute)) {
+				if (fillSizeGoal == null) {
+					throw new IllegalStateException("No goal to size the filter of the isolate files.");
+				}
+				sizes = new HashMap<>();
+				Map<File, Long> perFastq = fillSizeGoal.get().getDistinctPerFastq();
+				for (File f : isolateFiles) {
+					Long n = perFastq.get(f);
+					sizes.put(f.getAbsoluteFile(), n == null ? 0L : n);
+				}
+				writeIsolateSizes(file, sizes);
+			}
+			long max = 0;
+			for (long n : sizes.values()) {
+				max = Math.max(max, n);
+			}
+			return max;
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/**
+	 * Returns the file keeping the sizes of the isolate files, next to the database.
+	 *
+	 * @return the file
+	 */
+	protected File getIsolateFilterFile() {
+		return new File(getProject().getDBFile().getParentFile(), getProject().getName() + "_isolatefilter.csv");
+	}
+
+	private Map<File, Long> readIsolateSizes(File file) throws IOException {
+		Map<File, Long> res = new HashMap<>();
+		if (file.exists()) {
+			for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+				int sep = line.lastIndexOf(';');
+				if (sep > 0 && !line.startsWith("file;")) {
+					res.put(new File(line.substring(0, sep)), Long.parseLong(line.substring(sep + 1).trim()));
+				}
+			}
+		}
+		return res;
+	}
+
+	private void writeIsolateSizes(File file, Map<File, Long> sizes) throws IOException {
+		StringBuilder b = new StringBuilder("file;distinct kmers\n");
+		for (Map.Entry<File, Long> e : sizes.entrySet()) {
+			b.append(e.getKey().getPath()).append(';').append(e.getValue()).append('\n');
+		}
+		Files.write(file.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
 	}
 
 	@Override
 	protected void doMakeThis() {
 		TaxTree taxTree = taxTreeGoal.get();
+		isolates.clear();
+		isolateFiles.clear();
 		Map<File, TaxIdNode> res = new HashMap<File, TaxIdNode>();
 		File additonalEntryFile = getProject().getAdditionalFile();
 		if (additonalEntryFile.exists()) {
@@ -183,6 +342,10 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 					String fastaFilePath = record.get(1);
 					if (ADAPTER_KEY.equals(taxid)) {
 						// Not a genome: an adapter file, see below.
+						continue;
+					}
+					if (taxid.indexOf(ISOLATE_MARK) >= 0) {
+						isolateEntry(taxTree, taxid, fastaFilePath, res);
 						continue;
 					}
 					if (handleEntry(taxTree, taxid, fastaFilePath, res)) {
