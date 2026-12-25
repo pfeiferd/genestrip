@@ -30,6 +30,7 @@ import org.metagene.genestrip.gdist.goals.eval.GDistTrueJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardRankTreeGoal;
 import org.metagene.genestrip.goals.LoadDBGoal;
 import org.metagene.genestrip.goals.refseq.StoreDBGoal;
+import org.metagene.genestrip.goals.refseq.SVGTaxTreeGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeSVGGoal;
 import org.metagene.genestrip.gdist.goals.GDistLayoutGoal;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
@@ -151,8 +152,11 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_TREE_DB.getName(), GSFileType.DB, false),
                 jaccardTreeUpdateGoal);
         registerGoal(jaccardTreeStoreGoal);
-        registerGoal(new LoadDBGoal<>(project, GDistGoalKey.LOAD_GD_JACCARD_TREE_DB, jaccardTreeUpdateGoal,
-                jaccardTreeStoreGoal));
+        LoadDBGoal<P> loadJaccardTreeDBGoal = new LoadDBGoal<>(project, GDistGoalKey.LOAD_GD_JACCARD_TREE_DB,
+                jaccardTreeUpdateGoal, jaccardTreeStoreGoal);
+        registerGoal(loadJaccardTreeDBGoal);
+        registerGoal(new SVGTaxTreeGoal<P>(project, GDistGoalKey.GD_JACCARD_TREE_DB_SVG, loadJaccardTreeDBGoal,
+                getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardTreeSVGGoal<P>(project, GDistGoalKey.GD_JACCARD_TREE_SVG, jaccardRankTreeGoal,
                 getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,

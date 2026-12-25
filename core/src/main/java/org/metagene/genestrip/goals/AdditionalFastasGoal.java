@@ -251,6 +251,9 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	 * @return a new filter, or {@code null} for none
 	 */
 	public StoreKMerFilter createStoreKMerFilter() {
+		// The isolate files are known once this goal is made, and a pass may ask before it has needed the
+		// mapping itself: a process that runs the update only creates its readers first.
+		get();
 		if (isolateFiles.isEmpty()) {
 			return null;
 		}

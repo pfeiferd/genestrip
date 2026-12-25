@@ -113,6 +113,10 @@ public enum GDistGoalKey implements GoalKey {
     @MDDescription("Load the database of `gdjaccardtreedb`.")
     LOAD_GD_JACCARD_TREE_DB("loadgdjaccardtreedb"),
 
+    /** Draw the database of gdjaccardtreedb as an SVG file. */
+    @MDDescription("Draw the tree of the database of `gdjaccardtreedb` as an SVG file, with its *k*-mers per node, as `svgtaxtree` draws the database of Genestrip, with its settings.")
+    GD_JACCARD_TREE_DB_SVG("gdjaccardtreedbsvg", true),
+
     /** Fit the topic model to the match results of gdmatchres. */
     @MDDescription("Fit the topic model with binomial channels to the match result of every key that `gdmatchres` matched. A topic is a genome at a genome node or the unknown member of an inner node of the taxonomy, not of a node Genestrip-FT inserts. A topic is admitted where the sample has hits at its node, for an unknown member at its level: the node and the inserted nodes below it down to the next taxa. The input per node is what `gdmatch` writes as `kmers`, `unique kmers`, `kmers hit once`, `kmers hit twice`, `db kmers`, `genome distribution rho` and `kmers mean error`; from the database file come the rows of the topic model (`gd.topicRows`) and the Jaccard field of `gdjaccard`. It needs genome nodes (`genomeNodes`) and `kmerHitCounterBits=2`. With `gd.topics` on, `gdmatch` writes the fit.")
     GD_TOPICS("gdtopics"),

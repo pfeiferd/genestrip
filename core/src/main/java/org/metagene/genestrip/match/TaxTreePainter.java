@@ -84,6 +84,11 @@ public abstract class TaxTreePainter {
     protected boolean showDistance;
     /** Whether a node's distance portion is included in its label. */
     protected boolean showDistancePortion;
+    /**
+     * Whether the node texts are drawn as outlines rather than as text. Text can be searched and copied in
+     * a viewer; the glyph vector then only measures it.
+     */
+    protected boolean textAsShapes;
 
     private BasicStroke dashed;
 
@@ -228,7 +233,12 @@ public abstract class TaxTreePainter {
                 Rectangle2D r = gv.getVisualBounds(); // The visual bounds are not entirely correct - hence corrections below
                 graphics.fillRect(x, y - (int) r.getHeight(), (int) r.getWidth() + fontHeight, (int) r.getHeight() + descent);
                 graphics.setColor(Color.BLACK);
-                graphics.drawGlyphVector(gv, x, y);
+                if (textAsShapes) {
+                    graphics.drawGlyphVector(gv, x, y);
+                } else {
+                    graphics.setFont(getFont(graphics, distanceInfo.getNode(), stats));
+                    graphics.drawString(getNodeText(distanceInfo, stats), x, y);
+                }
                 maxWidth = Math.max(maxWidth, x + (int) r.getWidth());
             }
 

@@ -566,6 +566,9 @@ public enum GSConfigKey implements ConfigKey {
 	/** Whether the distance portion value is printed after a node's name. */
 	@MDDescription("Whether to print the distance portion value behind a node's name.")
 	SVG_SHOW_DISTANCE_PORTION("svgShowDistancePortion", new BooleanConfigParamInfo(false), false, GSGoalKey.SVG_TAX_TREE),
+	/** Whether the node texts are drawn as outlines rather than as text. */
+	@MDDescription("Whether to draw the node texts as outlines rather than as text. Text can be searched, selected and copied in a viewer and makes much smaller files, but a viewer sets it in its own font, so where `svgFont` is missing there the text may run a little longer or shorter than laid out. Outlines look the same everywhere.")
+	SVG_TEXT_AS_SHAPES("svgTextAsShapes", new BooleanConfigParamInfo(false), false, GSGoalKey.SVG_TAX_TREE),
 
 
 	// Match

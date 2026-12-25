@@ -439,7 +439,10 @@ public class TaxTree {
 
 	/**
 	 * Recreates in this tree the artificial {@code DATA}, {@code FILE}, {@code GENOME} and {@code ID} nodes
-	 * of a database's tree, with their tax ids, names and parents, and marks them required.
+	 * of a database's tree, and the taxa {@code additional.txt} defines (tax id
+	 * {@value #DEFINED_TAXID_PREFIX}..., see {@link #definedNode}), with their tax ids, ranks, names and
+	 * parents, and marks them required. The defined taxa come first in a tree, as the genome nodes of
+	 * isolates sit below the node of rank {@code ISOLATES} that holds them, which is one.
 	 * <p>
 	 * Those nodes exist in a {@code TaxTree} only in the process that created them while filling the
 	 * database. A process that loads a filled database from its file - the temporary database of a build
@@ -461,7 +464,7 @@ public class TaxTree {
 		for (SmallTaxTree.SmallTaxIdNode small : tree) {
 			int rank = small.getRankOrdinal();
 			if (rank != Rank.DATA.ordinal() && rank != Rank.FILE.ordinal() && rank != Rank.GENOME.ordinal()
-					&& rank != Rank.ID.ordinal()) {
+					&& rank != Rank.ID.ordinal() && !small.getTaxId().startsWith(DEFINED_TAXID_PREFIX)) {
 				continue;
 			}
 			if (getNodeByTaxId(small.getTaxId()) != null || small.getParent() == null) {
