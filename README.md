@@ -410,6 +410,20 @@ This adding of fasta files can also be used to *just* correct the least common a
 ```
 to `additional.txt` where `<path_to_human_genome_fasta_file>` points to the [human genome fasta file](https://www.ncbi.nlm.nih.gov/datasets/taxonomy/9606/). (Note that for this purpose, ``9606`` *must not* occur in `taxids.txt`, since otherwise all *k*-mers from the human genome would be included in a `protozoa`n database.)
 
+#### Isolates
+
+Isolates of an organism, for instance the reads of many isolates of one species, can be hooked in below a taxon of the database with lines
+```
+<id>?<taxid> <path_to_fastq_or_fasta_file>
+```
+Below the taxon `<taxid>` (the hook), Genestrip adds one node of rank `ISOLATES` and below it one `GENOME` node per isolate, named `<id>`. Lines with the same `<id>` below the same hook belong to the same isolate, such as the two files of paired reads. Without an `<id>`, each file is an isolate of its own.
+
+The update moves the *k*-mers that the isolates share with a genome elsewhere below the hook, such as a reference genome, up to the hook. Genestrip-FT always refines the `ISOLATES` node, whatever `refinementPositions` says, and so groups the isolates by the *k*-mers that remain there.
+
+From a FASTQ file of such a line, a *k*-mer only enters the database if it occurs at least twice in the file. This leaves out most of the *k*-mers made by sequencing errors. It is done by a Bloom filter per file (see `isolateFilterFpp`), sized by `fillsize` and kept in `<project>_isolatefilter.csv` next to the database.
+
+In gdist, `gdisolatejaccard` computes the exact Jaccard indices of the isolates with the genomes below their hook, which `gdjaccard` takes instead of its estimates.
+
 #### Automated download of additional fasta files per project
 
 The manually adding of fasta files as described above involves the manual download and positioning in the local file system.
