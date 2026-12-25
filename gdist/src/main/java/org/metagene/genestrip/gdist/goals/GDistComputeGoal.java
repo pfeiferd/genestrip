@@ -10,6 +10,8 @@
  */
 package org.metagene.genestrip.gdist.goals;
 
+import net.agkn.hll.HLL;
+import org.metagene.genestrip.util.MurmurHash3DropIn;
 import org.metagene.genestrip.goals.refseq.AssemblyMetadataGoal;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
@@ -213,13 +215,14 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
             GDistPositions result = positionsInPass ? positions : given;
             Map<String, String> sources = positionsInPass ? sources(layout) : givenSources;
             Map<String, long[]> parts = result == null ? null : countParts(result, kMerSortedArray);
-            Map<String, long[][]> rows = rowsOn ? buildRows() : null;
+            Map<String, long[]> distinct = new HashMap<>();
+            Map<String, long[][]> rows = rowsOn ? buildRows(distinct) : null;
             if (positionsInPass && getLogger().isInfoEnabled()) {
                 long[] counts = positions.count();
                 getLogger().info("k-mers with a part of their genome: " + counts[0] + ", ambiguous: " + counts[1]
                         + ", of " + positions.getEntries() + " stored k-mers, in " + positions.getBins() + " parts");
             }
-            set(new GDistData(result, sources, parts, rows));
+            set(new GDistData(result, sources, parts, rows, distinct.isEmpty() ? null : distinct));
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
@@ -252,9 +255,12 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
         return parts;
     }
 
-    // Turns the sums into rows along the path of each genome's node; counts off the path are left out.
-    private Map<String, long[][]> buildRows() {
+    // Turns the sums into rows along the path of each genome's node; counts off the path are left out. The
+    // distinct k-mers of the rows read from FASTQ files go to the given map, aligned with the rows of their
+    // node, nought for a row of a FASTA genome.
+    private Map<String, long[][]> buildRows(Map<String, long[]> distinct) {
         Map<String, List<long[]>> lists = new HashMap<>();
+        Map<String, List<RowSum>> sumLists = new HashMap<>();
         long genomes = 0;
         long held = 0;
         long offPath = 0;
@@ -270,7 +276,22 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
             }
             held += total;
             lists.computeIfAbsent(sum.node.getTaxId(), t -> new ArrayList<>()).add(sum.counts);
+            sumLists.computeIfAbsent(sum.node.getTaxId(), t -> new ArrayList<>()).add(sum);
             genomes++;
+        }
+        for (Map.Entry<String, List<RowSum>> e : sumLists.entrySet()) {
+            List<RowSum> sums = e.getValue();
+            long[] d = new long[sums.size()];
+            boolean any = false;
+            for (int i = 0; i < d.length; i++) {
+                if (sums.get(i).distinct != null) {
+                    d[i] = sums.get(i).distinct.cardinality();
+                    any = true;
+                }
+            }
+            if (any) {
+                distinct.put(e.getKey(), d);
+            }
         }
         // A HashMap of arrays, so that it serializes as it is.
         HashMap<String, long[][]> rows = new HashMap<>();
@@ -289,10 +310,17 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
      * path from its node to the root, the node first, and those held off that path. The genome's key
      * only groups its contigs and is not kept.
      */
+    // The row counts every occurrence of a k-mer, as the topic model wants it: reads draw the k-mers of a
+    // genome as often as they occur in it. A genome read from FASTQ files, the reads of an isolate, counts
+    // each k-mer about as often as it is covered; for its number of distinct k-mers, which the Jaccard field
+    // needs, the row also sketches its distinct k-mers on the path. For a FASTA genome the row's sum is that
+    // number but for its repeats.
     private static final class RowSum {
         final SmallTaxTree.SmallTaxIdNode node;
         final long[] counts;
         long offPath;
+        // The distinct k-mers held on the path, for a genome read from FASTQ files only.
+        HLL distinct;
 
         RowSum(SmallTaxTree.SmallTaxIdNode node) {
             this.node = node;
@@ -304,6 +332,18 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
                 counts[i] += contigCounts[i];
             }
             offPath += contigOffPath;
+        }
+
+        synchronized void sketchDistinct() {
+            if (distinct == null) {
+                distinct = new HLL(HLL_LOG2M, HLL_REGISTER_WIDTH);
+            }
+        }
+
+        synchronized void addHashes(long[] hashes, int n) {
+            for (int i = 0; i < n; i++) {
+                distinct.addRaw(hashes[i]);
+            }
         }
     }
 
@@ -317,6 +357,11 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
     private static final int BIN_BITS = 8;
     private static final int BIN_MASK = (1 << BIN_BITS) - 1;
     private static final int BATCH_SIZE = 128;
+    // The sketch of the distinct k-mers of a genome read from FASTQ files: as fillsize sketches.
+    private static final int HLL_LOG2M = 15;
+    private static final int HLL_REGISTER_WIDTH = 6;
+    private static final long HASH_BASE = 0x2545F4914F6CDD1DL;
+    private static final int HASH_BUFFER = 4096;
 
     private class ComputeReader extends GDistReader
             implements RadixKMerStore.BatchPositionConsumer<SmallTaxTree.SmallTaxIdNode> {
@@ -335,6 +380,9 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
         // Long enough for the longest path of the tree, so that it is allocated once per reader.
         private final long[] contigCounts;
         private long contigOffPath;
+        // The hashes of the contig's k-mers on the path, for a row that sketches its distinct k-mers.
+        private final long[] hashes = rowsOn ? new long[HASH_BUFFER] : null;
+        private int hashCount;
         // Per node position, its index on the path of the current row, or -1; only the path is ever set,
         // and reset when the contig ends.
         private final int[] pathIndexByPos;
@@ -384,6 +432,9 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
             }
             if (rowsOn) {
                 row = rowFor();
+                if (row != null && isFastq()) {
+                    row.sketchDistinct();
+                }
                 if (row != null) {
                     int i = 0;
                     for (SmallTaxTree.SmallTaxIdNode n = row.node; n != null; n = n.getParent()) {
@@ -533,6 +584,13 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
                 int i = pathIndexByPos[stored.getPosition()];
                 if (i >= 0) {
                     contigCounts[i]++;
+                    if (row.distinct != null) {
+                        hashes[hashCount++] = MurmurHash3DropIn.hash64(kmer, HASH_BASE);
+                        if (hashCount == hashes.length) {
+                            row.addHashes(hashes, hashCount);
+                            hashCount = 0;
+                        }
+                    }
                 } else {
                     contigOffPath++;
                 }
@@ -545,6 +603,10 @@ public class GDistComputeGoal<P extends FTProject> extends AbstractGDistGoal<GDi
             flushBatch();
             if (row != null) {
                 row.add(contigCounts, contigOffPath);
+                if (hashCount > 0) {
+                    row.addHashes(hashes, hashCount);
+                    hashCount = 0;
+                }
                 int length = row.counts.length;
                 Arrays.fill(contigCounts, 0, length, 0);
                 contigOffPath = 0;

@@ -51,7 +51,6 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.refseq.IsolateKMerFilter;
 import org.metagene.genestrip.refseq.StoreKMerFilter;
 import org.metagene.genestrip.tax.Rank;
-import org.metagene.genestrip.tax.TaxIdInfo;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
 import org.metagene.genestrip.tax.TaxTree;
 
@@ -165,8 +164,8 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 	/**
 	 * Hooks in the isolate of a line {@code <id>?<taxid> <file>}: an isolate's reads or sequence, to be
 	 * hooked in below the taxon {@code <taxid>}, the hook. Below the hook comes one node for its isolates,
-	 * the defined taxon {@value TaxTree#DEFINED_TAXID_PREFIX}{@code <taxid>} (see
-	 * {@link TaxIdInfo#isIsolatesNode()}), and below it one {@code GENOME} node per isolate, named by its id.
+	 * the defined taxon {@value TaxTree#DEFINED_TAXID_PREFIX}{@code <taxid>} of rank
+	 * {@link Rank#ISOLATES}, and below it one {@code GENOME} node per isolate, named by its id.
 	 * Lines with the same id below the same hook are one isolate, for instance the two files of paired
 	 * reads; without an id, each file is an isolate of its own.
 	 * <p>
@@ -199,7 +198,8 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 			return;
 		}
 		String id = mark == 0 ? file.getName() : field.substring(0, mark);
-		TaxIdNode node = taxTree.definedNode(hook, hook.getTaxId());
+		TaxIdNode node = taxTree.definedNode(hook, hook.getTaxId(), Rank.ISOLATES,
+				"isolates below " + (hook.getName() == null ? hook.getTaxId() : hook.getName()));
 		Map<String, TaxIdNode> atNode = isolates.computeIfAbsent(node, x -> new HashMap<>());
 		TaxIdNode leaf = atNode.get(id);
 		if (leaf == null) {

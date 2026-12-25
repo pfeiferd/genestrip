@@ -77,6 +77,14 @@ public enum GDistGoalKey implements GoalKey {
     @MDDescription("Write the Jaccard field of `gdjaccard` as a CSV file, one line per pair of genomes with an index of at least `gd.jaccardCSVMin`. A genome is given by the tax id of the node it sits at, its index among the genomes there and the node's name. `meeting node` tells how the shared *k*-mers at the node where the two meet were arrived at: `counted`, `scaled` or `estimated`.")
     GD_JACCARD_CSV("gdjaccardcsv", true),
 
+    /** The exact Jaccard indices of the isolates of additional.txt. */
+    @MDDescription("For the isolates `additional.txt` hooks in by lines `<id>?<taxid> <file>`: compute exactly the Jaccard index of each isolate with each genome below its hook outside the node of the isolates (rank `ISOLATES`), a reference genome for instance, and of the isolates with each other if there are no more than `gd.isolateJaccardMax` below a hook, and add them to the database file. The *k*-mers the isolates share with a genome below the hook are at the hook, above their meeting node, where the Jaccard field can only estimate; `gdjaccard` takes these values instead (`meeting node` = `exact`). The genomes are read from the files of `extractrefseqfasta`, the isolates from their own, each file once, a *k*-mer of an isolate's reads only if it occurs at least twice in its file, as in the database. Without isolate lines the goal does nothing.")
+    GD_ISOLATE_JACCARD("gdisolatejaccard"),
+
+    /** Writes the exact Jaccard indices of the isolates as a CSV file. */
+    @MDDescription("Write the exact Jaccard indices of `gdisolatejaccard` as a CSV file, one line per pair of an isolate and another genome, with their distinct *k*-mers and the *k*-mers they share. `nearest` marks for each isolate the genome that is no isolate it is nearest to.")
+    GD_ISOLATE_JACCARD_CSV("gdisolatejaccardcsv", true),
+
     /** Estimate a tree of the genomes from the Jaccard field. */
     @MDDescription("Estimate a tree of the genomes of the database from the Jaccard field of `gdjaccard`, by agglomerative clustering with the clusterer of Genestrip-FT (`gd.jaccardTreeMethod`). The result is a tree only, without k-mers: below the root the clusters, named by the Jaccard index at which their parts merge (merges at the same index as shown become one cluster), and below them the genomes at genome nodes, named by their accession and their species. The clusterer takes time cubic in the number of genomes.")
     GD_JACCARD_TREE("gdjaccardtree"),

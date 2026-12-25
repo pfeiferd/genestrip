@@ -24,6 +24,8 @@ import org.metagene.genestrip.gdist.goals.GDistJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeDBGoal;
+import org.metagene.genestrip.gdist.goals.GDistIsolateJaccardGoal;
+import org.metagene.genestrip.gdist.goals.GDistIsolateJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.eval.GDistTrueJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardRankTreeGoal;
 import org.metagene.genestrip.goals.LoadDBGoal;
@@ -114,8 +116,18 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         // The Jaccard field of the genomes, on the database of Genestrip: from its rows and what the
         // k-mer index of FT counted on it. The topic model of either database takes it, as their genomes
         // are the same.
+        // The exact Jaccard indices of the isolates additional.txt hooks in, which the field takes in place of
+        // its estimates.
+        GDistIsolateJaccardGoal<P> isolateJaccardGoal = new GDistIsolateJaccardGoal<>(project,
+                GDistGoalKey.GD_ISOLATE_JACCARD, gdDBGoal, loadDBGoal, (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV),
+                additionalGoal, (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS));
+        registerGoal(isolateJaccardGoal);
+        registerGoal(new GDistIsolateJaccardCSVGoal<>(project, GDistGoalKey.GD_ISOLATE_JACCARD_CSV,
+                project.getOutputFile(GDistGoalKey.GD_ISOLATE_JACCARD_CSV.getName(), GSFileType.CSV, false),
+                isolateJaccardGoal, loadDBGoal, getGoal(FTGoalKey.FTSETUP)));
         GDistJaccardGoal<P> jaccardGoal = new GDistJaccardGoal<>(project, GDistGoalKey.GD_JACCARD, gdDBGoal, loadDBGoal,
-                (ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P>) getGoal(FTGoalKey.INTERSECT_COUNT));
+                (ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P>) getGoal(FTGoalKey.INTERSECT_COUNT),
+                isolateJaccardGoal);
         registerGoal(jaccardGoal);
         createMatchGoals(gdDBGoal, GDistGoalKey.LOAD_GD, GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES,
                 GDistGoalKey.GD_TOPICS, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, jaccardGoal);

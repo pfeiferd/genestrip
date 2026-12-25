@@ -245,6 +245,22 @@ public class TaxTree {
 	 *                                  parent
 	 */
 	public TaxIdNode definedNode(TaxIdNode parent, String id) {
+		return definedNode(parent, id, Rank.NO_RANK, null);
+	}
+
+	/**
+	 * Returns the taxon with the tax id {@link #DEFINED_TAXID_PREFIX} and the given digits, creating it
+	 * as a child of the given parent, with the given rank and name, if it does not exist. Thread-safe.
+	 *
+	 * @param parent the parent, a taxon of the taxonomy
+	 * @param id     the digits that follow the prefix
+	 * @param rank   the rank of the taxon if it is created
+	 * @param name   the name of the taxon if it is created, or {@code null} for a name made of its tax id
+	 * @return the taxon
+	 * @throws IllegalArgumentException if the digits are none, or if the taxon exists under another
+	 *                                  parent
+	 */
+	public TaxIdNode definedNode(TaxIdNode parent, String id, Rank rank, String name) {
 		if (id == null || id.isEmpty() || !id.chars().allMatch(c -> c >= '0' && c <= '9')) {
 			throw new IllegalArgumentException("The id of a defined taxon must be digits: " + id);
 		}
@@ -260,8 +276,8 @@ public class TaxTree {
 				return node;
 			}
 			node = taxIdNodeTrie.get(taxId, true);
-			node.rank = (short) Rank.NO_RANK.ordinal();
-			node.name = "Defined taxon " + taxId;
+			node.rank = (short) rank.ordinal();
+			node.name = name == null ? "Defined taxon " + taxId : name;
 			synchronized (parent) {
 				parent.addSubNode(node);
 			}

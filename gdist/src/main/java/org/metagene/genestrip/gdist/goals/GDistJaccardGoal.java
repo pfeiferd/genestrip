@@ -22,6 +22,7 @@ import org.metagene.genestrip.finertree.goals.KMerIntersectCountGoal.Intersectio
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.jaccard.JaccardComputer;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
+import org.metagene.genestrip.gdist.store.GDistIsolateJaccard;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
@@ -57,7 +58,27 @@ public class GDistJaccardGoal<P extends GSProject> extends FileGoal<P> {
     @SafeVarargs
     public GDistJaccardGoal(P project, GoalKey key, StoreGDistGoal<P> storeGoal, ObjectGoal<Database, P> dbGoal,
                             ObjectGoal<IntersectionsPerNode, P> intersectionsGoal, Goal<P>... deps) {
-        super(project, key, Goal.append(deps, storeGoal));
+        this(project, key, storeGoal, dbGoal, intersectionsGoal, null, deps);
+    }
+
+    /**
+     * Creates the goal with the exact Jaccard indices of the isolates, which it takes in place of its
+     * estimates.
+     *
+     * @param project            the project
+     * @param key                the goal key
+     * @param storeGoal          as for the other constructor
+     * @param dbGoal             as for the other constructor
+     * @param intersectionsGoal  as for the other constructor
+     * @param isolateJaccardGoal the goal of the exact Jaccard indices of the isolates, or {@code null}
+     * @param deps               further goals this goal depends on
+     */
+    @SafeVarargs
+    public GDistJaccardGoal(P project, GoalKey key, StoreGDistGoal<P> storeGoal, ObjectGoal<Database, P> dbGoal,
+                            ObjectGoal<IntersectionsPerNode, P> intersectionsGoal,
+                            GDistIsolateJaccardGoal<P> isolateJaccardGoal, Goal<P>... deps) {
+        super(project, key, isolateJaccardGoal == null ? Goal.append(deps, storeGoal)
+                : Goal.append(deps, storeGoal, isolateJaccardGoal));
         this.storeGoal = storeGoal;
         this.dbGoal = dbGoal;
         this.intersectionsGoal = intersectionsGoal;
@@ -95,9 +116,12 @@ public class GDistJaccardGoal<P extends GSProject> extends FileGoal<P> {
                     + GDistJaccard.pairs(genomes) + " pairs: more genomes than gd.jaccardMaxGenomes = " + max);
         }
         Database db = dbGoal.get();
-        GDistJaccard jaccard = createComputer(db, intersectionsGoal.get()).compute(rows);
+        Map<String, long[]> distinct = (Map<String, long[]>) GDistDBFile.readEntry(file, GDistDBFile.DISTINCT_ENTRY);
+        GDistJaccard jaccard = createComputer(db, intersectionsGoal.get()).compute(rows, distinct);
+        int exact = takeExact(jaccard,
+                (GDistIsolateJaccard) GDistDBFile.readEntry(file, GDistDBFile.ISOLATE_JACCARD_ENTRY));
         if (getLogger().isInfoEnabled()) {
-            long[] kinds = new long[3];
+            long[] kinds = new long[4];
             for (int j = 1; j < jaccard.getGenomes(); j++) {
                 for (int i = 0; i < j; i++) {
                     kinds[jaccard.getKind(i, j)]++;
@@ -105,7 +129,8 @@ public class GDistJaccardGoal<P extends GSProject> extends FileGoal<P> {
             }
             getLogger().info("Jaccard field of " + jaccard.getGenomes() + " genomes: " + kinds[GDistJaccard.COUNTED]
                     + " pairs counted at their meeting node, " + kinds[GDistJaccard.SCALED] + " scaled, "
-                    + kinds[GDistJaccard.ESTIMATED] + " estimated. Adding " + GDistDBFile.JACCARD_ENTRY + " to " + file);
+                    + kinds[GDistJaccard.ESTIMATED] + " estimated, " + exact + " exact. Adding "
+                    + GDistDBFile.JACCARD_ENTRY + " to " + file);
         }
         GDistDBFile.writeEntries(file, Collections.singletonMap(GDistDBFile.JACCARD_ENTRY, jaccard));
     }
@@ -117,6 +142,29 @@ public class GDistJaccardGoal<P extends GSProject> extends FileGoal<P> {
      * @param intersections the counts of the k-mer index
      * @return the computer
      */
+    /**
+     * Sets the exact Jaccard indices of the isolates in place of the field's estimates.
+     *
+     * @param jaccard the field
+     * @param exact   the exact indices, or {@code null}
+     * @return the number of pairs set
+     */
+    protected int takeExact(GDistJaccard jaccard, GDistIsolateJaccard exact) {
+        if (exact == null) {
+            return 0;
+        }
+        int res = 0;
+        for (int i = 0; i < exact.size(); i++) {
+            int a = jaccard.getGenome(exact.getTaxId1(i), 0);
+            int b = jaccard.getGenome(exact.getTaxId2(i), 0);
+            if (a >= 0 && b >= 0 && a != b) {
+                jaccard.set(Math.min(a, b), Math.max(a, b), exact.getJaccard(i), GDistJaccard.EXACT);
+                res++;
+            }
+        }
+        return res;
+    }
+
     protected JaccardComputer createComputer(Database db, IntersectionsPerNode intersections) {
         return new JaccardComputer(db.getTaxTree(), db.getStats(), intersections, getIndexFpp());
     }

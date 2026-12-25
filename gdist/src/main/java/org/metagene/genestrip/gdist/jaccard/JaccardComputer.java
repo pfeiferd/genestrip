@@ -86,6 +86,21 @@ public class JaccardComputer {
      * @return the field, the genomes in the order of their nodes' tax ids and of their rows
      */
     public GDistJaccard compute(Map<String, long[][]> rows) {
+        return compute(rows, null);
+    }
+
+    /**
+     * Computes the field, with the distinct k-mers of the rows read from FASTQ files. A row counts every
+     * occurrence of a k-mer, and reads count it about as often as they cover it; such a row is scaled so
+     * that it sums to its distinct k-mers, the coverage taken as even along the path. A row of a FASTA
+     * genome is taken as it is.
+     *
+     * @param rows     the rows, as for {@link #compute(Map)}
+     * @param distinct per tax id of a node, the distinct k-mers of each of its rows, nought for one to take
+     *                 as it is; or {@code null}
+     * @return the field
+     */
+    public GDistJaccard compute(Map<String, long[][]> rows, Map<String, long[]> distinct) {
         List<Genome> genomes = new ArrayList<>();
         List<String> taxIds = new ArrayList<>();
         List<Integer> indices = new ArrayList<>();
@@ -102,13 +117,21 @@ public class JaccardComputer {
                 path.add(n);
             }
             long[][] nodeRows = e.getValue();
+            long[] nodeDistinct = distinct == null ? null : distinct.get(e.getKey());
             for (int i = 0; i < nodeRows.length; i++) {
                 Genome genome = new Genome();
                 genome.path = path.toArray(new SmallTaxIdNode[0]);
                 genome.kmers = new long[genome.path.length];
+                long sum = 0;
                 for (int d = 0; d < genome.kmers.length && d < nodeRows[i].length; d++) {
-                    genome.kmers[d] = nodeRows[i][d];
-                    genome.total += nodeRows[i][d];
+                    sum += nodeRows[i][d];
+                }
+                long target = nodeDistinct != null && i < nodeDistinct.length && nodeDistinct[i] > 0
+                        ? nodeDistinct[i] : sum;
+                double scale = sum > 0 ? (double) target / sum : 1;
+                for (int d = 0; d < genome.kmers.length && d < nodeRows[i].length; d++) {
+                    genome.kmers[d] = Math.round(nodeRows[i][d] * scale);
+                    genome.total += genome.kmers[d];
                 }
                 genomes.add(genome);
                 taxIds.add(e.getKey());

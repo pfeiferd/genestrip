@@ -144,7 +144,17 @@ public enum Rank {
 	 * Appended last for the reason given at {@link #GENOME}: the rank of a node is stored as its
 	 * enum ordinal, so appending is what keeps already written databases readable.
 	 */
-	OTHER("OTHER", REFINED.level + 5);
+	OTHER("OTHER", REFINED.level + 5),
+	/**
+	 * Artificial rank of the node below a hook taxon that holds the isolates {@code additional.txt} hooks
+	 * in there by lines {@code <id>?<taxid>}: one such node per hook, its children the isolates'
+	 * {@code GENOME} nodes. FT refines it, so the {@link #REFINED} nodes it inserts come below it, and its
+	 * level sits just above theirs.
+	 * <p>
+	 * Appended last for the reason given at {@link #GENOME}: the rank of a node is stored as its enum
+	 * ordinal, so appending is what keeps already written databases readable.
+	 */
+	ISOLATES("ISOLATES", REFINED.level - 5);
 
 	/** Level value indicating that a rank has no well-defined level in the taxonomy. */
 	public static final int INDETERMINATE_LEVEL = -1;
@@ -161,11 +171,11 @@ public enum Rank {
 	 * rather than a rank of the NCBI taxonomy.
 	 *
 	 * @return {@code true} for {@link #REFINED}, {@link #DATA}, {@link #FILE}, {@link #GENOME},
-	 *         {@link #ID} and {@link #OTHER}
+	 *         {@link #ID}, {@link #OTHER} and {@link #ISOLATES}
 	 */
 	public boolean isArtificial() {
 		return this == REFINED || this == DATA || this == FILE || this == GENOME || this == ID
-				|| this == OTHER;
+				|| this == OTHER || this == ISOLATES;
 	}
 
 	/**

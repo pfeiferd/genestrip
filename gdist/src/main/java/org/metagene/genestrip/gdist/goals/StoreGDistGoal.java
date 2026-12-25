@@ -93,6 +93,8 @@ public class StoreGDistGoal<P extends GSProject> extends FileGoal<P> {
         }
         if (rowsOn) {
             entries.put(GDistDBFile.ROWS_ENTRY, data.getTopicRows());
+            // Only with rows read from FASTQ files; an older one goes with the rows it was made for.
+            entries.put(GDistDBFile.DISTINCT_ENTRY, data.getDistinct());
         }
         if (getLogger().isInfoEnabled()) {
             getLogger().info("Adding " + entries.keySet() + " to " + file);
@@ -112,9 +114,9 @@ public class StoreGDistGoal<P extends GSProject> extends FileGoal<P> {
         try {
             Map<String, Object> entries = new HashMap<>();
             for (String entry : new String[] { GDistDBFile.ENTRY, GDistDBFile.PARTS_ENTRY,
-                    GDistDBFile.SOURCES_ENTRY, GDistDBFile.ROWS_ENTRY,
+                    GDistDBFile.SOURCES_ENTRY, GDistDBFile.ROWS_ENTRY, GDistDBFile.DISTINCT_ENTRY,
                     // Computed from the rows: stale without them.
-                    GDistDBFile.JACCARD_ENTRY }) {
+                    GDistDBFile.JACCARD_ENTRY, GDistDBFile.ISOLATE_JACCARD_ENTRY }) {
                 if (GDistDBFile.has(dbFile, entry)) {
                     entries.put(entry, null);
                 }

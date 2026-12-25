@@ -50,6 +50,13 @@ public final class GDistDBFile {
     public static final String SOURCES_ENTRY = "gdist-sources.ser";
     /** The name of the entry holding the rows of the topic model. */
     public static final String ROWS_ENTRY = "gdist-rows.ser";
+    /**
+     * The name of the entry holding, for the rows read from FASTQ files, the distinct k-mers on their path,
+     * aligned with the rows of their node; there only if there are such rows.
+     */
+    public static final String DISTINCT_ENTRY = "gdist-distinct.ser";
+    /** The entry of the exact Jaccard indices of the isolates, see {@link GDistIsolateJaccard}. */
+    public static final String ISOLATE_JACCARD_ENTRY = "gdist-isolatejaccard.ser";
     /** The entry of the Jaccard field. */
     public static final String JACCARD_ENTRY = "gdist-jaccard.ser";
 
@@ -109,7 +116,8 @@ public final class GDistDBFile {
         return new GDistData(positions ? (GDistPositions) readEntry(dbFile, ENTRY) : null,
                 positions ? (Map<String, String>) readEntry(dbFile, SOURCES_ENTRY) : null,
                 positions ? (Map<String, long[]>) readEntry(dbFile, PARTS_ENTRY) : null,
-                rows ? (Map<String, long[][]>) readEntry(dbFile, ROWS_ENTRY) : null);
+                rows ? (Map<String, long[][]>) readEntry(dbFile, ROWS_ENTRY) : null,
+                rows ? (Map<String, long[]>) readEntry(dbFile, DISTINCT_ENTRY) : null);
     }
 
     /**

@@ -52,6 +52,11 @@ public enum GDistConfigKey implements ConfigKey {
     @MDDescription("The most genomes `gdjaccard` computes a Jaccard field for. The field holds five bytes per pair of genomes, about 250 MB for 10000 genomes; with more genomes than this the goal fails instead.")
     GD_JACCARD_MAX_GENOMES("jaccardMaxGenomes", new ConfigParamInfo.IntConfigParamInfo(2, 60000, 10000),
             GDistGoalKey.GD_JACCARD),
+    /** The most isolates below a hook that gdisolatejaccard compares with each other. */
+    @MDDescription("The most isolates below a hook that `gdisolatejaccard` compares exactly with each other, besides with the genomes below the hook. It holds the *k*-mers of all of them at once for that; with more, the Jaccard indices of the isolates with each other stay estimated.")
+    GD_ISOLATE_JACCARD_MAX("isolateJaccardMax", new ConfigParamInfo.IntConfigParamInfo(0, Integer.MAX_VALUE, 100),
+            GDistGoalKey.GD_ISOLATE_JACCARD),
+
     /** The least Jaccard index of a pair gdjaccardcsv writes. */
     @MDDescription("The least Jaccard index of a pair of genomes that `gdjaccardcsv` writes.")
     GD_JACCARD_CSV_MIN("jaccardCSVMin", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0),

@@ -45,6 +45,8 @@ public class GDistData implements Serializable {
     private final Map<String, String> sources;
     /** Per genome the update considered, its k-mers per node of the database: the rows of the topic model. */
     private final Map<String, long[][]> topicRows;
+    /** For the rows read from FASTQ files, the distinct k-mers on their path, aligned with the rows. */
+    private final Map<String, long[]> distinct;
 
     /**
      * Creates the data.
@@ -59,6 +61,22 @@ public class GDistData implements Serializable {
      */
     public GDistData(GDistPositions positions, Map<String, String> sources, Map<String, long[]> kmersPerPart,
                      Map<String, long[][]> topicRows) {
+        this(positions, sources, kmersPerPart, topicRows, null);
+    }
+
+    /**
+     * Creates the data with the distinct k-mers of the rows read from FASTQ files.
+     *
+     * @param positions    the positions, or {@code null}
+     * @param sources      as for the other constructor
+     * @param kmersPerPart as for the other constructor
+     * @param topicRows    as for the other constructor
+     * @param distinct     per tax id of a node with rows read from FASTQ files, the distinct k-mers on the
+     *                     path of each of its rows, nought for a row of a FASTA genome; or {@code null}
+     */
+    public GDistData(GDistPositions positions, Map<String, String> sources, Map<String, long[]> kmersPerPart,
+                     Map<String, long[][]> topicRows, Map<String, long[]> distinct) {
+        this.distinct = distinct == null ? null : new HashMap<>(distinct);
         this.positions = positions;
         this.sources = sources == null ? null : new HashMap<>(sources);
         this.kmersPerPart = kmersPerPart == null ? null : new HashMap<>(kmersPerPart);
@@ -104,5 +122,17 @@ public class GDistData implements Serializable {
      */
     public Map<String, long[][]> getTopicRows() {
         return topicRows;
+    }
+
+    /**
+     * Returns, per tax id of a node with rows read from FASTQ files, the distinct k-mers on the path of each
+     * of its rows, aligned with the rows; nought for a row of a FASTA genome, whose row sum is that number
+     * but for the repeats. A row counts every occurrence of a k-mer, and reads count it about as often as
+     * they cover it.
+     *
+     * @return the distinct k-mers, or {@code null} if no row was read from FASTQ files
+     */
+    public Map<String, long[]> getDistinct() {
+        return distinct;
     }
 }
