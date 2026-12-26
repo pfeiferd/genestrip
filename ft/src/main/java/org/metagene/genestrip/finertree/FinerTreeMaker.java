@@ -27,6 +27,12 @@ package org.metagene.genestrip.finertree;
 import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.GSMaker;
 import org.metagene.genestrip.finertree.cluster.DendrogramNode;
+import org.metagene.genestrip.finertree.goals.IsolatesSplitGoal;
+import org.metagene.genestrip.finertree.goals.IsolateFiltersGoal;
+import org.metagene.genestrip.refseq.AdapterKMers;
+import org.metagene.genestrip.goals.LoadDBGoal;
+import org.metagene.genestrip.goals.refseq.ExtractRefSeqCSVGoal;
+import org.metagene.genestrip.finertree.goals.IsolatesExtractGoal;
 import org.metagene.genestrip.finertree.goals.*;
 import org.metagene.genestrip.goals.*;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
@@ -118,6 +124,9 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal = (ObjectGoal<Map<File, TaxTree.TaxIdNode>, P>) getGoal(GSGoalKey.ADD_FASTAS);
         ObjectGoal<AccessionMap, P> accessionMapGoal = (ObjectGoal<AccessionMap, P>) getGoal(GSGoalKey.ACCMAP);
         ObjectGoal<Database, P> storeGoal = (ObjectGoal<Database, P>) getGoal(GSGoalKey.LOAD_DB);
+        // The goals of ft.isolatesSplit are always there; with it off they pass the database on unchanged.
+        storeGoal = createIsolatesSplitGoals(storeGoal, categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal,
+                additionalGoal, accessionMapGoal);
         // The sizing goal is registered like any other but depended upon lazily: being an ObjectGoal it
         // is never made on its own account, only when the bloom goal asks it for its value, which it
         // does exactly when `kmerIndexSizing' calls for the estimate. Configured to the conservative
@@ -246,6 +255,32 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
             }
         };
         registerGoal(ftclearGoal);
+    }
+
+    // The goals that split the k-mers below the hooks of isolates before FT refines (ft.isolatesSplit): the
+    // genomes below the hooks are extracted, Bloom filters of the k-mers all children of a hook carry are
+    // written without the database, and the database is then split by them. Returns the goal of the
+    // database the goals of FT work on.
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    protected ObjectGoal<Database, P> createIsolatesSplitGoals(ObjectGoal<Database, P> loadDBGoal,
+            ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal, ObjectGoal<TaxNodeSelection, P> taxNodesGoal,
+            ObjectGoal<TaxTree, P> taxTreeGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
+            ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal, ObjectGoal<AccessionMap, P> accessionMapGoal) {
+        P project = getProject();
+        IsolatesExtractGoal<P> extractGoal = new IsolatesExtractGoal<>(project, FTGoalKey.ISOLATES_EXTRACT,
+                getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, accessionMapGoal);
+        registerGoal(extractGoal);
+        ExtractRefSeqCSVGoal<P> extractCSVGoal = new ExtractRefSeqCSVGoal<>(project, FTGoalKey.ISOLATES_EXTRACT_CSV,
+                extractGoal);
+        registerGoal(extractCSVGoal);
+        IsolateFiltersGoal<P> filtersGoal = new IsolateFiltersGoal<>(project, FTGoalKey.ISOLATE_FILTERS,
+                getExecutionContext(project), taxTreeGoal, extractCSVGoal, additionalGoal,
+                (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS));
+        registerGoal(filtersGoal);
+        IsolatesSplitGoal<P> splitGoal = new IsolatesSplitGoal<>(project, FTGoalKey.ISOLATES_SPLIT, loadDBGoal,
+                filtersGoal);
+        registerGoal(splitGoal);
+        return splitGoal;
     }
 
     /**

@@ -55,8 +55,6 @@ public final class GDistDBFile {
      * aligned with the rows of their node; there only if there are such rows.
      */
     public static final String DISTINCT_ENTRY = "gdist-distinct.ser";
-    /** The entry of the exact Jaccard indices of the isolates, see {@link GDistIsolateJaccard}. */
-    public static final String ISOLATE_JACCARD_ENTRY = "gdist-isolatejaccard.ser";
     /** The entry of the Jaccard field. */
     public static final String JACCARD_ENTRY = "gdist-jaccard.ser";
 

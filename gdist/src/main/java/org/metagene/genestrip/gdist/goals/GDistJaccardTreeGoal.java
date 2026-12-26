@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.finertree.cluster.DendrogramNode;
@@ -29,7 +28,6 @@ import org.metagene.genestrip.finertree.cluster.Similarity;
 import org.metagene.genestrip.finertree.cluster.SimpleAggloClustering;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
-import org.metagene.genestrip.gdist.store.GDistIsolateJaccard;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
@@ -55,9 +53,6 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
 
     private final ObjectGoal<Database, P> dbGoal;
     private final GDistJaccardGoal<P> jaccardGoal;
-    // The exact Jaccard indices of the isolates and, per isolate, its nearest genome, while the goal is made.
-    private GDistIsolateJaccard isolates;
-    private Map<String, Integer> nearest;
 
     /**
      * Creates the goal.
@@ -87,13 +82,7 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
         if (jaccard == null) {
             throw new IllegalStateException("No Jaccard field in " + jaccardGoal.getFile());
         }
-        try {
-            isolates = (GDistIsolateJaccard) GDistDBFile.readEntry(jaccardGoal.getFile(),
-                    GDistDBFile.ISOLATE_JACCARD_ENTRY);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-        nearest = isolates == null ? Collections.<String, Integer>emptyMap() : isolates.getNearest();
+
         SmallTaxTree tree = copy(dbGoal.get().getTaxTree());
 
         // The genomes: those of the field at a genome node, one per node.
@@ -129,8 +118,6 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
             getLogger().info("Tree of " + genomes.size() + " genomes estimated from the Jaccard field by " + method
                     + ", " + counter[0] + " clusters.");
         }
-        isolates = null;
-        nearest = null;
         set(tree);
     }
 
@@ -185,26 +172,13 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
         }
     }
 
-    // The name of a genome node in the database's tree, its tax id if it has none.
-    private String nearestName(String taxId) {
-        SmallTaxIdNode n = dbGoal.get().getTaxTree().getNodeByTaxId(taxId);
-        return n == null || n.getName() == null ? taxId : n.getName();
-    }
-
     /**
-     * Returns the name of a genome in the estimated tree: its own and that of its species, if it has one;
-     * for an isolate, its own and the genome it is nearest to by {@code gdisolatejaccard}, with their
-     * Jaccard index.
+     * Returns the name of a genome in the estimated tree: its own and that of its species, if it has one.
      *
      * @param genome the genome node in the taxonomy
      * @return the name
      */
     protected String genomeName(SmallTaxIdNode genome) {
-        Integer near = nearest.get(genome.getTaxId());
-        if (near != null) {
-            return genome.getName() + " (nearest " + nearestName(isolates.getTaxId2(near)) + ", J "
-                    + DF.format(isolates.getJaccard(near)) + ")";
-        }
         for (SmallTaxIdNode n = genome.getParent(); n != null; n = n.getParent()) {
             if (n.getRankOrdinal() == Rank.SPECIES.ordinal()) {
                 return genome.getName() + " (" + n.getName() + ")";

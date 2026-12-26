@@ -11,7 +11,6 @@
 package org.metagene.genestrip.gdist;
 
 import org.metagene.genestrip.goals.refseq.AssemblyMetadataGoal;
-import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSGoalKey;
@@ -24,8 +23,6 @@ import org.metagene.genestrip.gdist.goals.GDistJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeDBGoal;
-import org.metagene.genestrip.gdist.goals.GDistIsolateJaccardGoal;
-import org.metagene.genestrip.gdist.goals.GDistIsolateJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.eval.GDistTrueJaccardCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardRankTreeGoal;
 import org.metagene.genestrip.goals.LoadDBGoal;
@@ -87,6 +84,10 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         super.createGoals();
         P project = getProject();
         ObjectGoal<Database, P> loadDBGoal = (ObjectGoal<Database, P>) getGoal(GSGoalKey.LOAD_DB);
+        // The database the goals of gdist start from, before FT refines it: the one of ftisolatesplit, on
+        // which the k-mer index of FT counts, so that the rows, the counts and the tree are those of one
+        // database. With ft.isolatesSplit off, it is that of loaddb.
+        ObjectGoal<Database, P> baseDBGoal = (ObjectGoal<Database, P>) getGoal(FTGoalKey.ISOLATES_SPLIT);
         ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal = (ObjectGoal<Set<RefSeqCategory>, P>) getGoal(GSGoalKey.CATEGORIES);
         ObjectGoal<TaxNodeSelection, P> taxNodesGoal = (ObjectGoal<TaxNodeSelection, P>) getGoal(GSGoalKey.TAXNODES);
         ObjectGoal<TaxTree, P> taxTreeGoal = (ObjectGoal<TaxTree, P>) getGoal(GSGoalKey.TAXTREE);
@@ -100,7 +101,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         AssemblyMetadataGoal<P> assemblyMetaGoal = (AssemblyMetadataGoal<P>) getGoal(GSGoalKey.ASSEMBLYMETA);
         GDistLayoutGoal<P> layoutGoal = new GDistLayoutGoal<>(project, GDistGoalKey.GD_LAYOUT,
                 getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
-                accessionMapGoal, loadDBGoal, assemblyMetaGoal, taxTreeGoal);
+                accessionMapGoal, baseDBGoal, assemblyMetaGoal, taxTreeGoal);
         registerGoal(layoutGoal);
 
         // One pass over the genomes, for the positions, the rows of the topic model or both, as configured.
@@ -108,7 +109,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         File dbFile = project.getDBPath() == null ? dbFileGoal.getFile() : new File(project.getDBPath());
         GDistComputeGoal<P> computeGoal = new GDistComputeGoal<>(project, GDistGoalKey.GD_COMPUTE,
                 getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
-                accessionMapGoal, loadDBGoal, layoutGoal, assemblyMetaGoal, dbFile, null, taxTreeGoal);
+                accessionMapGoal, baseDBGoal, layoutGoal, assemblyMetaGoal, dbFile, null, taxTreeGoal);
         registerGoal(computeGoal);
 
         StoreGDistGoal<P> gdDBGoal = new StoreGDistGoal<>(project, GDistGoalKey.GD_DB, dbFileGoal, computeGoal);
@@ -117,35 +118,25 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         // The Jaccard field of the genomes, on the database of Genestrip: from its rows and what the
         // k-mer index of FT counted on it. The topic model of either database takes it, as their genomes
         // are the same.
-        // The exact Jaccard indices of the isolates additional.txt hooks in, which the field takes in place of
-        // its estimates.
-        GDistIsolateJaccardGoal<P> isolateJaccardGoal = new GDistIsolateJaccardGoal<>(project,
-                GDistGoalKey.GD_ISOLATE_JACCARD, gdDBGoal, loadDBGoal, (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV),
-                additionalGoal, (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS));
-        registerGoal(isolateJaccardGoal);
-        registerGoal(new GDistIsolateJaccardCSVGoal<>(project, GDistGoalKey.GD_ISOLATE_JACCARD_CSV,
-                project.getOutputFile(GDistGoalKey.GD_ISOLATE_JACCARD_CSV.getName(), GSFileType.CSV, false),
-                isolateJaccardGoal, loadDBGoal, getGoal(FTGoalKey.FTSETUP)));
-        GDistJaccardGoal<P> jaccardGoal = new GDistJaccardGoal<>(project, GDistGoalKey.GD_JACCARD, gdDBGoal, loadDBGoal,
-                (ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P>) getGoal(FTGoalKey.INTERSECT_COUNT),
-                isolateJaccardGoal);
+        GDistJaccardGoal<P> jaccardGoal = new GDistJaccardGoal<>(project, GDistGoalKey.GD_JACCARD, gdDBGoal, baseDBGoal,
+                (ObjectGoal<KMerIntersectCountGoal.IntersectionsPerNode, P>) getGoal(FTGoalKey.INTERSECT_COUNT));
         registerGoal(jaccardGoal);
         createMatchGoals(gdDBGoal, GDistGoalKey.LOAD_GD, GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES,
-                GDistGoalKey.GD_TOPICS, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, loadDBGoal, jaccardGoal);
+                GDistGoalKey.GD_TOPICS, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, baseDBGoal, jaccardGoal);
         registerGoal(new GDistTrueJaccardCSVGoal<>(project, GDistGoalKey.GD_TRUE_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_TRUE_JACCARD_CSV.getName(), GSFileType.CSV, false),
-                (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV), loadDBGoal, jaccardGoal,
+                (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV), baseDBGoal, jaccardGoal,
                 (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS), additionalGoal,
                 getGoal(FTGoalKey.FTSETUP)));
         GDistJaccardTreeGoal<P> jaccardTreeGoal = new GDistJaccardTreeGoal<>(project, GDistGoalKey.GD_JACCARD_TREE,
-                loadDBGoal, jaccardGoal, getGoal(FTGoalKey.FTSETUP));
+                baseDBGoal, jaccardGoal, getGoal(FTGoalKey.FTSETUP));
         registerGoal(jaccardTreeGoal);
         GDistJaccardRankTreeGoal<P> jaccardRankTreeGoal = new GDistJaccardRankTreeGoal<>(project,
-                GDistGoalKey.GD_JACCARD_RANK_TREE, loadDBGoal, jaccardTreeGoal);
+                GDistGoalKey.GD_JACCARD_RANK_TREE, baseDBGoal, jaccardTreeGoal);
         registerGoal(jaccardRankTreeGoal);
         GDistJaccardTreeDBGoal<P> jaccardTreeUpdateGoal = new GDistJaccardTreeDBGoal<>(project,
                 GDistGoalKey.GD_JACCARD_TREE_UPDATE, getExecutionContext(project), categoriesGoal, taxNodesGoal,
-                taxTreeGoal, fnaFilesGoal, additionalGoal, accessionMapGoal, loadDBGoal, jaccardRankTreeGoal,
+                taxTreeGoal, fnaFilesGoal, additionalGoal, accessionMapGoal, baseDBGoal, jaccardRankTreeGoal,
                 getGoal(FTGoalKey.FTSETUP));
         registerGoal(jaccardTreeUpdateGoal);
         StoreDBGoal<P> jaccardTreeStoreGoal = new StoreDBGoal<>(project, GDistGoalKey.GD_JACCARD_TREE_DB,
@@ -161,7 +152,7 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
-                loadDBGoal, getGoal(FTGoalKey.FTSETUP)));
+                baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
 
         // The FT update keeps every k-mer at its store index, so the positions of the database of
         // Genestrip serve the FT database as well: taken from its file if they are there, computed on it

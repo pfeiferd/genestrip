@@ -34,10 +34,8 @@ public class GDistJaccard implements Serializable {
     public static final byte SCALED = 1;
     /** No count at the meeting node: the shared k-mers there are estimated as at the nodes above it. */
     public static final byte ESTIMATED = 2;
-    /** Computed exactly from the genomes' k-mers: an isolate and a genome below its hook, see {@link GDistIsolateJaccard}. */
-    public static final byte EXACT = 3;
 
-    private static final String[] KIND_NAMES = { "counted", "scaled", "estimated", "exact" };
+    private static final String[] KIND_NAMES = { "counted", "scaled", "estimated" };
 
     /** Per genome, the tax id of the node it sits at. */
     private final String[] nodeTaxIds;

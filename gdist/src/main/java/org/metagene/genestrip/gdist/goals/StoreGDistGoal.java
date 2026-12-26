@@ -116,7 +116,7 @@ public class StoreGDistGoal<P extends GSProject> extends FileGoal<P> {
             for (String entry : new String[] { GDistDBFile.ENTRY, GDistDBFile.PARTS_ENTRY,
                     GDistDBFile.SOURCES_ENTRY, GDistDBFile.ROWS_ENTRY, GDistDBFile.DISTINCT_ENTRY,
                     // Computed from the rows: stale without them.
-                    GDistDBFile.JACCARD_ENTRY, GDistDBFile.ISOLATE_JACCARD_ENTRY }) {
+                    GDistDBFile.JACCARD_ENTRY }) {
                 if (GDistDBFile.has(dbFile, entry)) {
                     entries.put(entry, null);
                 }

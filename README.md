@@ -422,7 +422,7 @@ The update moves the *k*-mers that the isolates share with a genome elsewhere be
 
 From a FASTQ file of such a line, a *k*-mer only enters the database if it occurs at least twice in the file. This leaves out most of the *k*-mers made by sequencing errors. It is done by a Bloom filter per file (see `isolateFilterFpp`), sized by `fillsize` and kept in `<project>_isolatefilter.csv` next to the database.
 
-In gdist, `gdisolatejaccard` computes the exact Jaccard indices of the isolates with the genomes below their hook, which `gdjaccard` takes instead of its estimates.
+With `ft.isolatesSplit`, Genestrip-FT first moves all other children of the hook below the `ISOLATES` node and keeps at the hook only the *k*-mers that all of them carry; it then refines the `ISOLATES` node with the isolates and the genomes of the hook together, so that each isolate is clustered with its nearest genomes.
 
 #### Automated download of additional fasta files per project
 

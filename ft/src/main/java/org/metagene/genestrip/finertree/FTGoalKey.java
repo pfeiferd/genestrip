@@ -77,6 +77,18 @@ public enum FTGoalKey implements GoalKey {
     /** Updates the database with the refined taxonomy tree and reassigns the k-mers accordingly. */
     @MDDescription("Update the database by integrating the refined taxonomy tree and reassigning *k*-mers under the genus ranks accordingly.")
     UPDATE_STORE_GOAL("ftupdatedb"),
+    /** Extracts the genomes below the hooks of isolates. */
+    @MDDescription("With `ft.isolatesSplit`: extract, as `extractrefseqfasta` does, the contigs of the genomes below the hooks of isolates (lines `<id>?<taxid>` of `additional.txt`), but not the isolates themselves.")
+    ISOLATES_EXTRACT("ftisolatesextract"),
+    /** Lists the contigs of ftisolatesextract as a CSV file. */
+    @MDDescription("With `ft.isolatesSplit`: list the contigs of `ftisolatesextract` with their tax ids, as `extractrefseqcsv` does.")
+    ISOLATES_EXTRACT_CSV("ftisolatesextractcsv"),
+    /** Finds the k-mers all children of a hook of isolates carry. */
+    @MDDescription("With `ft.isolatesSplit`: find, for every hook of isolates, the *k*-mers all children of the hook carry, each isolate counting as a child of its own, without the database. The children are read by the files of their genomes (the isolates' own files and those of `ftisolatesextract`); each thread takes child after child and keeps the *k*-mers all its children so far carry in a Bloom filter: a *k*-mer of the current child that the old filter holds goes into a new one, which takes the old one's place (`ft.isolatesSplitFpp`). The last filter of each thread is written, per hook, to a zip file.")
+    ISOLATE_FILTERS("ftisolatefilters", true),
+    /** Splits the k-mers below a hook of isolates. */
+    @MDDescription("With `ft.isolatesSplit`: move all other children of every hook of isolates below its node of isolates (rank `ISOLATES`), beside the isolates, and of the *k*-mers at the hook keep there only those every filter of `ftisolatefilters` holds, those all children carry; the others go to the node of isolates. The hook then has that node as its only child, and FT refines it with the rest, clustering each isolate with the genomes of the hook. The goals of FT work on this database instead of the one of `loaddb`.")
+    ISOLATES_SPLIT("ftisolatesplit"),
     /** Stores the updated (FT) database. */
     @MDDescription("Store the updated database.")
     FTDB("ftdb", true),

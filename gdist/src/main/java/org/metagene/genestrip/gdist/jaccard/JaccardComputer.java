@@ -11,6 +11,7 @@
 package org.metagene.genestrip.gdist.jaccard;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,8 @@ public class JaccardComputer {
     private final Object2LongMap<String> kmersPerNode;
     private final IntersectionsPerNode intersections;
     private final double indexFpp;
-    private final Map<SmallTaxIdNode, Integer> slots;
+    // The nodes the index has counts for, by tax id: they may be nodes of another tree than this one.
+    private final Map<String, SmallTaxIdNode> countNodes;
 
     /**
      * Creates the computer.
@@ -60,13 +62,10 @@ public class JaccardComputer {
         this.kmersPerNode = kmersPerNode;
         this.intersections = intersections;
         this.indexFpp = indexFpp;
-        slots = new IdentityHashMap<>();
-        for (SmallTaxIdNode node : tree) {
-            SmallTaxIdNode[] children = node.getSubNodes();
-            if (children != null) {
-                for (int i = 0; i < children.length; i++) {
-                    slots.put(children[i], i);
-                }
+        countNodes = new HashMap<>();
+        if (intersections != null) {
+            for (SmallTaxIdNode n : intersections.getParentNodes()) {
+                countNodes.put(n.getTaxId(), n);
             }
         }
     }
@@ -163,6 +162,46 @@ public class JaccardComputer {
 
     // The k-mers two genomes share: at their meeting node from the index where it has counts, at the
     // nodes above it estimated, among the k-mers the child subtree holding both carries there.
+    /**
+     * Returns the node the index has the counts of a node under: the one of the same tax id, as the counts
+     * may have been made on another copy of the tree.
+     *
+     * @param node the node of this tree
+     * @return the node of the counts, or {@code null} if there are none
+     */
+    protected SmallTaxIdNode countNode(SmallTaxIdNode node) {
+        return countNodes.get(node.getTaxId());
+    }
+
+    /**
+     * Returns the slot of the counts of the index for a child of a meeting node: the index of the child's
+     * tax id among the children of the node of the counts.
+     *
+     * @param meet  the meeting node
+     * @param child the child
+     * @return the slot, or -1 if the node of the counts has no such child
+     */
+    protected int slotOf(SmallTaxIdNode meet, SmallTaxIdNode child) {
+        SmallTaxIdNode[] children = countNode(meet).getSubNodes();
+        for (int i = 0; i < children.length; i++) {
+            if (children[i].getTaxId().equals(child.getTaxId())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Returns the slot of the counts of the index for the genomes sitting at a meeting node itself: the one
+     * after the children of the node of the counts.
+     *
+     * @param meet the meeting node
+     * @return the slot
+     */
+    protected int otherSlot(SmallTaxIdNode meet) {
+        return countNode(meet).getSubNodes().length;
+    }
+
     private double sharedKMers(Genome g, Genome h, Map<SmallTaxIdNode, int[]> below, Map<SmallTaxIdNode, int[]> at,
                                byte[] kind) {
         // The paths end at the root: aligned from their ends, they agree up to the meeting node.
@@ -180,11 +219,19 @@ public class JaccardComputer {
         double shared = 0;
         if (hasCounts(meet)) {
             // A genome sitting at the meeting node itself is in the slot after the children.
-            int other = meet.getSubNodes().length;
-            int slotG = dg == 0 ? other : slots.get(g.path[dg - 1]);
-            int slotH = dh == 0 ? other : slots.get(h.path[dh - 1]);
+            int other = otherSlot(meet);
+            int slotG = dg == 0 ? other : slotOf(meet, g.path[dg - 1]);
+            int slotH = dh == 0 ? other : slotOf(meet, h.path[dh - 1]);
             boolean oneG = (dg == 0 ? at.get(meet)[0] : below.get(g.path[dg - 1])[0]) == 1;
             boolean oneH = (dh == 0 ? at.get(meet)[0] : below.get(h.path[dh - 1])[0]) == 1;
+            if (slotG < 0 || slotH < 0) {
+                kind[0] = GDistJaccard.ESTIMATED;
+                shared = estimated(meet, g.kmers[dg], h.kmers[dh]);
+                for (dg++, dh++; dg < g.path.length; dg++, dh++) {
+                    shared += estimatedIn(g.path[dg], g.path[dg - 1], g.kmers[dg], h.kmers[dh]);
+                }
+                return shared;
+            }
             double carriedG = carried(meet, slotG);
             double carriedH = carried(meet, slotH);
             double both = slotG == slotH ? carriedG : shared(meet, slotG, slotH);
@@ -215,8 +262,11 @@ public class JaccardComputer {
      * @return whether it has
      */
     protected boolean hasCounts(SmallTaxIdNode node) {
-        return intersections != null && node.getSubNodes() != null && node.getSubNodes().length > 0
-                && intersections.getParentNodes().contains(node);
+        if (intersections == null || node.getSubNodes() == null || node.getSubNodes().length == 0) {
+            return false;
+        }
+        SmallTaxIdNode c = countNode(node);
+        return c != null && c.getSubNodes() != null && c.getSubNodes().length > 0;
     }
 
     /**
@@ -253,7 +303,7 @@ public class JaccardComputer {
         if (!hasCounts(node)) {
             return estimated(node, kmersG, kmersH);
         }
-        double carried = carried(node, slots.get(child));
+        double carried = carried(node, slotOf(node, child));
         if (carried <= 0) {
             return 0;
         }
@@ -271,8 +321,9 @@ public class JaccardComputer {
      */
     protected double carried(SmallTaxIdNode node, int slot) {
         double p = indexFpp;
-        double counted = intersections.getIntersectionCount(node, slot, slot, false);
-        double all = intersections.getKMerSum(node);
+        SmallTaxIdNode c = countNode(node);
+        double counted = intersections.getIntersectionCount(c, slot, slot, false);
+        double all = intersections.getKMerSum(c);
         return Math.max(0, (counted - p * all) / (1 - p));
     }
 
@@ -289,8 +340,9 @@ public class JaccardComputer {
      */
     protected double shared(SmallTaxIdNode node, int slot1, int slot2) {
         double p = indexFpp;
-        double counted = intersections.getIntersectionCount(node, slot1, slot2, false);
-        double all = intersections.getKMerSum(node);
+        SmallTaxIdNode c = countNode(node);
+        double counted = intersections.getIntersectionCount(c, slot1, slot2, false);
+        double all = intersections.getKMerSum(c);
         double a = carried(node, slot1);
         double b = carried(node, slot2);
         return Math.max(0, (counted - p * (1 - p) * (a + b) - p * p * all) / ((1 - p) * (1 - p)));

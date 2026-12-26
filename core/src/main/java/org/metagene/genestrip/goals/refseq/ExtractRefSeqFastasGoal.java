@@ -90,6 +90,9 @@ public class ExtractRefSeqFastasGoal<P extends GSProject> extends FastaReaderGoa
 
     @Override
     protected void doMakeThis() {
+        // Made anew for every pass: the goal may be cleaned and made again, and the map of the last pass
+        // is its result, not to be refilled.
+        descr2TaxId = Collections.synchronizedMap(new HashMap<>());
         try {
             readFastas();
             set(descr2TaxId);

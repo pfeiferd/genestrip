@@ -46,6 +46,17 @@ public enum FTConfigKey implements ConfigKey {
     /** The cluster distance method used when performing agglomerative clustering. */
     @MDDescription("The cluster distance to be used when performing agglomerative clustering.")
     CLUSTER_METHOD("clusterMethod", new MethodConfigParamInfo(SimpleAggloClustering.Method.SINGLE_LINKAGE), FTGoalKey.DENDROGRAM),
+    /** Whether the k-mers below a hook of isolates are split before FT refines. */
+    @MDDescription("Whether FT first splits the *k*-mers below every hook of isolates (lines `<id>?<taxid>` of `additional.txt`): all children of the hook go below its node of isolates, only the *k*-mers every one of them carries stay at the hook, and FT refines the node of isolates with the rest, clustering the isolates and the genomes of the hook together (`ftisolatesextract`, `ftisolatefilters`, `ftisolatesplit`). "
+            + "Without it, the isolates stay below their node apart from the genomes of the hook, and the hook keeps every *k*-mer an isolate shares with one of them.")
+    ISOLATES_SPLIT("isolatesSplit", new ConfigParamInfo.BooleanConfigParamInfo(false), FTGoalKey.ISOLATES_SPLIT),
+    /** The false positive probability of the Bloom filters of ftisolatesplit. */
+    @MDDescription("The false positive probability of the Bloom filters with which `ftisolatefilters` finds the *k*-mers all children of a hook of isolates carry: about the chance, per thread, that a *k*-mer one child lacks stays at the hook nonetheless.")
+    ISOLATES_SPLIT_FPP("isolatesSplitFpp", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.001, true), FTGoalKey.ISOLATE_FILTERS),
+    /** The memory the Bloom filters of ftisolatefilters may take together, in MB. */
+    @MDDescription("The memory, in MB, the Bloom filters of `ftisolatefilters` may take together; `-1` for a quarter of the heap. A chain of filters reserves room for its first filter and the next before it starts and waits while that would exceed this budget, so the budget limits how many chains, one per thread, run at once - always at least one. With several hooks, a free thread starts on the next hook while the one before is still being read, as far as the budget goes.")
+    ISOLATE_FILTERS_MEMORY("isolateFiltersMemory", new ConfigParamInfo.IntConfigParamInfo(-1, Integer.MAX_VALUE, -1), FTGoalKey.ISOLATE_FILTERS),
+
     /** Whether the clustering merges on the Jaccard index rather than on containment. */
     @MDDescription("Whether the similarity of two of a node's children is their Jaccard index - the *k*-mers they share over the *k*-mers either has - or, with `false`, their containment: the shared *k*-mers over the smaller of the two sets. "
             + "It is what the clustering of `dendrogram` merges on. "

@@ -309,6 +309,17 @@ public class AdditionalFastasGoal<P extends GSProject> extends ObjectGoal<Map<Fi
 		return new File(getProject().getDBFile().getParentFile(), getProject().getName() + "_isolatefilter.csv");
 	}
 
+	/**
+	 * Returns the distinct k-mers of each FASTQ file of an isolate line that {@code fillsize} estimated,
+	 * sequencing errors included, as kept next to the database; empty before the database is built.
+	 *
+	 * @return the estimates by the absolute file
+	 * @throws IOException if the file of the estimates cannot be read
+	 */
+	public Map<File, Long> getIsolateSizes() throws IOException {
+		return readIsolateSizes(getIsolateFilterFile());
+	}
+
 	private Map<File, Long> readIsolateSizes(File file) throws IOException {
 		Map<File, Long> res = new HashMap<>();
 		if (file.exists()) {
