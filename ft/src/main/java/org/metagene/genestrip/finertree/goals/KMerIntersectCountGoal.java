@@ -29,6 +29,7 @@ import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
+import org.metagene.genestrip.finertree.index.KMerIndexBits;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -151,13 +152,14 @@ public class KMerIntersectCountGoal<P extends FTProject> extends KMerStoreWorkGo
      * @param key             the key under which this goal is registered
      * @param storeGoal       the goal providing the loaded database whose *k*-mer store is visited
      * @param bloomFilterGoal the goal providing the XOR *k*-mer index bloom filter
+     * @param bitsGoal        the goal providing the k-mer index as bit vectors ({@code ft.kmerIndexBits})
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
     public KMerIntersectCountGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal,
-                              ObjectGoal<ProbFilter, P> bloomFilterGoal,
+                              ObjectGoal<ProbFilter, P> bloomFilterGoal, ObjectGoal<KMerIndexBits, P> bitsGoal,
                               Goal<P>... deps) {
-        super(project, key, storeGoal, bloomFilterGoal, deps);
+        super(project, key, storeGoal, bloomFilterGoal, bitsGoal, deps);
         jaccardSim = booleanConfigValue(FTConfigKey.JACCARD_SIM);
     }
 

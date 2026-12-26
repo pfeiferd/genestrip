@@ -172,7 +172,7 @@ public abstract class AbstractGenDocFiles {
 			if (!isOwnGoal(key)) {
 				ps.print(" style=\"rounded, dashed\"");
 			} else if (isUserGoal(key)) {
-				ps.print(" style=\"bold\"");
+				ps.print(" style=\"rounded, bold\"");
 			}
 			ps.println("];");
 		}

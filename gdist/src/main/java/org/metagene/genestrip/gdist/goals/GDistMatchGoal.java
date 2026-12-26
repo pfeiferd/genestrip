@@ -74,7 +74,8 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
      * @param matchResGoal the goal of the match results
      * @param storeGoal    the goal of the database file with the rows of the topic model
      * @param dbGoal       the goal loading the database, for its tax tree
-     * @param topicsGoal   the goal of the fits of the topic model, or {@code null} for none
+     * @param topicsGoal   the goal of the fits of the topic model, asked for only with {@code gd.topics}, or
+     *                     {@code null} for none
      * @param deps         further goals this goal depends on
      */
     @SafeVarargs
@@ -148,7 +149,8 @@ public class GDistMatchGoal<P extends GSProject> extends MatchGoal<P> {
         // A reporter per key: it carries the fit of the topic model to that key's result.
         GDistReporter reporter = new GDistReporter(intConfigValue(GDistConfigKey.GD_RHO_PARTS),
                 new NodeSplit(doubleConfigValue(GSConfigKey.SHARED_FRACTION_CONFIDENCE)),
-                topicsGoal == null ? null : topicsGoal.get().get(key));
+                topicsGoal == null || !booleanConfigValue(GDistConfigKey.GD_TOPICS) ? null
+                        : topicsGoal.get().get(key));
         reporter.setGenomeKMers(genomeKMers);
         if (getLogger().isInfoEnabled()) {
             long inParts = 0;

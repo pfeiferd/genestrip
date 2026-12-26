@@ -72,7 +72,7 @@ public enum GDistGoalKey implements GoalKey {
 
     /** Adds the Jaccard field of the genomes to the database file. */
     @MDDescription("Compute the Jaccard field of the database of Genestrip and add it to the database file as the entry `gdist-jaccard.ser`: for every pair of genomes with a row of the topic model (`gd.topicRows`), the Jaccard index of their *k*-mer sets as far as the database holds them. No genome is read. Two genomes share *k*-mers only on the path from the node where they meet to the root. At the meeting node the shared *k*-mers come from the *k*-mer index of Genestrip-FT (goal `intersectcount`), which counts what every pair of child subtrees of a node shares at it; the counts are corrected for the false positives of the index (`ft.ftIndexBloomFilterFpp`). They are the pair's own if each of the two subtrees holds one genome; otherwise they are scaled by the share each genome has of its subtree. At the nodes above, the shared *k*-mers are estimated as the product of the two genomes' *k*-mers at the node by the *k*-mers the database holds there. A meeting node without counts is estimated in the same way.")
-    GD_JACCARD("gdjaccard", true),
+    GD_JACCARD("gdjaccard"),
     /** Writes the Jaccard field as a CSV file. */
     @MDDescription("Write the Jaccard field of `gdjaccard` as a CSV file, one line per pair of genomes with an index of at least `gd.jaccardCSVMin`. A genome is given by the tax id of the node it sits at, its index among the genomes there and the node's name. `meeting node` tells how the shared *k*-mers at the node where the two meet were arrived at: `counted`, `scaled` or `estimated`.")
     GD_JACCARD_CSV("gdjaccardcsv", true),

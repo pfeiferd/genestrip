@@ -82,9 +82,9 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
     private final List<Throwable> consumerThrowables = Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger doneCounter = new AtomicInteger();
     private ProgressBar progressBar;
-    // Decided once, when the goal is created, because it also decides whether the RefSeq download
-    // goal becomes a dependency - and dependencies are fixed at construction time.
-    private final boolean includeRefSeqFna;
+    // Whether the RefSeq release is read: fixed by the goal, or null for refseq.filldb, asked when the
+    // goal runs. The download goal is always a dependency, a weak one where the release is not read.
+    private final Boolean includeRefSeqFna;
 
     /**
      * Creates the reader goal with its category, tax-node, RefSeq-file-download and additional-file
@@ -102,16 +102,16 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
     public FastaReaderGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
                            ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                            ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal, Goal<P>... dependencies) {
-        this(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
-                project.booleanConfigValue(GSConfigKey.REF_SEQ_DB), dependencies);
+        this(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal, (Boolean) null,
+                dependencies);
     }
 
     /**
      * Creates the reader goal, stating explicitly whether it reads the RefSeq release.
      * <p>
-     * A goal that does not read it does not depend on it either: the download goal is then left out
-     * of the dependencies, so that requesting such a goal does not fetch and verify a RefSeq release
-     * whose content it will never look at. Only the goal that computes the lowest common ancestors
+     * The download goal is always a dependency, but a weak one for a goal that does not read the release,
+     * so that requesting such a goal does not fetch and verify a RefSeq release whose content it will
+     * never look at. Only the goal that computes the lowest common ancestors
      * passes {@code true} regardless of the configuration - see {@code DBGoal} for why.
      *
      * @param project           the project this goal belongs to
@@ -128,8 +128,16 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
                            ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
                            ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal, boolean includeRefSeqFna,
                            Goal<P>... dependencies) {
-        super(project, key, Goal.append(dependencies, categoriesGoal, taxNodesGoal,
-                includeRefSeqFna ? fnaFilesGoal : null, additionalGoal));
+        this(project, key, bundle, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
+                Boolean.valueOf(includeRefSeqFna), dependencies);
+    }
+
+    // includeRefSeqFna null: as refseq.filldb says when the goal runs.
+    private FastaReaderGoal(P project, GoalKey key, ExecutionContext bundle, ObjectGoal<Set<RefSeqCategory>, P> categoriesGoal,
+                            ObjectGoal<TaxNodeSelection, P> taxNodesGoal, RefSeqFnaFilesDownloadGoal fnaFilesGoal,
+                            ObjectGoal<Map<File, TaxTree.TaxIdNode>, P> additionalGoal, Boolean includeRefSeqFna,
+                            Goal<P>... dependencies) {
+        super(project, key, Goal.append(dependencies, categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal));
         this.categoriesGoal = categoriesGoal;
         this.taxNodesGoal = taxNodesGoal;
         this.fnaFilesGoal = fnaFilesGoal;
@@ -307,7 +315,13 @@ public abstract class FastaReaderGoal<T, P extends GSProject> extends ObjectGoal
      * @return {@code true} if the RefSeq {@code .fna} files should be read
      */
     protected final boolean isIncludeRefSeqFna() {
-        return includeRefSeqFna;
+        return includeRefSeqFna != null ? includeRefSeqFna : booleanConfigValue(GSConfigKey.REF_SEQ_DB);
+    }
+
+    @Override
+    public boolean isWeakDependency(Goal<P> toGoal) {
+        // The download is made only for a goal that reads the release.
+        return super.isWeakDependency(toGoal) || (toGoal == fnaFilesGoal && !isIncludeRefSeqFna());
     }
 
     /**

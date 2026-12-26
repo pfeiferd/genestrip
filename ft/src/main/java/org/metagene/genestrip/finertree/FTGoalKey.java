@@ -55,7 +55,7 @@ public enum FTGoalKey implements GoalKey {
     KMER_INDEX_BITS("kmerindexbits"),
     /** Stores the k-mer index bits. */
     @MDDescription("With `ft.kmerIndexBits`: store the *k*-mer index bits of `kmerindexbits`. They belong to the positions of the database's store: made for another database, they are refused when loaded.")
-    STORE_KMER_INDEX_BITS("storekmerindexbits", true),
+    STORE_KMER_INDEX_BITS("storekmerindexbits"),
     /** Loads the k-mer index bits. */
     @MDDescription("With `ft.kmerIndexBits`: load the *k*-mer index bits stored by `storekmerindexbits`.")
     LOAD_KMER_INDEX_BITS("loadkmerindexbits"),
@@ -73,10 +73,10 @@ public enum FTGoalKey implements GoalKey {
     BRANCH_HISTO("branchhisto"),
     /** Writes the branching-degree histograms of {@link #BRANCH_HISTO} to CSV, one row per node. */
     @MDDescription("Write the branching-degree histograms from `branchhisto` to a CSV file, one row per tree node.")
-    BRANCH_HISTO_CSV("branchhistocsv"),
+    BRANCH_HISTO_CSV("branchhistocsv", true),
     /** Aggregates the branching-degree histograms of {@link #BRANCH_HISTO} by rank into a CSV file. */
     @MDDescription("Aggregate the branching-degree histograms from `branchhisto` by taxonomic rank, one row per rank. Each node is turned into a relative branching-degree distribution (summing to one, excluding the OTHER column); for each branching degree from 1 up to 10, the mean, standard deviation, median and q1/q3 quartiles of that relative value across the rank's nodes are written as columns named `<degree>-avg`, `<degree>-stddev`, `<degree>-q1`, `<degree>-median`, `<degree>-q3`. Each row also starts with two summary blocks of the same five statistics: `childdeg-*` over the node's number of children in the database's taxonomy tree, and `kmerdeg-*` over the k-mer-weighted mean branching degree of the node (both excluding the OTHER column). Written to a CSV file.")
-    BRANCH_HISTO_RANK_CSV("branchhistorankcsv"),
+    BRANCH_HISTO_RANK_CSV("branchhistorankcsv", true),
     /** Loads the Bloom filter computed by {@link #KMER_INDEX_BLOOM} from disk. */
     @MDDescription("Load the Bloom filter computed via the goal `kmerindexbloom`.")
     LOAD_KMER_INDEX("loadkmerindex"),
@@ -94,7 +94,7 @@ public enum FTGoalKey implements GoalKey {
     ISOLATES_EXTRACT_CSV("ftisolatesextractcsv"),
     /** Finds the k-mers all children of a hook of isolates carry. */
     @MDDescription("With `ft.isolatesSplit`: find, for every hook of isolates, the *k*-mers all children of the hook carry, each isolate counting as a child of its own, without the database. The children are read by the files of their genomes (the isolates' own files and those of `ftisolatesextract`); each thread takes child after child and keeps the *k*-mers all its children so far carry in a Bloom filter: a *k*-mer of the current child that the old filter holds goes into a new one, which takes the old one's place (`ft.isolatesSplitFpp`). The last filter of each thread is written, per hook, to a zip file.")
-    ISOLATE_FILTERS("ftisolatefilters", true),
+    ISOLATE_FILTERS("ftisolatefilters"),
     /** Splits the k-mers below a hook of isolates. */
     @MDDescription("With `ft.isolatesSplit`: move all other children of every hook of isolates below its node of isolates (rank `ISOLATES`), beside the isolates, and of the *k*-mers at the hook keep there only those every filter of `ftisolatefilters` holds, those all children carry; the others go to the node of isolates. The hook then has that node as its only child, and FT refines it with the rest, clustering each isolate with the genomes of the hook. The goals of FT work on this database instead of the one of `loaddb`.")
     ISOLATES_SPLIT("ftisolatesplit"),
@@ -142,10 +142,10 @@ public enum FTGoalKey implements GoalKey {
     FT_QUALITY_COUNTS("ftqualcounts", false),
     /** Writes the per-tax-id quality metrics of {@link #DB_QUALITY_COUNTS} to a CSV file. */
     @MDDescription("Write the per-taxid quality metrics (tp, tp+fp, tp+fn, precision and recall) derived from `dbqualcounts` to a CSV file.")
-    DB_QUALITY("dbquality", false),
+    DB_QUALITY("dbquality", true),
     /** Writes the per-tax-id quality metrics of {@link #FT_QUALITY_COUNTS} to a CSV file. */
     @MDDescription("Same as `dbquality` but for an FT database, i.e. derived from `ftqualcounts`.")
-    FT_QUALITY("ftquality", false);
+    FT_QUALITY("ftquality", true);
 
     private final boolean forUser;
     private final String name;

@@ -160,16 +160,14 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         LoadKMerIndexBitsGoal<P> loadBitsGoal = new LoadKMerIndexBitsGoal<>(project, FTGoalKey.LOAD_KMER_INDEX_BITS,
                 bitsGoal, storeBitsGoal);
         registerGoal(loadBitsGoal);
-        ObjectGoal<?, P> indexGoal = project.booleanConfigValue(FTConfigKey.KMER_INDEX_BITS) ? loadBitsGoal
-                : loadKMerIndexGoal;
 
-        KMerIntersectCountGoal<P> intersectCountGoal = new KMerIntersectCountGoal(project, FTGoalKey.INTERSECT_COUNT, storeGoal, indexGoal);
+        KMerIntersectCountGoal<P> intersectCountGoal = new KMerIntersectCountGoal(project, FTGoalKey.INTERSECT_COUNT, storeGoal, loadKMerIndexGoal, loadBitsGoal);
         registerGoal(intersectCountGoal);
 
         KMerIntersectCSVGoal<P> csvGoal = new KMerIntersectCSVGoal(project, FTGoalKey.INTERSECT_CSV, storeGoal, intersectCountGoal);
         registerGoal(csvGoal);
 
-        KMerBranchHistoGoal<P> branchHistoGoal = new KMerBranchHistoGoal(project, FTGoalKey.BRANCH_HISTO, storeGoal, indexGoal);
+        KMerBranchHistoGoal<P> branchHistoGoal = new KMerBranchHistoGoal(project, FTGoalKey.BRANCH_HISTO, storeGoal, loadKMerIndexGoal, loadBitsGoal);
         registerGoal(branchHistoGoal);
 
         KMerBranchHistoCSVGoal<P> branchHistoCSVGoal = new KMerBranchHistoCSVGoal(project, FTGoalKey.BRANCH_HISTO_CSV, storeGoal, branchHistoGoal);
@@ -184,7 +182,7 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         DengrogramLaTeXGoal<P> laTeXGoal = new DengrogramLaTeXGoal(project, FTGoalKey.DENDRO_LATEX, storeGoal, dendrogramGoal, projectSetupGoal);
         registerGoal(laTeXGoal);
 
-        UpdateStoreGoal<P> updateStoreGoal = new UpdateStoreGoal(project, FTGoalKey.UPDATE_STORE_GOAL, storeGoal, dendrogramGoal, indexGoal);
+        UpdateStoreGoal<P> updateStoreGoal = new UpdateStoreGoal(project, FTGoalKey.UPDATE_STORE_GOAL, storeGoal, dendrogramGoal, loadKMerIndexGoal, loadBitsGoal);
         registerGoal(updateStoreGoal);
 
         StoreDBGoal<P> storeUpdatedDBGoal = new StoreDBGoal(project, FTGoalKey.FTDB,

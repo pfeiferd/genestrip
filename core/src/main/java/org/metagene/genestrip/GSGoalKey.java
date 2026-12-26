@@ -59,7 +59,7 @@ public enum GSGoalKey implements GoalKey {
 	DBCONF("dbconf", false),
 	/** Shows config information for a database without loading the database itself. */
 	@MDDescription("Show config information for a database - without (necessarily) loading the database itself.")
-	SHOWDBCONF("showdbconf", false),
+	SHOWDBCONF("showdbconf", true),
 	/** Writes information about a project's temporary database content to a CSV file. */
 	@MDDescription("Write information about a project's temporary database content to a CSV file.")
 	TEMP_DBINFO("tempdbinfo", false),
@@ -99,10 +99,10 @@ public enum GSGoalKey implements GoalKey {
 			+ "`phylum to genus`, `genus to species` and `species and below`, the mean number of a species' *k*-mers in "
 			+ "that interval (averaged over all species) together with the standard deviation and the box-plot quartiles "
 			+ "(`q1`, `median`, `q3`) over all species.")
-	KMER_RANK_STATS_CSV("kmerrankstatscsv"),
+	KMER_RANK_STATS_CSV("kmerrankstatscsv", true),
 	/** Transforms a fasta file or streaming resource to a fastq file. */
 	@MDDescription("Transform a fasta file or streaming resource to fastq file.")
-	FASTA2FASTQ("fasta2fastq"),
+	FASTA2FASTQ("fasta2fastq", true),
 	/** Reduces the fastq map to the keys whose CSV file of {@code match} is missing. */
 	@MDDescription("Reduce the fastq map to the keys whose CSV file of `match` is missing, so that `matchres` matches only these.")
 	MATCHMAP("matchmap"),
@@ -191,7 +191,7 @@ public enum GSGoalKey implements GoalKey {
 	@MDDescription("Derive the adapter fasta files that `adapterFastas` or `additional.txt` names and that are not there yet: "
 			+ "`UniVec_adapters.fa` with the adapters and primers of NCBI's UniVec_Core, and `Porechop_adapters.fa` with the "
 			+ "adapters and barcodes of Oxford Nanopore's kits, taken from the tool Porechop and shipped with Genestrip.")
-	ADAPTER_FASTA("adapterfasta", true, false),
+	ADAPTER_FASTA("adapterfasta", false, false),
 	/** Associates additional fasta files with tax ids in memory. */
 	@MDDescription("Associate additional fasta files with tax ids in memory.")
 	ADD_FASTAS("addfastas"),
@@ -248,7 +248,7 @@ public enum GSGoalKey implements GoalKey {
 	FASTA_DOWNLOAD("fastadownload", false, false),
 	/** Downloads and installs a project's database from a given URL. */
 	@MDDescription("Download and install a project's database via a given URL.")
-	DB_DOWNLOAD("dbdownload", false, false),
+	DB_DOWNLOAD("dbdownload", true, false),
 	/** Checks whether the downloaded RefSeq release matches the current release on the download server. */
 	@MDDescription("Check whether the downloaded RefSeq release is equal to the current release on the download server.")
 	CHECK_REFSEQ_RNUM("checkrefseqrnum"),
@@ -257,7 +257,7 @@ public enum GSGoalKey implements GoalKey {
 	EXTRACT_REFSEQ_FASTA("extractrefseqfasta"),
 	/** Runs {@code extractrefseqfasta} and generates the matching CSV file. */
 	@MDDescription("Run `extractrefseqfasta` and generate matching CSV file.")
-	EXTRACT_REFSEQ_CSV("extractrefseqcsv");
+	EXTRACT_REFSEQ_CSV("extractrefseqcsv", true);
 
 	private final boolean forUser;
 	private final String name;

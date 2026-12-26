@@ -28,6 +28,7 @@ import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.finertree.index.BloomChildIndex;
 import org.metagene.genestrip.finertree.index.ChildIndex;
+import org.metagene.genestrip.finertree.index.KMerIndexBits;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.rsimu.RSimuConfigKey;
 import org.metagene.genestrip.rsimu.match.HoldOut;
@@ -49,7 +50,8 @@ import org.metagene.genestrip.tax.SmallTaxTree;
  * @param <P> the project type
  */
 public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultGoal<P> {
-    private final ObjectGoal<?, P> kmerIndexGoal;
+    private final ObjectGoal<ProbFilter, P> kmerIndexGoal;
+    private final ObjectGoal<KMerIndexBits, P> kmerIndexBitsGoal;
     private final ObjectGoal<HoldOutCarriers, P> carriersGoal;
     private final ObjectGoal<SamplePlan, P> planGoal;
     // The k-mer index, once loaded: the Bloom filter or the bits.
@@ -68,6 +70,8 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
      * @param dataGoal      the goal loading the positions and the k-mers per part of the database
      * @param kmerIndexGoal the goal loading the k-mer index of FT on the database, asked for without
      *                      {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
+     * @param kmerIndexBitsGoal the same for the index as bit vectors, asked for instead with
+     *                      {@code ft.kmerIndexBits}
      * @param carriersGoal  the goal of the carriers of the held-out k-mers, asked for with
      *                      {@link RSimuConfigKey#RS_HOLD_OUT_EXACT}
      * @param planGoal      the goal of the sample plan, which tells what is held out
@@ -76,11 +80,13 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
     @SafeVarargs
     public RSimuMatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                                 ObjectGoal<Database, P> storeGoal, ExecutionContext bundle,
-                                ObjectGoal<GDistData, P> dataGoal, ObjectGoal<?, P> kmerIndexGoal,
+                                ObjectGoal<GDistData, P> dataGoal, ObjectGoal<ProbFilter, P> kmerIndexGoal,
+                                ObjectGoal<KMerIndexBits, P> kmerIndexBitsGoal,
                                 ObjectGoal<HoldOutCarriers, P> carriersGoal, ObjectGoal<SamplePlan, P> planGoal,
                                 Goal<P>... deps) {
         super(project, key, fastqMapGoal, storeGoal, bundle, dataGoal, Goal.append(deps, planGoal));
         this.kmerIndexGoal = kmerIndexGoal;
+        this.kmerIndexBitsGoal = kmerIndexBitsGoal;
         this.carriersGoal = carriersGoal;
         this.planGoal = planGoal;
     }
@@ -101,7 +107,7 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
             if (booleanConfigValue(RSimuConfigKey.RS_HOLD_OUT_EXACT)) {
                 carriersGoal.get();
             } else {
-                kmerIndexGoal.get();
+                kmerIndex();
             }
         }
         super.doMakeThis();
@@ -159,8 +165,7 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
             return holdOut.getFilter();
         }
         if (index == null) {
-            Object loaded = kmerIndexGoal.get();
-            index = loaded instanceof ChildIndex ? (ChildIndex) loaded : new BloomChildIndex((ProbFilter) loaded);
+            index = kmerIndex();
         }
         Collection<FTConfigKey.RefinementPosition> positions =
                 (Collection<FTConfigKey.RefinementPosition>) configValue(FTConfigKey.REFINEMENT_POSITIONS);
@@ -170,5 +175,11 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
         // The bits are found by the positions in the store, from a view of it that does not filter.
         return new HoldOutFilter(heldOut, index, index.usesPositions() ? database.convertKMerStore() : null,
                 node -> FTConfigKey.RefinementPosition.getMatchingNodeFor(node, positions) != null);
+    }
+
+    // The k-mer index ft.kmerIndexBits chooses: the bits or the Bloom filter.
+    private ChildIndex kmerIndex() {
+        return booleanConfigValue(FTConfigKey.KMER_INDEX_BITS) ? kmerIndexBitsGoal.get()
+                : new BloomChildIndex(kmerIndexGoal.get());
     }
 }

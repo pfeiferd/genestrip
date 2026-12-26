@@ -126,7 +126,7 @@
 <!-- rssamples -->
 <g id="node12" class="node">
 <title>rssamples</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="668.12,-324 582.38,-324 582.38,-288 668.12,-288 668.12,-324"/>
+<path fill="none" stroke="black" stroke-width="2" d="M656.12,-324C656.12,-324 594.38,-324 594.38,-324 588.38,-324 582.38,-318 582.38,-312 582.38,-312 582.38,-300 582.38,-300 582.38,-294 588.38,-288 594.38,-288 594.38,-288 656.12,-288 656.12,-288 662.12,-288 668.12,-294 668.12,-300 668.12,-300 668.12,-312 668.12,-312 668.12,-318 662.12,-324 656.12,-324"/>
 <text xml:space="preserve" text-anchor="middle" x="625.25" y="-300.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:rssamples</text>
 </g>
 <!-- rssamples&#45;&gt;ftisolatesplit -->
@@ -252,7 +252,7 @@
 <!-- rssigma -->
 <g id="node17" class="node">
 <title>rssigma</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="758,-324 686.5,-324 686.5,-288 758,-288 758,-324"/>
+<path fill="none" stroke="black" stroke-width="2" d="M746,-324C746,-324 698.5,-324 698.5,-324 692.5,-324 686.5,-318 686.5,-312 686.5,-312 686.5,-300 686.5,-300 686.5,-294 692.5,-288 698.5,-288 698.5,-288 746,-288 746,-288 752,-288 758,-294 758,-300 758,-300 758,-312 758,-312 758,-318 752,-324 746,-324"/>
 <text xml:space="preserve" text-anchor="middle" x="722.25" y="-300.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:rssigma</text>
 </g>
 <!-- rssigma&#45;&gt;ftisolatesplit -->
@@ -270,7 +270,7 @@
 <!-- rsmatch -->
 <g id="node18" class="node">
 <title>rsmatch</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="785.38,-36 713.12,-36 713.12,0 785.38,0 785.38,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M773.38,-36C773.38,-36 725.12,-36 725.12,-36 719.12,-36 713.12,-30 713.12,-24 713.12,-24 713.12,-12 713.12,-12 713.12,-6 719.12,0 725.12,0 725.12,0 773.38,0 773.38,0 779.38,0 785.38,-6 785.38,-12 785.38,-12 785.38,-24 785.38,-24 785.38,-30 779.38,-36 773.38,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="749.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:rsmatch</text>
 </g>
 <!-- rsmatch&#45;&gt;ftisolatesplit -->

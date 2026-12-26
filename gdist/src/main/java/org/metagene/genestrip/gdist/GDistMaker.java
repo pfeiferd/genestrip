@@ -207,10 +207,10 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal, jaccardGoal, setupGoal);
         registerGoal(topicsGoal);
 
-        // The match goal writes the fits as well where the topic model is on.
+        // The match goal writes the fits as well where the topic model is on (gd.topics, asked when it runs).
         GDistMatchGoal<P> matchGoal = new GDistMatchGoal<>(project, matchKey, fastqMapTransfGoal,
-                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal,
-                project.booleanConfigValue(GDistConfigKey.GD_TOPICS) ? topicsGoal : null, setupGoal);
+                (ObjectGoal<Map<String, MatchingResult>, P>) matchResGoal, storeGoal, loadDBGoal, topicsGoal,
+                setupGoal);
         registerGoal(matchGoal);
     }
 }

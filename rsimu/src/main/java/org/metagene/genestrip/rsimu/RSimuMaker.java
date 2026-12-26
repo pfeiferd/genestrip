@@ -13,7 +13,8 @@ package org.metagene.genestrip.rsimu;
 import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.gdist.GDistMaker;
 import org.metagene.genestrip.make.Goal;
-import org.metagene.genestrip.finertree.FTConfigKey;
+import org.metagene.genestrip.finertree.index.KMerIndexBits;
+import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.gdist.GDistGoalKey;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
@@ -105,8 +106,8 @@ public class RSimuMaker<P extends RSimuProject> extends GDistMaker<P> {
         RSimuMatchResultGoal<P> matchResGoal = new RSimuMatchResultGoal<>(project, RSimuGoalKey.RS_MATCHRES,
                 fastqMapGoal, loadDBGoal, getExecutionContext(project),
                 (ObjectGoal<GDistData, P>) getGoal(GDistGoalKey.LOAD_GD),
-                (ObjectGoal<?, P>) getGoal(project.booleanConfigValue(FTConfigKey.KMER_INDEX_BITS)
-                        ? FTGoalKey.LOAD_KMER_INDEX_BITS : FTGoalKey.LOAD_KMER_INDEX),
+                (ObjectGoal<ProbFilter, P>) getGoal(FTGoalKey.LOAD_KMER_INDEX),
+                (ObjectGoal<KMerIndexBits, P>) getGoal(FTGoalKey.LOAD_KMER_INDEX_BITS),
                 carriersGoal, planGoal, setupGoal);
         registerGoal(matchResGoal);
         registerGoal(new RSimuSigmaGoal<>(project, RSimuGoalKey.RS_SIGMA, planGoal, loadDBGoal, samplesGoal,

@@ -12,13 +12,13 @@
 <!-- showall -->
 <g id="node1" class="node">
 <title>showall</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="676.75,-36 615.75,-36 615.75,0 676.75,0 676.75,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M664.75,-36C664.75,-36 627.75,-36 627.75,-36 621.75,-36 615.75,-30 615.75,-24 615.75,-24 615.75,-12 615.75,-12 615.75,-6 621.75,0 627.75,0 627.75,0 664.75,0 664.75,0 670.75,0 676.75,-6 676.75,-12 676.75,-12 676.75,-24 676.75,-24 676.75,-30 670.75,-36 664.75,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="646.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">showall</text>
 </g>
 <!-- show -->
 <g id="node2" class="node">
 <title>show</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="749.25,-36 695.25,-36 695.25,0 749.25,0 749.25,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M737.25,-36C737.25,-36 707.25,-36 707.25,-36 701.25,-36 695.25,-30 695.25,-24 695.25,-24 695.25,-12 695.25,-12 695.25,-6 701.25,0 707.25,0 707.25,0 737.25,0 737.25,0 743.25,0 749.25,-6 749.25,-12 749.25,-12 749.25,-24 749.25,-24 749.25,-30 743.25,-36 737.25,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="722.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">show</text>
 </g>
 <!-- commonsetup -->
@@ -132,7 +132,7 @@
 <!-- clear -->
 <g id="node12" class="node">
 <title>clear</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="1247.25,-36 1193.25,-36 1193.25,0 1247.25,0 1247.25,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1235.25,-36C1235.25,-36 1205.25,-36 1205.25,-36 1199.25,-36 1193.25,-30 1193.25,-24 1193.25,-24 1193.25,-12 1193.25,-12 1193.25,-6 1199.25,0 1205.25,0 1205.25,0 1235.25,0 1235.25,0 1241.25,0 1247.25,-6 1247.25,-12 1247.25,-12 1247.25,-24 1247.25,-24 1247.25,-30 1241.25,-36 1235.25,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="1220.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:clear</text>
 </g>
 <!-- categories -->
@@ -342,7 +342,7 @@
 <!-- adapterfasta -->
 <g id="node23" class="node">
 <title>adapterfasta</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="98.5,-1404 0,-1404 0,-1368 98.5,-1368 98.5,-1404"/>
+<path fill="none" stroke="black" d="M86.5,-1404C86.5,-1404 12,-1404 12,-1404 6,-1404 0,-1398 0,-1392 0,-1392 0,-1380 0,-1380 0,-1374 6,-1368 12,-1368 12,-1368 86.5,-1368 86.5,-1368 92.5,-1368 98.5,-1374 98.5,-1380 98.5,-1380 98.5,-1392 98.5,-1392 98.5,-1398 92.5,-1404 86.5,-1404"/>
 <text xml:space="preserve" text-anchor="middle" x="49.25" y="-1380.58" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:adapterfasta</text>
 </g>
 <!-- adapterfasta&#45;&gt;commonsetup -->
@@ -438,7 +438,7 @@
 <!-- extractrefseqcsv -->
 <g id="node27" class="node">
 <title>extractrefseqcsv</title>
-<path fill="none" stroke="black" d="M1078.12,-972C1078.12,-972 980.38,-972 980.38,-972 974.38,-972 968.38,-966 968.38,-960 968.38,-960 968.38,-948 968.38,-948 968.38,-942 974.38,-936 980.38,-936 980.38,-936 1078.12,-936 1078.12,-936 1084.12,-936 1090.12,-942 1090.12,-948 1090.12,-948 1090.12,-960 1090.12,-960 1090.12,-966 1084.12,-972 1078.12,-972"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1078.12,-972C1078.12,-972 980.38,-972 980.38,-972 974.38,-972 968.38,-966 968.38,-960 968.38,-960 968.38,-948 968.38,-948 968.38,-942 974.38,-936 980.38,-936 980.38,-936 1078.12,-936 1078.12,-936 1084.12,-936 1090.12,-942 1090.12,-948 1090.12,-948 1090.12,-960 1090.12,-960 1090.12,-966 1084.12,-972 1078.12,-972"/>
 <text xml:space="preserve" text-anchor="middle" x="1029.25" y="-948.58" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:extractrefseqcsv</text>
 </g>
 <!-- extractrefseqcsv&#45;&gt;extractrefseqfasta -->
@@ -696,7 +696,7 @@
 <!-- db -->
 <g id="node35" class="node">
 <title>db</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="585.25,-468 531.25,-468 531.25,-432 585.25,-432 585.25,-468"/>
+<path fill="none" stroke="black" stroke-width="2" d="M573.25,-468C573.25,-468 543.25,-468 543.25,-468 537.25,-468 531.25,-462 531.25,-456 531.25,-456 531.25,-444 531.25,-444 531.25,-438 537.25,-432 543.25,-432 543.25,-432 573.25,-432 573.25,-432 579.25,-432 585.25,-438 585.25,-444 585.25,-444 585.25,-456 585.25,-456 585.25,-462 579.25,-468 573.25,-468"/>
 <text xml:space="preserve" text-anchor="middle" x="558.25" y="-444.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:db</text>
 </g>
 <!-- db&#45;&gt;tempdb -->
@@ -756,7 +756,7 @@
 <!-- showdbconf -->
 <g id="node38" class="node">
 <title>showdbconf</title>
-<path fill="none" stroke="black" d="M378.25,-252C378.25,-252 314.25,-252 314.25,-252 308.25,-252 302.25,-246 302.25,-240 302.25,-240 302.25,-228 302.25,-228 302.25,-222 308.25,-216 314.25,-216 314.25,-216 378.25,-216 378.25,-216 384.25,-216 390.25,-222 390.25,-228 390.25,-228 390.25,-240 390.25,-240 390.25,-246 384.25,-252 378.25,-252"/>
+<path fill="none" stroke="black" stroke-width="2" d="M378.25,-252C378.25,-252 314.25,-252 314.25,-252 308.25,-252 302.25,-246 302.25,-240 302.25,-240 302.25,-228 302.25,-228 302.25,-222 308.25,-216 314.25,-216 314.25,-216 378.25,-216 378.25,-216 384.25,-216 390.25,-222 390.25,-228 390.25,-228 390.25,-240 390.25,-240 390.25,-246 384.25,-252 378.25,-252"/>
 <text xml:space="preserve" text-anchor="middle" x="346.25" y="-228.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">showdbconf</text>
 </g>
 <!-- showdbconf&#45;&gt;dbconf -->
@@ -780,7 +780,7 @@
 <!-- index -->
 <g id="node40" class="node">
 <title>index</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="580.12,-252 524.38,-252 524.38,-216 580.12,-216 580.12,-252"/>
+<path fill="none" stroke="black" stroke-width="2" d="M568.12,-252C568.12,-252 536.38,-252 536.38,-252 530.38,-252 524.38,-246 524.38,-240 524.38,-240 524.38,-228 524.38,-228 524.38,-222 530.38,-216 536.38,-216 536.38,-216 568.12,-216 568.12,-216 574.12,-216 580.12,-222 580.12,-228 580.12,-228 580.12,-240 580.12,-240 580.12,-246 574.12,-252 568.12,-252"/>
 <text xml:space="preserve" text-anchor="middle" x="552.25" y="-228.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:index</text>
 </g>
 <!-- index&#45;&gt;fillindex -->
@@ -810,7 +810,7 @@
 <!-- dbinfo -->
 <g id="node42" class="node">
 <title>dbinfo</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="506.38,-252 446.12,-252 446.12,-216 506.38,-216 506.38,-252"/>
+<path fill="none" stroke="black" stroke-width="2" d="M494.38,-252C494.38,-252 458.12,-252 458.12,-252 452.12,-252 446.12,-246 446.12,-240 446.12,-240 446.12,-228 446.12,-228 446.12,-222 452.12,-216 458.12,-216 458.12,-216 494.38,-216 494.38,-216 500.38,-216 506.38,-222 506.38,-228 506.38,-228 506.38,-240 506.38,-240 506.38,-246 500.38,-252 494.38,-252"/>
 <text xml:space="preserve" text-anchor="middle" x="476.25" y="-228.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:dbinfo</text>
 </g>
 <!-- dbinfo&#45;&gt;loaddb -->
@@ -822,7 +822,7 @@
 <!-- genall -->
 <g id="node43" class="node">
 <title>genall</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="500.25,-180 446.25,-180 446.25,-144 500.25,-144 500.25,-180"/>
+<path fill="none" stroke="black" stroke-width="2" d="M488.25,-180C488.25,-180 458.25,-180 458.25,-180 452.25,-180 446.25,-174 446.25,-168 446.25,-168 446.25,-156 446.25,-156 446.25,-150 452.25,-144 458.25,-144 458.25,-144 488.25,-144 488.25,-144 494.25,-144 500.25,-150 500.25,-156 500.25,-156 500.25,-168 500.25,-168 500.25,-174 494.25,-180 488.25,-180"/>
 <text xml:space="preserve" text-anchor="middle" x="473.25" y="-156.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">genall</text>
 </g>
 <!-- genall&#45;&gt;index -->
@@ -852,7 +852,7 @@
 <!-- db2fastq -->
 <g id="node45" class="node">
 <title>db2fastq</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="1113.88,-252 1038.62,-252 1038.62,-216 1113.88,-216 1113.88,-252"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1101.88,-252C1101.88,-252 1050.62,-252 1050.62,-252 1044.62,-252 1038.62,-246 1038.62,-240 1038.62,-240 1038.62,-228 1038.62,-228 1038.62,-222 1044.62,-216 1050.62,-216 1050.62,-216 1101.88,-216 1101.88,-216 1107.88,-216 1113.88,-222 1113.88,-228 1113.88,-228 1113.88,-240 1113.88,-240 1113.88,-246 1107.88,-252 1101.88,-252"/>
 <text xml:space="preserve" text-anchor="middle" x="1076.25" y="-228.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:db2fastq</text>
 </g>
 <!-- db2fastq&#45;&gt;loaddb -->
@@ -870,7 +870,7 @@
 <!-- svgtaxtree -->
 <g id="node46" class="node">
 <title>svgtaxtree</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="1237.12,-324 1151.38,-324 1151.38,-288 1237.12,-288 1237.12,-324"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1225.12,-324C1225.12,-324 1163.38,-324 1163.38,-324 1157.38,-324 1151.38,-318 1151.38,-312 1151.38,-312 1151.38,-300 1151.38,-300 1151.38,-294 1157.38,-288 1163.38,-288 1163.38,-288 1225.12,-288 1225.12,-288 1231.12,-288 1237.12,-294 1237.12,-300 1237.12,-300 1237.12,-312 1237.12,-312 1237.12,-318 1231.12,-324 1225.12,-324"/>
 <text xml:space="preserve" text-anchor="middle" x="1194.25" y="-300.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:svgtaxtree</text>
 </g>
 <!-- svgtaxtree&#45;&gt;loaddb -->
@@ -930,7 +930,7 @@
 <!-- kmerrankstatscsv -->
 <g id="node48" class="node">
 <title>kmerrankstatscsv</title>
-<path fill="none" stroke="black" d="M1318.88,-252C1318.88,-252 1213.62,-252 1213.62,-252 1207.62,-252 1201.62,-246 1201.62,-240 1201.62,-240 1201.62,-228 1201.62,-228 1201.62,-222 1207.62,-216 1213.62,-216 1213.62,-216 1318.88,-216 1318.88,-216 1324.88,-216 1330.88,-222 1330.88,-228 1330.88,-228 1330.88,-240 1330.88,-240 1330.88,-246 1324.88,-252 1318.88,-252"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1318.88,-252C1318.88,-252 1213.62,-252 1213.62,-252 1207.62,-252 1201.62,-246 1201.62,-240 1201.62,-240 1201.62,-228 1201.62,-228 1201.62,-222 1207.62,-216 1213.62,-216 1213.62,-216 1318.88,-216 1318.88,-216 1324.88,-216 1330.88,-222 1330.88,-228 1330.88,-228 1330.88,-240 1330.88,-240 1330.88,-246 1324.88,-252 1318.88,-252"/>
 <text xml:space="preserve" text-anchor="middle" x="1266.25" y="-228.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:kmerrankstatscsv</text>
 </g>
 <!-- kmerrankstatscsv&#45;&gt;loaddb -->
@@ -966,7 +966,7 @@
 <!-- extract -->
 <g id="node51" class="node">
 <title>extract</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="995.5,-180 939,-180 939,-144 995.5,-144 995.5,-180"/>
+<path fill="none" stroke="black" stroke-width="2" d="M983.5,-180C983.5,-180 951,-180 951,-180 945,-180 939,-174 939,-168 939,-168 939,-156 939,-156 939,-150 945,-144 951,-144 951,-144 983.5,-144 983.5,-144 989.5,-144 995.5,-150 995.5,-156 995.5,-156 995.5,-168 995.5,-168 995.5,-174 989.5,-180 983.5,-180"/>
 <text xml:space="preserve" text-anchor="middle" x="967.25" y="-156.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">extract</text>
 </g>
 <!-- extract&#45;&gt;fastqmaptransform -->
@@ -996,7 +996,7 @@
 <!-- filter -->
 <g id="node53" class="node">
 <title>filter</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="815.25,-108 761.25,-108 761.25,-72 815.25,-72 815.25,-108"/>
+<path fill="none" stroke="black" stroke-width="2" d="M803.25,-108C803.25,-108 773.25,-108 773.25,-108 767.25,-108 761.25,-102 761.25,-96 761.25,-96 761.25,-84 761.25,-84 761.25,-78 767.25,-72 773.25,-72 773.25,-72 803.25,-72 803.25,-72 809.25,-72 815.25,-78 815.25,-84 815.25,-84 815.25,-96 815.25,-96 815.25,-102 809.25,-108 803.25,-108"/>
 <text xml:space="preserve" text-anchor="middle" x="788.25" y="-84.58" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:filter</text>
 </g>
 <!-- filter&#45;&gt;loadindex -->
@@ -1056,7 +1056,7 @@
 <!-- match -->
 <g id="node56" class="node">
 <title>match</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="828.75,-36 767.75,-36 767.75,0 828.75,0 828.75,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M816.75,-36C816.75,-36 779.75,-36 779.75,-36 773.75,-36 767.75,-30 767.75,-24 767.75,-24 767.75,-12 767.75,-12 767.75,-6 773.75,0 779.75,0 779.75,0 816.75,0 816.75,0 822.75,0 828.75,-6 828.75,-12 828.75,-12 828.75,-24 828.75,-24 828.75,-30 822.75,-36 816.75,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="798.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:match</text>
 </g>
 <!-- match&#45;&gt;fastqmaptransform -->
@@ -1110,7 +1110,7 @@
 <!-- matchlr -->
 <g id="node59" class="node">
 <title>matchlr</title>
-<polygon fill="none" stroke="black" stroke-width="2" points="1144.5,-36 1076,-36 1076,0 1144.5,0 1144.5,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1132.5,-36C1132.5,-36 1088,-36 1088,-36 1082,-36 1076,-30 1076,-24 1076,-24 1076,-12 1076,-12 1076,-6 1082,0 1088,0 1088,0 1132.5,0 1132.5,0 1138.5,0 1144.5,-6 1144.5,-12 1144.5,-12 1144.5,-24 1144.5,-24 1144.5,-30 1138.5,-36 1132.5,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="1110.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:matchlr</text>
 </g>
 <!-- matchlr&#45;&gt;fastqmaptransform -->
@@ -1164,7 +1164,7 @@
 <!-- fasta2fastq -->
 <g id="node63" class="node">
 <title>fasta2fastq</title>
-<path fill="none" stroke="black" d="M1358,-36C1358,-36 1292.5,-36 1292.5,-36 1286.5,-36 1280.5,-30 1280.5,-24 1280.5,-24 1280.5,-12 1280.5,-12 1280.5,-6 1286.5,0 1292.5,0 1292.5,0 1358,0 1358,0 1364,0 1370,-6 1370,-12 1370,-12 1370,-24 1370,-24 1370,-30 1364,-36 1358,-36"/>
+<path fill="none" stroke="black" stroke-width="2" d="M1358,-36C1358,-36 1292.5,-36 1292.5,-36 1286.5,-36 1280.5,-30 1280.5,-24 1280.5,-24 1280.5,-12 1280.5,-12 1280.5,-6 1286.5,0 1292.5,0 1292.5,0 1358,0 1358,0 1364,0 1370,-6 1370,-12 1370,-12 1370,-24 1370,-24 1370,-30 1364,-36 1358,-36"/>
 <text xml:space="preserve" text-anchor="middle" x="1325.25" y="-12.57" font-family="Helvetica,Arial,sans-serif" font-size="14.00">f:fasta2fastq</text>
 </g>
 <!-- fasta2fastq&#45;&gt;fastamaptransform -->

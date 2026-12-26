@@ -30,6 +30,7 @@ import java.util.Map;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FTProject;
+import org.metagene.genestrip.finertree.index.KMerIndexBits;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -69,12 +70,14 @@ public class KMerBranchHistoGoal<P extends FTProject> extends KMerStoreWorkGoal<
      * @param storeGoal       the goal providing the loaded database whose k-mer store is visited
      * @param bloomFilterGoal the goal providing the k-mer index Bloom filter used for
      *                        child-subtree membership tests
+     * @param bitsGoal        the goal providing the k-mer index as bit vectors ({@code ft.kmerIndexBits})
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
     public KMerBranchHistoGoal(P project, GoalKey key, ObjectGoal<Database, P> storeGoal,
-                               ObjectGoal<ProbFilter, P> bloomFilterGoal, Goal<P>... deps) {
-        super(project, key, storeGoal, bloomFilterGoal, deps);
+                               ObjectGoal<ProbFilter, P> bloomFilterGoal, ObjectGoal<KMerIndexBits, P> bitsGoal,
+                               Goal<P>... deps) {
+        super(project, key, storeGoal, bloomFilterGoal, bitsGoal, deps);
     }
 
     /**

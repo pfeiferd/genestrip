@@ -66,11 +66,10 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
     private static final int INITIAL_MAX_CHILDREN = 256;
 
     private final ObjectGoal<Database, P> storeGoal;
-    /**
-     * The goal providing the k-mer index used for subtree-membership tests: a Bloom filter, or a
-     * {@link ChildIndex} such as {@link KMerIndexBits} ({@code ft.kmerIndexBits}).
-     */
-    protected final ObjectGoal<?, P> bloomFilterGoal;
+    /** The goal providing the k-mer index as a Bloom filter, used unless {@code ft.kmerIndexBits}. */
+    protected final ObjectGoal<ProbFilter, P> bloomFilterGoal;
+    /** The goal providing the k-mer index as {@link KMerIndexBits}, used with {@code ft.kmerIndexBits}. */
+    protected final ObjectGoal<KMerIndexBits, P> bitsGoal;
     /** The refinement positions, i.e. the ranks and tax ids at which parent nodes are considered. */
     protected final List<FTConfigKey.RefinementPosition> refinementIntervals;
     /** The loaded database, available from {@link #beforeKMerStoreWork()} on. */
@@ -83,23 +82,25 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
     private boolean[] refinementByPos;
 
     /**
-     * Creates the goal, adding the store and bloom-filter goals as dependencies and reading the
-     * configured refinement positions from the project configuration.
+     * Creates the goal, adding the store and both index goals as dependencies and reading the
+     * configured refinement positions from the project configuration. Both index goals are object goals,
+     * so they are made only when asked for: the one {@code ft.kmerIndexBits} chooses.
      *
      * @param project         the FT project
      * @param goalKey         the goal key identifying this goal
      * @param storeGoal       the goal providing the loaded database whose *k*-mer store is visited
-     * @param bloomFilterGoal the goal providing the *k*-mer index used for subtree-membership tests: a
-     *                        Bloom filter or a {@link ChildIndex}
+     * @param bloomFilterGoal the goal providing the *k*-mer index as a Bloom filter
+     * @param bitsGoal        the goal providing the *k*-mer index as bit vectors
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
     public KMerStoreWorkGoal(P project, GoalKey goalKey, ObjectGoal<Database, P> storeGoal,
-                             ObjectGoal<?, P> bloomFilterGoal,
+                             ObjectGoal<ProbFilter, P> bloomFilterGoal, ObjectGoal<KMerIndexBits, P> bitsGoal,
                              Goal<P>... deps) {
-        super(project, goalKey, Goal.append(deps, storeGoal, bloomFilterGoal));
+        super(project, goalKey, Goal.append(deps, storeGoal, bloomFilterGoal, bitsGoal));
         this.storeGoal = storeGoal;
         this.bloomFilterGoal = bloomFilterGoal;
+        this.bitsGoal = bitsGoal;
         refinementIntervals = (List<FTConfigKey.RefinementPosition>) configValue(FTConfigKey.REFINEMENT_POSITIONS);
     }
 
@@ -124,7 +125,7 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
         try {
             database = storeGoal.get();
             kMerStore = database.convertKMerStore();
-            childIndex = childIndex(bloomFilterGoal.get()).startPass(kMerStore);
+            childIndex = childIndex().startPass(kMerStore);
             initRefinementByPos();
 
             beforeKMerStoreWork();
@@ -183,17 +184,14 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
     }
 
     /**
-     * Returns the k-mer index as a {@link ChildIndex}: a Bloom filter is asked for the pair of the k-mer
-     * and the child's store index, as the index pass records it.
+     * Returns the k-mer index {@code ft.kmerIndexBits} chooses: the bits, or the Bloom filter, asked for
+     * the pair of the k-mer and the child's store index as the index pass records it.
      *
-     * @param index the index, a {@link ChildIndex} or a Bloom filter
-     * @return the index as a {@link ChildIndex}
+     * @return the index
      */
-    protected ChildIndex childIndex(Object index) {
-        if (index instanceof ChildIndex) {
-            return (ChildIndex) index;
-        }
-        return new BloomChildIndex((ProbFilter) index);
+    protected ChildIndex childIndex() {
+        return booleanConfigValue(FTConfigKey.KMER_INDEX_BITS) ? bitsGoal.get()
+                : new BloomChildIndex(bloomFilterGoal.get());
     }
 
     /**
