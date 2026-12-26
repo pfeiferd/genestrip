@@ -181,6 +181,33 @@ public abstract class AbstractKMerIndexGoal<T, P extends FTProject> extends Fast
     protected abstract boolean record(long hash);
 
     /**
+     * Returns whether the goal records the pairs by the k-mer's position in the store, through
+     * {@link #recordAt(long, long, SmallTaxTree.SmallTaxIdNode, int)}, instead of as hashes. The batched
+     * look-ups of the store are left out then, as they give no positions. No by default.
+     *
+     * @return whether it does
+     */
+    protected boolean usesPositions() {
+        return false;
+    }
+
+    /**
+     * Records that the genome being read, below the child of the given store index, carries a k-mer
+     * stored at a node being refined, with the k-mer's position in the store. Asked only if
+     * {@link #usesPositions()}; records the pair as a hash by default.
+     *
+     * @param kmer       the k-mer
+     * @param pos        its position in the store
+     * @param storedNode the node it is stored at
+     * @param childIndex the store index of the child of that node the genome is below, or
+     *                   {@link #OTHER_VALUE}
+     * @return whether the pair is new
+     */
+    protected boolean recordAt(long kmer, long pos, SmallTaxTree.SmallTaxIdNode storedNode, int childIndex) {
+        return record(KMerIndexFilterHelper.combine(kmer, childIndex));
+    }
+
+    /**
      * Returns the slot a (k-mer, leaf) pair is recorded under: the store index of the <em>direct
      * child</em> of the node being refined that the leaf lies under, or {@link #OTHER_VALUE} when
      * there is none.
@@ -302,6 +329,8 @@ public abstract class AbstractKMerIndexGoal<T, P extends FTProject> extends Fast
          * per reader, i.e. per thread, as the buffers are not thread-safe.
          */
         private final RadixKMerStore.BatchBuffers batch;
+        // The position the store gives for a k-mer looked up.
+        private final long[] posStore = new long[1];
 
         /**
          * Creates the reader.
@@ -319,7 +348,8 @@ public abstract class AbstractKMerIndexGoal<T, P extends FTProject> extends Fast
         public MyFastaReader(int bufferSize, Set<TaxTree.TaxIdNode> taxNodes, AccessionMap accessionMap,
                              int k, int maxDust, int kMerSampling, boolean assemblyAccessionsOnly, StringLong2DigitTrie contigsPerTaxid, boolean enableLowerCaseBases) {
             super(bufferSize, taxNodes, accessionMap, k, maxDust, kMerSampling, assemblyAccessionsOnly, contigsPerTaxid, enableLowerCaseBases, booleanConfigValue(GSConfigKey.ID_NODES), booleanConfigValue(GSConfigKey.GENOME_NODES), booleanConfigValue(GSConfigKey.FILE_NODES), booleanConfigValue(GSConfigKey.DATA_NODES));
-            batch = kmerStore instanceof RadixKMerStore ? new RadixKMerStore.BatchBuffers(BATCH_SIZE) : null;
+            batch = kmerStore instanceof RadixKMerStore && !usesPositions()
+                    ? new RadixKMerStore.BatchBuffers(BATCH_SIZE) : null;
         }
 
         /**
@@ -388,12 +418,19 @@ public abstract class AbstractKMerIndexGoal<T, P extends FTProject> extends Fast
                 // overridden to do nothing.
                 return false;
             }
-            SmallTaxTree.SmallTaxIdNode storedNode = kmerStore.getLong(kmer, null);
+            SmallTaxTree.SmallTaxIdNode storedNode = kmerStore.getLong(kmer, posStore);
             // Checking storedNode for not null is very important because otherwise to many
             // k-mers get entered - many more as estimated for filter size from above.
             if (storedNode != null && isRefinementNode(storedNode)) {
                 // The leaf is at hand here, so the walk starts from the node itself and no index has
                 // to be resolved back into one, as it does on the batched path.
+                if (usesPositions()) {
+                    if (recordAt(kmer, posStore[0], storedNode, childIndexUnder(leafNode, storedNode))) {
+                        entries++;
+                        return true;
+                    }
+                    return false;
+                }
                 return putIndex(kmer, childIndexUnder(leafNode, storedNode));
             }
             return false;

@@ -26,6 +26,8 @@ import org.metagene.genestrip.io.StreamingResourceStream;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
+import org.metagene.genestrip.finertree.index.BloomChildIndex;
+import org.metagene.genestrip.finertree.index.ChildIndex;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.rsimu.RSimuConfigKey;
 import org.metagene.genestrip.rsimu.match.HoldOut;
@@ -47,11 +49,11 @@ import org.metagene.genestrip.tax.SmallTaxTree;
  * @param <P> the project type
  */
 public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultGoal<P> {
-    private final ObjectGoal<ProbFilter, P> kmerIndexGoal;
+    private final ObjectGoal<?, P> kmerIndexGoal;
     private final ObjectGoal<HoldOutCarriers, P> carriersGoal;
     private final ObjectGoal<SamplePlan, P> planGoal;
-    // The k-mer index, once loaded.
-    private ProbFilter index;
+    // The k-mer index, once loaded: the Bloom filter or the bits.
+    private ChildIndex index;
     // The hold-out of the key being matched, with the exact filter; read by the matcher threads.
     private volatile HoldOut holdOut;
 
@@ -74,7 +76,7 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
     @SafeVarargs
     public RSimuMatchResultGoal(P project, GoalKey key, ObjectGoal<Map<String, StreamingResourceStream>, P> fastqMapGoal,
                                 ObjectGoal<Database, P> storeGoal, ExecutionContext bundle,
-                                ObjectGoal<GDistData, P> dataGoal, ObjectGoal<ProbFilter, P> kmerIndexGoal,
+                                ObjectGoal<GDistData, P> dataGoal, ObjectGoal<?, P> kmerIndexGoal,
                                 ObjectGoal<HoldOutCarriers, P> carriersGoal, ObjectGoal<SamplePlan, P> planGoal,
                                 Goal<P>... deps) {
         super(project, key, fastqMapGoal, storeGoal, bundle, dataGoal, Goal.append(deps, planGoal));
@@ -157,14 +159,16 @@ public class RSimuMatchResultGoal<P extends GSProject> extends GDistMatchResultG
             return holdOut.getFilter();
         }
         if (index == null) {
-            index = kmerIndexGoal.get();
+            Object loaded = kmerIndexGoal.get();
+            index = loaded instanceof ChildIndex ? (ChildIndex) loaded : new BloomChildIndex((ProbFilter) loaded);
         }
         Collection<FTConfigKey.RefinementPosition> positions =
                 (Collection<FTConfigKey.RefinementPosition>) configValue(FTConfigKey.REFINEMENT_POSITIONS);
         if (getLogger().isInfoEnabled()) {
             getLogger().info("Sample " + key + ": holding out " + heldOut.size() + " genome nodes.");
         }
-        return new HoldOutFilter(heldOut, index,
+        // The bits are found by the positions in the store, from a view of it that does not filter.
+        return new HoldOutFilter(heldOut, index, index.usesPositions() ? database.convertKMerStore() : null,
                 node -> FTConfigKey.RefinementPosition.getMatchingNodeFor(node, positions) != null);
     }
 }

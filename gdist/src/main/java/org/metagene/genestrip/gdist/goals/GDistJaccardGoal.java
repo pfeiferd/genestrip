@@ -124,12 +124,14 @@ public class GDistJaccardGoal<P extends GSProject> extends FileGoal<P> {
 
     /**
      * Returns the false positive probability of the k-mer index, which the counts are corrected with:
-     * the one the index was sized for.
+     * the one the Bloom filter was sized for, nought for the index in bit vectors.
      *
      * @return the probability
      */
     protected double getIndexFpp() {
-        return doubleConfigValue(FTConfigKey.FT_INDEX_BLOOM_FILTER_FPP);
+        // The index in bit vectors is exact.
+        return booleanConfigValue(FTConfigKey.KMER_INDEX_BITS) ? 0
+                : doubleConfigValue(FTConfigKey.FT_INDEX_BLOOM_FILTER_FPP);
     }
 
     @Override

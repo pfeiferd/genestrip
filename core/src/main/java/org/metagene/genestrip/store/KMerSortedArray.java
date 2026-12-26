@@ -423,6 +423,12 @@ public class KMerSortedArray<V extends Serializable> extends AbstractKMerStore<V
 		invalidateNKmersPerTaxid();
 	}
 
+	@Override
+	public int getIndexAtPosition(long pos) {
+		return (largeKmers != null ? BigArrays.get(largeValueIndexes, pos) : valueIndexes[(int) pos])
+				- Short.MIN_VALUE;
+	}
+
 	/**
 	 * Returns the k-mer stored at the given storage position.
 	 *

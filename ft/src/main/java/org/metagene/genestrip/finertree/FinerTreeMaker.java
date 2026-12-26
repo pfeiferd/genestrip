@@ -29,6 +29,9 @@ import org.metagene.genestrip.GSMaker;
 import org.metagene.genestrip.finertree.cluster.DendrogramNode;
 import org.metagene.genestrip.finertree.goals.IsolatesSplitGoal;
 import org.metagene.genestrip.finertree.goals.IsolateFiltersGoal;
+import org.metagene.genestrip.finertree.goals.KMerIndexBitsGoal;
+import org.metagene.genestrip.finertree.goals.LoadKMerIndexBitsGoal;
+import org.metagene.genestrip.finertree.goals.StoreKMerIndexBitsGoal;
 import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.goals.LoadDBGoal;
 import org.metagene.genestrip.goals.refseq.ExtractRefSeqCSVGoal;
@@ -146,13 +149,27 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         LoadKMerIndexGoal<P> loadKMerIndexGoal = new LoadKMerIndexGoal(project, FTGoalKey.LOAD_KMER_INDEX, bloomGoal, storeKMerIndexGoal);
         registerGoal(loadKMerIndexGoal);
 
-        KMerIntersectCountGoal<P> intersectCountGoal = new KMerIntersectCountGoal(project, FTGoalKey.INTERSECT_COUNT, storeGoal, loadKMerIndexGoal);
+        // The alternative of ft.kmerIndexBits: the index in bit vectors, stored and loaded like the filter.
+        KMerIndexBitsGoal<P> bitsGoal = new KMerIndexBitsGoal<>(project, FTGoalKey.KMER_INDEX_BITS,
+                getExecutionContext(project), categoriesGoal, taxNodesGoal, taxTreeGoal, fnaFilesGoal, additionalGoal,
+                accessionMapGoal, storeGoal);
+        registerGoal(bitsGoal);
+        StoreKMerIndexBitsGoal<P> storeBitsGoal = new StoreKMerIndexBitsGoal<>(project,
+                FTGoalKey.STORE_KMER_INDEX_BITS, bitsGoal);
+        registerGoal(storeBitsGoal);
+        LoadKMerIndexBitsGoal<P> loadBitsGoal = new LoadKMerIndexBitsGoal<>(project, FTGoalKey.LOAD_KMER_INDEX_BITS,
+                bitsGoal, storeBitsGoal);
+        registerGoal(loadBitsGoal);
+        ObjectGoal<?, P> indexGoal = project.booleanConfigValue(FTConfigKey.KMER_INDEX_BITS) ? loadBitsGoal
+                : loadKMerIndexGoal;
+
+        KMerIntersectCountGoal<P> intersectCountGoal = new KMerIntersectCountGoal(project, FTGoalKey.INTERSECT_COUNT, storeGoal, indexGoal);
         registerGoal(intersectCountGoal);
 
         KMerIntersectCSVGoal<P> csvGoal = new KMerIntersectCSVGoal(project, FTGoalKey.INTERSECT_CSV, storeGoal, intersectCountGoal);
         registerGoal(csvGoal);
 
-        KMerBranchHistoGoal<P> branchHistoGoal = new KMerBranchHistoGoal(project, FTGoalKey.BRANCH_HISTO, storeGoal, loadKMerIndexGoal);
+        KMerBranchHistoGoal<P> branchHistoGoal = new KMerBranchHistoGoal(project, FTGoalKey.BRANCH_HISTO, storeGoal, indexGoal);
         registerGoal(branchHistoGoal);
 
         KMerBranchHistoCSVGoal<P> branchHistoCSVGoal = new KMerBranchHistoCSVGoal(project, FTGoalKey.BRANCH_HISTO_CSV, storeGoal, branchHistoGoal);
@@ -167,7 +184,7 @@ public class FinerTreeMaker<P extends FTProject> extends GSMaker<P> {
         DengrogramLaTeXGoal<P> laTeXGoal = new DengrogramLaTeXGoal(project, FTGoalKey.DENDRO_LATEX, storeGoal, dendrogramGoal, projectSetupGoal);
         registerGoal(laTeXGoal);
 
-        UpdateStoreGoal<P> updateStoreGoal = new UpdateStoreGoal(project, FTGoalKey.UPDATE_STORE_GOAL, storeGoal, dendrogramGoal, loadKMerIndexGoal);
+        UpdateStoreGoal<P> updateStoreGoal = new UpdateStoreGoal(project, FTGoalKey.UPDATE_STORE_GOAL, storeGoal, dendrogramGoal, indexGoal);
         registerGoal(updateStoreGoal);
 
         StoreDBGoal<P> storeUpdatedDBGoal = new StoreDBGoal(project, FTGoalKey.FTDB,

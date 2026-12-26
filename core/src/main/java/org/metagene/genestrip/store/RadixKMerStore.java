@@ -1267,6 +1267,13 @@ public class RadixKMerStore<V extends Serializable> extends AbstractKMerStore<V>
 		invalidateNKmersPerTaxid();
 	}
 
+	@Override
+	public int getIndexAtPosition(long pos) {
+		int radix = radixForPos(pos);
+		long entry = radixIndex[radix][(int) (pos - bucketOffset[radix])];
+		return (int) ((entry >>> remainingBits) & valueIndexMask);
+	}
+
 	/**
 	 * Returns the radix bucket that owns the given global storage position. {@code bucketOffset} is
 	 * non-decreasing, so the owning bucket is the rightmost one whose offset does not exceed

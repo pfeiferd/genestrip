@@ -29,6 +29,9 @@ import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.finertree.FTProject;
+import org.metagene.genestrip.finertree.index.BloomChildIndex;
+import org.metagene.genestrip.finertree.index.ChildIndex;
+import org.metagene.genestrip.finertree.index.KMerIndexBits;
 import org.metagene.genestrip.finertree.probfilter.KMerIndexFilterHelper;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
@@ -48,7 +51,7 @@ import java.util.List;
  * presence is spread across the parent's direct child subtrees. It loads the {@link Database} and the
  * associated {@link ProbFilter}, iterates the store, and for every *k*-mer computes a
  * {@code boolean[]} membership vector ({@code bits}) with one slot per child subtree plus a trailing
- * "OTHER" slot, testing membership via {@code checkChild} over the bloom filter. Concrete subclasses
+ * "OTHER" slot, from the k-mer index ({@link ChildIndex.Pass#carriers}). Concrete subclasses
  * plug in behaviour through the {@link #beforeKMerStoreWork()}, {@link #inKMerStoreWork} and
  * {@link #afterKMerStoreWork()} hooks.
  * <p>
@@ -63,16 +66,19 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
     private static final int INITIAL_MAX_CHILDREN = 256;
 
     private final ObjectGoal<Database, P> storeGoal;
-    /** The goal providing the k-mer index Bloom filter used for subtree-membership tests. */
-    protected final ObjectGoal<ProbFilter, P> bloomFilterGoal;
+    /**
+     * The goal providing the k-mer index used for subtree-membership tests: a Bloom filter, or a
+     * {@link ChildIndex} such as {@link KMerIndexBits} ({@code ft.kmerIndexBits}).
+     */
+    protected final ObjectGoal<?, P> bloomFilterGoal;
     /** The refinement positions, i.e. the ranks and tax ids at which parent nodes are considered. */
     protected final List<FTConfigKey.RefinementPosition> refinementIntervals;
     /** The loaded database, available from {@link #beforeKMerStoreWork()} on. */
     protected Database database;
     /** The visited k-mer store of {@link #database}, available from {@link #beforeKMerStoreWork()} on. */
     protected KMerStore<SmallTaxIdNode> kMerStore;
-    /** The loaded k-mer index Bloom filter, available from {@link #beforeKMerStoreWork()} on. */
-    protected ProbFilter bloomFilter;
+    /** The pass of this goal over the k-mer index, available from {@link #beforeKMerStoreWork()} on. */
+    protected ChildIndex.Pass childIndex;
     /** Whether the node at a given {@link SmallTaxIdNode#getPosition() position} is refined. */
     private boolean[] refinementByPos;
 
@@ -83,13 +89,13 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
      * @param project         the FT project
      * @param goalKey         the goal key identifying this goal
      * @param storeGoal       the goal providing the loaded database whose *k*-mer store is visited
-     * @param bloomFilterGoal the goal providing the *k*-mer index bloom filter used for
-     *                        subtree-membership tests
+     * @param bloomFilterGoal the goal providing the *k*-mer index used for subtree-membership tests: a
+     *                        Bloom filter or a {@link ChildIndex}
      * @param deps            further goals this goal depends on
      */
     @SafeVarargs
     public KMerStoreWorkGoal(P project, GoalKey goalKey, ObjectGoal<Database, P> storeGoal,
-                             ObjectGoal<ProbFilter, P> bloomFilterGoal,
+                             ObjectGoal<?, P> bloomFilterGoal,
                              Goal<P>... deps) {
         super(project, goalKey, Goal.append(deps, storeGoal, bloomFilterGoal));
         this.storeGoal = storeGoal;
@@ -118,7 +124,7 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
         try {
             database = storeGoal.get();
             kMerStore = database.convertKMerStore();
-            bloomFilter = bloomFilterGoal.get();
+            childIndex = childIndex(bloomFilterGoal.get()).startPass(kMerStore);
             initRefinementByPos();
 
             beforeKMerStoreWork();
@@ -159,39 +165,10 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
                                     bits = new boolean[n];
                                     setSlots = new int[n];
                                 }
-                                int spread = 0;
-                                for (int i = 0; i < children.length; i++) {
-                                    bits[i] = checkChild(children[i], kmer);
-                                    if (bits[i]) {
-                                        setSlots[spread++] = i;
-                                    }
-                                }
-                                bits[children.length] = bloomFilter.containsLong(KMerIndexFilterHelper.combine(kmer, KMerIndexBloomGoal.OTHER_VALUE));
-                                if (bits[children.length]) {
-                                    setSlots[spread++] = children.length;
-                                }
+                                int spread = childIndex.carriers(kmer, pos, children, bits, setSlots);
                                 inKMerStoreWork(parent, pos, bits, spread, setSlots);
                             }
                         }
-                    }
-
-                    /**
-                     * Returns whether any genome below the given child subtree carries the k-mer.
-                     * <p>
-                     * One probe, not a walk of the subtree: the index pass records a pair under the
-                     * direct child of the node being refined and never deeper (see
-                     * {@code AbstractKMerIndexGoal#childIndexUnder}), so the child's own slot already
-                     * answers for everything below it. A filter written by a build older than that
-                     * registered the deepest leaf instead and has to be regenerated - which such a
-                     * database needs in any case, its filter having been sized by a bound that did
-                     * not hold.
-                     *
-                     * @param node the direct child subtree to test
-                     * @param kmer the k-mer being visited
-                     * @return whether the subtree carries it
-                     */
-                    protected boolean checkChild(SmallTaxIdNode node, long kmer) {
-                        return bloomFilter.containsLong(KMerIndexFilterHelper.combine(kmer, node.storeIndex));
                     }
                 });
             }
@@ -200,9 +177,23 @@ public abstract class KMerStoreWorkGoal<T, P extends FTProject> extends ObjectGo
         } finally {
             database = null;
             kMerStore = null;
-            bloomFilter = null;
+            childIndex = null;
             refinementByPos = null;
         }
+    }
+
+    /**
+     * Returns the k-mer index as a {@link ChildIndex}: a Bloom filter is asked for the pair of the k-mer
+     * and the child's store index, as the index pass records it.
+     *
+     * @param index the index, a {@link ChildIndex} or a Bloom filter
+     * @return the index as a {@link ChildIndex}
+     */
+    protected ChildIndex childIndex(Object index) {
+        if (index instanceof ChildIndex) {
+            return (ChildIndex) index;
+        }
+        return new BloomChildIndex((ProbFilter) index);
     }
 
     /**

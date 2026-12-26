@@ -50,6 +50,15 @@ public enum FTGoalKey implements GoalKey {
     /** Records in a Bloom filter which k-mer belongs to which species below the refinement ranks. */
     @MDDescription("Store which *k*-mers belongs to which species for all *k*-mers under the rank genus (and potentially other ranks depending on configuration) in a Bloom filter.")
     KMER_INDEX_BLOOM("kmerindexbloom"),
+    /** Records in bit vectors which k-mer belongs to which child below the refinement ranks. */
+    @MDDescription("With `ft.kmerIndexBits`: record which child subtrees carry each *k*-mer at a node being refined, exactly, in bit vectors laid out by the *k*-mers' positions in the store, in place of the Bloom filter of `kmerindexbloom`.")
+    KMER_INDEX_BITS("kmerindexbits"),
+    /** Stores the k-mer index bits. */
+    @MDDescription("With `ft.kmerIndexBits`: store the *k*-mer index bits of `kmerindexbits`. They belong to the positions of the database's store: made for another database, they are refused when loaded.")
+    STORE_KMER_INDEX_BITS("storekmerindexbits", true),
+    /** Loads the k-mer index bits. */
+    @MDDescription("With `ft.kmerIndexBits`: load the *k*-mer index bits stored by `storekmerindexbits`.")
+    LOAD_KMER_INDEX_BITS("loadkmerindexbits"),
     /** Estimates how many entries the filter of {@link #KMER_INDEX_BLOOM} will have to hold. */
     @MDDescription("Estimate how many entries the `kmerindexbloom` filter will hold, by reading the sequences once and sketching the (*k*-mer, genome) pairs with HyperLogLog. Only made when `kmerIndexSizing` asks for that estimate.")
     KMER_INDEX_SIZE("kmerindexsize"),

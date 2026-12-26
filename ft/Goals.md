@@ -5,6 +5,9 @@
 |`dendrogram`||Generate the dendrograms from *k*-mer intersection counts using agglomerative clustering.|
 |`dendrolatex`|X|Generate LaTeX extracts for depicting the dendrograms from `dendrogram`.|
 |`kmerindexbloom`||Store which *k*-mers belongs to which species for all *k*-mers under the rank genus (and potentially other ranks depending on configuration) in a Bloom filter.|
+|`kmerindexbits`||With `ft.kmerIndexBits`: record which child subtrees carry each *k*-mer at a node being refined, exactly, in bit vectors laid out by the *k*-mers' positions in the store, in place of the Bloom filter of `kmerindexbloom`.|
+|`storekmerindexbits`|X|With `ft.kmerIndexBits`: store the *k*-mer index bits of `kmerindexbits`. They belong to the positions of the database's store: made for another database, they are refused when loaded.|
+|`loadkmerindexbits`||With `ft.kmerIndexBits`: load the *k*-mer index bits stored by `storekmerindexbits`.|
 |`kmerindexsize`||Estimate how many entries the `kmerindexbloom` filter will hold, by reading the sequences once and sketching the (*k*-mer, genome) pairs with HyperLogLog. Only made when `kmerIndexSizing` asks for that estimate.|
 |`intersectcount`||Count the number of joint *k*-mers between any two species per genus rank (and potentially other ranks depending on configuration).|
 |`intersectcsv`|X|Save the number of joint *k*-mers between any two species per genus rank (and potentially other ranks depending on configuration) to CSV files along with resulting Jaccard-indices.|

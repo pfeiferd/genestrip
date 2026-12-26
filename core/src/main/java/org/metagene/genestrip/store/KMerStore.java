@@ -299,6 +299,18 @@ public interface KMerStore<V extends Serializable> extends Serializable {
 	 */
 	public void setIndexAtPosition(long pos, int index);
 
+	/**
+	 * Returns the value index of the entry at the given storage position, as
+	 * {@link #setIndexAtPosition(long, int)} takes positions. The default refuses, for stores that do not
+	 * give their entries by position.
+	 *
+	 * @param pos the storage position of the entry
+	 * @return its value index
+	 */
+	public default int getIndexAtPosition(long pos) {
+		throw new UnsupportedOperationException("This store does not give its entries by position.");
+	}
+
 	// --- Statistics -----------------------------------------------------------
 
 	/**

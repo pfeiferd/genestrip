@@ -50,6 +50,9 @@ public enum FTConfigKey implements ConfigKey {
     @MDDescription("Whether FT first splits the *k*-mers below every hook of isolates (lines `<id>?<taxid>` of `additional.txt`): all children of the hook go below its node of isolates, only the *k*-mers every one of them carries stay at the hook, and FT refines the node of isolates with the rest, clustering the isolates and the genomes of the hook together (`ftisolatesextract`, `ftisolatefilters`, `ftisolatesplit`). "
             + "Without it, the isolates stay below their node apart from the genomes of the hook, and the hook keeps every *k*-mer an isolate shares with one of them.")
     ISOLATES_SPLIT("isolatesSplit", new ConfigParamInfo.BooleanConfigParamInfo(false), FTGoalKey.ISOLATES_SPLIT),
+    /** Whether the k-mer index of FT is kept in bit vectors instead of a Bloom filter. */
+    @MDDescription("Whether the *k*-mer index of FT is kept in bit vectors (`kmerindexbits`) instead of a Bloom filter (`kmerindexbloom`): exact, with one bit per child for each *k*-mer at a node being refined, at two bits per *k*-mer of the database for finding a *k*-mer's bits by its position in the store. It is stored by `storekmerindexbits` like the Bloom filter. Experimental.")
+    KMER_INDEX_BITS("kmerIndexBits", new ConfigParamInfo.BooleanConfigParamInfo(false), FTGoalKey.KMER_INDEX_BITS),
     /** The false positive probability of the Bloom filters of ftisolatesplit. */
     @MDDescription("The false positive probability of the Bloom filters with which `ftisolatefilters` finds the *k*-mers all children of a hook of isolates carry: about the chance, per thread, that a *k*-mer one child lacks stays at the hook nonetheless.")
     ISOLATES_SPLIT_FPP("isolatesSplitFpp", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.001, true), FTGoalKey.ISOLATE_FILTERS),

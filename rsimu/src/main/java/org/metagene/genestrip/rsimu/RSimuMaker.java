@@ -13,13 +13,13 @@ package org.metagene.genestrip.rsimu;
 import org.metagene.genestrip.GSGoalKey;
 import org.metagene.genestrip.gdist.GDistMaker;
 import org.metagene.genestrip.make.Goal;
+import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.gdist.GDistGoalKey;
 import org.metagene.genestrip.gdist.goals.GDistMatchGoal;
 import org.metagene.genestrip.gdist.goals.StoreGDistGoal;
 import org.metagene.genestrip.gdist.store.GDistData;
 import org.metagene.genestrip.gdist.store.GDistLayout;
-import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.rsimu.goals.RSimuCarriersGoal;
 import org.metagene.genestrip.rsimu.goals.RSimuSigmaGoal;
 import org.metagene.genestrip.rsimu.goals.RSimuExtractGoal;
@@ -63,7 +63,9 @@ public class RSimuMaker<P extends RSimuProject> extends GDistMaker<P> {
         super.createGoals();
         P project = getProject();
         Goal<P> setupGoal = getGoal(GSGoalKey.SETUP);
-        ObjectGoal<Database, P> loadDBGoal = (ObjectGoal<Database, P>) getGoal(GSGoalKey.LOAD_DB);
+        // The database before FT refines it, as gdist and the k-mer index of FT take it: with
+        // ft.isolatesSplit the one ftisolatesplit makes, else that of loaddb.
+        ObjectGoal<Database, P> loadDBGoal = (ObjectGoal<Database, P>) getGoal(FTGoalKey.ISOLATES_SPLIT);
         RSimuPlanGoal<P> planGoal = new RSimuPlanGoal<>(project, RSimuGoalKey.RS_PLAN, setupGoal);
         registerGoal(planGoal);
         // The genomes are drawn from the contigs that the extraction of Genestrip writes to the fasta
@@ -103,7 +105,9 @@ public class RSimuMaker<P extends RSimuProject> extends GDistMaker<P> {
         RSimuMatchResultGoal<P> matchResGoal = new RSimuMatchResultGoal<>(project, RSimuGoalKey.RS_MATCHRES,
                 fastqMapGoal, loadDBGoal, getExecutionContext(project),
                 (ObjectGoal<GDistData, P>) getGoal(GDistGoalKey.LOAD_GD),
-                (ObjectGoal<ProbFilter, P>) getGoal(FTGoalKey.LOAD_KMER_INDEX), carriersGoal, planGoal, setupGoal);
+                (ObjectGoal<?, P>) getGoal(project.booleanConfigValue(FTConfigKey.KMER_INDEX_BITS)
+                        ? FTGoalKey.LOAD_KMER_INDEX_BITS : FTGoalKey.LOAD_KMER_INDEX),
+                carriersGoal, planGoal, setupGoal);
         registerGoal(matchResGoal);
         registerGoal(new RSimuSigmaGoal<>(project, RSimuGoalKey.RS_SIGMA, planGoal, loadDBGoal, samplesGoal,
                 carriersGoal, setupGoal));

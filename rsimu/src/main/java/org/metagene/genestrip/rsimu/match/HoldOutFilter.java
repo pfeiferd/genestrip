@@ -18,7 +18,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import org.metagene.genestrip.finertree.goals.AbstractKMerIndexGoal;
-import org.metagene.genestrip.finertree.probfilter.KMerIndexFilterHelper;
+import org.metagene.genestrip.finertree.index.BloomChildIndex;
+import org.metagene.genestrip.finertree.index.ChildIndex;
 import org.metagene.genestrip.probfilter.ProbFilter;
 import org.metagene.genestrip.store.KMerStore;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
@@ -57,7 +58,10 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
     private final Set<SmallTaxIdNode> ancestors;
     // Per node asked about, whether every leaf below it is held out.
     private final Map<SmallTaxIdNode, Boolean> heldSubtree;
-    private final ProbFilter index;
+    // The k-mer index of FT, asked in any order; null without one.
+    private final ChildIndex.Pass index;
+    // An unfiltered view of the store, for the positions of the k-mers, if the index needs them.
+    private final KMerStore<SmallTaxIdNode> positions;
     private final Predicate<SmallTaxIdNode> indexed;
 
     /**
@@ -68,6 +72,20 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
      * @param indexed whether the index has entries for k-mers stored at a node
      */
     public HoldOutFilter(Collection<SmallTaxIdNode> heldOut, ProbFilter index, Predicate<SmallTaxIdNode> indexed) {
+        this(heldOut, index == null ? null : new BloomChildIndex(index), null, indexed);
+    }
+
+    /**
+     * Creates the filter with a k-mer index of FT of either kind, the Bloom filter or the bits.
+     *
+     * @param heldOut   the nodes of the genomes taken out
+     * @param index     the k-mer index of FT, built on the database, or {@code null}
+     * @param positions an unfiltered view of the store matched against, for the positions of the k-mers;
+     *                  needed only if the index uses positions
+     * @param indexed   whether the index has entries for k-mers stored at a node
+     */
+    public HoldOutFilter(Collection<SmallTaxIdNode> heldOut, ChildIndex index, KMerStore<SmallTaxIdNode> positions,
+                         Predicate<SmallTaxIdNode> indexed) {
         Set<SmallTaxIdNode> set = Collections.newSetFromMap(new IdentityHashMap<>());
         set.addAll(heldOut);
         this.heldOut = set;
@@ -87,7 +105,8 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
                 }
             }
         }
-        this.index = index;
+        this.index = index == null ? null : index.randomAccess(positions);
+        this.positions = index != null && index.usesPositions() ? positions : null;
         this.indexed = indexed;
     }
 
@@ -141,11 +160,19 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
         if (!ancestors.contains(node) || index == null || !indexed.test(node)) {
             return node;
         }
+        long pos = -1;
+        if (positions != null) {
+            long[] posStore = new long[1];
+            positions.getLong(kmer, posStore);
+            pos = posStore[0];
+        }
+        SmallTaxIdNode[] children = node.getSubNodes();
         boolean held = false;
         SmallTaxIdNode other = null;
         int others = 0;
-        for (SmallTaxIdNode child : node.getSubNodes()) {
-            if (carries(kmer, child)) {
+        for (int i = 0; i < children.length; i++) {
+            SmallTaxIdNode child = children[i];
+            if (carries(kmer, pos, i, child)) {
                 if (heldSubtree.get(child)) {
                     held = true;
                 } else {
@@ -160,7 +187,7 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
         if (others == 0) {
             return null;
         }
-        if (others == 1 && !carriesOther(kmer)) {
+        if (others == 1 && !carriesOther(kmer, pos, children.length)) {
             SmallTaxIdNode at = other;
             while (at.getSubNodes() != null && at.getSubNodes().length == 1) {
                 at = at.getSubNodes()[0];
@@ -174,11 +201,13 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
      * Returns whether the index says that the subtree of a child carries a k-mer stored at its parent.
      *
      * @param kmer  the k-mer
+     * @param pos   its position in the store, if the index uses positions
+     * @param slot  the index of the child among the children of the parent
      * @param child the child
      * @return whether the index has the pair
      */
-    protected boolean carries(long kmer, SmallTaxIdNode child) {
-        return index.containsLong(KMerIndexFilterHelper.combine(kmer, child.getStoreIndex()));
+    protected boolean carries(long kmer, long pos, int slot, SmallTaxIdNode child) {
+        return index.contains(kmer, pos, slot, child.getStoreIndex());
     }
 
     /**
@@ -186,9 +215,11 @@ public class HoldOutFilter implements KMerStore.LookupFilter<SmallTaxIdNode> {
      * subtree, carries it (the OTHER slot of the index).
      *
      * @param kmer the k-mer
+     * @param pos  its position in the store, if the index uses positions
+     * @param slot the slot after the children of the parent
      * @return whether the index has the pair
      */
-    protected boolean carriesOther(long kmer) {
-        return index.containsLong(KMerIndexFilterHelper.combine(kmer, AbstractKMerIndexGoal.OTHER_VALUE));
+    protected boolean carriesOther(long kmer, long pos, int slot) {
+        return index.contains(kmer, pos, slot, AbstractKMerIndexGoal.OTHER_VALUE);
     }
 }
