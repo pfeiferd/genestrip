@@ -37,6 +37,7 @@ import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.match.TaxTreePainter;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.Rank;
+import org.metagene.genestrip.match.EvoDistanceEstimator;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.util.progressbar.GSProgressBarCreator;
 import org.metagene.genestrip.util.progressbar.GSProgressUpdate;
@@ -49,6 +50,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.*;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Goal that renders the database's taxonomy tree to an SVG file using {@link TaxTreePainter},
@@ -113,6 +115,50 @@ public class SVGTaxTreeGoal<P extends GSProject> extends FileGoal<P> {
         return storeGoal.get().getKmerStore().getK();
     }
 
+    /**
+     * Returns the pixels a node is indented by per unit of what the indentation follows, which
+     * {@code svgNodeIndentFactor} says. A subclass whose quantity has a scale of its own derives it
+     * instead, there being no factor that suits every quantity.
+     *
+     * @param fontSize the font size of the drawing, a scale to relate the factor to
+     * @return the factor
+     */
+    protected double getNodeIndentFactor(int fontSize) {
+        return doubleConfigValue(GSConfigKey.SVG_NODE_INDENT_FACTOR);
+    }
+
+    /**
+     * Returns whether a node is indented by its distance rather than by its stored k-mers, which
+     * {@code svgNodeIndentBasis} says. A subclass drawing distances of its own overrides it, there being
+     * no point in drawing those and indenting by something else.
+     *
+     * @return whether the indentation follows the distance
+     */
+    protected boolean isDistanceIndent() {
+        return configValue(GSConfigKey.SVG_NODE_INDENT_BASIS) == GSConfigKey.SVGIndentBasis.DISTANCE;
+    }
+
+    /**
+     * Returns the rank below which the k-mer indentation takes over from the distance one, which
+     * {@code svgDistanceIndentBelowRank} says, or {@code null} to indent every node by its distance.
+     *
+     * @return the rank, or {@code null}
+     */
+    protected Rank getDistanceIndentBelowRank() {
+        return (Rank) configValue(GSConfigKey.SVG_DISTANCE_INDENT_BELOW_RANK);
+    }
+
+    /**
+     * Returns the distance of every node of the tree to draw, or {@code null} for the estimate of
+     * {@link EvoDistanceEstimator} over the database's own counters, which is what a subclass with
+     * distances of its own overrides.
+     *
+     * @return the distances, or {@code null}
+     */
+    protected Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> getDistances() {
+        return null;
+    }
+
     @Override
     public List<File> getFiles() {
         return Collections.singletonList(getProject().getOutputFile(getKey().getName(), GSProject.GSFileType.SVG, false));
@@ -139,15 +185,21 @@ public class SVGTaxTreeGoal<P extends GSProject> extends FileGoal<P> {
                 spacingFactor = doubleConfigValue(GSConfigKey.SVG_LINE_HEIGHT_FACTOR);
                 indentFactor = doubleConfigValue(GSConfigKey.SVG_INDENTATION_FACTOR);
                 xTextGap = (int) (fontSize * doubleConfigValue(GSConfigKey.SVG_TEXT_GAP_FACTOR));
-                nodeIndentFactor = doubleConfigValue(GSConfigKey.SVG_NODE_INDENT_FACTOR);
-                distanceIndent = configValue(GSConfigKey.SVG_NODE_INDENT_BASIS) == GSConfigKey.SVGIndentBasis.DISTANCE;
-                distanceIndentBelowRank = (Rank) configValue(GSConfigKey.SVG_DISTANCE_INDENT_BELOW_RANK);
+                nodeIndentFactor = getNodeIndentFactor(fontSize);
+                distanceIndent = isDistanceIndent();
+                distanceIndentBelowRank = getDistanceIndentBelowRank();
                 markLongestPath = booleanConfigValue(GSConfigKey.SVG_MARK_LONGEST_PATH);
                 showRank = booleanConfigValue(GSConfigKey.SVG_SHOW_RANK);
                 showDistance = booleanConfigValue(GSConfigKey.SVG_SHOW_DISTANCE);
                 showDistancePortion = booleanConfigValue(GSConfigKey.SVG_SHOW_DISTANCE_PORTION);
                 textAsShapes = booleanConfigValue(GSConfigKey.SVG_TEXT_AS_SHAPES);
                 largeDistanceThreshold = doubleConfigValue(GSConfigKey.SVG_TOO_LARGE_DISTANCE);
+            }
+
+            @Override
+            protected Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> computeDistances() {
+                Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> own = getDistances();
+                return own == null ? super.computeDistances() : own;
             }
 
             @Override

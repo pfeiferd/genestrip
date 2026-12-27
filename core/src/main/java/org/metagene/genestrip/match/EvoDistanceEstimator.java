@@ -131,6 +131,24 @@ public class EvoDistanceEstimator {
          *
          * @return the taxonomy node this distance information describes
          */
+        /**
+         * Creates a distance for a node from values arrived at otherwise --- by fitting the branch
+         * lengths of the tree to the measured distances of its genomes, for instance, which gives a
+         * length per branch where the estimate above gives a portion of a maximum.
+         *
+         * @param node            the node
+         * @param distance        the distance of the node from the root of the tree
+         * @param distancePortion the part of it belonging to the branch from its parent to itself
+         * @param branch          the child of the node the distance is measured along, or {@code null}
+         */
+        public DistanceInfo(SmallTaxTree.SmallTaxIdNode node, double distance, double distancePortion,
+                            SmallTaxTree.SmallTaxIdNode branch) {
+            this.node = node;
+            this.distance = distance;
+            this.distancePortion = distancePortion;
+            this.branch = branch;
+        }
+
         public SmallTaxTree.SmallTaxIdNode getNode() {
             return node;
         }

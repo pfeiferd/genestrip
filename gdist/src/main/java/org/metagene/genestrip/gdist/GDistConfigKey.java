@@ -14,8 +14,7 @@ import java.io.PrintStream;
 import java.lang.annotation.Annotation;
 
 import org.metagene.genestrip.GSConfigKey;
-import org.metagene.genestrip.finertree.FTConfigKey;
-import org.metagene.genestrip.finertree.cluster.SimpleAggloClustering;
+import org.metagene.genestrip.gdist.jaccard.TreeMethod;
 import org.metagene.genestrip.gdist.store.GDistPositions;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.make.ConfigKey;
@@ -52,6 +51,15 @@ public enum GDistConfigKey implements ConfigKey {
     @MDDescription("The most genomes `gdjaccard` computes a Jaccard field for. The field holds five bytes per pair of genomes, about 250 MB for 10000 genomes; with more genomes than this the goal fails instead.")
     GD_JACCARD_MAX_GENOMES("jaccardMaxGenomes", new ConfigParamInfo.IntConfigParamInfo(2, 60000, 10000),
             GDistGoalKey.GD_JACCARD),
+    /** Whether gdbranchfit weights the pairs by how much of each was counted. */
+    @MDDescription("Whether `gdbranchfit` weights each pair by the reciprocal variance its Jaccard index carries into the distance, rather than weighting every pair alike. What is known of that variance is how much of the pair was counted at its meeting node and how much estimated above it, which `gdjaccardcsv` reports as `meeting node`: the relative error of the index is taken as `gd.branchFitEstimatedError` for a pair estimated throughout, half of it where a share of a subtree was taken, and a tenth where the pair was counted, and the distance inherits it through its derivative in the index. A model of the error and not a measurement of it, but one that orders the pairs as they ought to be ordered.")
+    GD_BRANCH_FIT_WEIGHTED("branchFitWeighted", new ConfigParamInfo.BooleanConfigParamInfo(false),
+            GDistGoalKey.GD_BRANCH_FIT),
+    /** The relative error of an estimated Jaccard index, for the weights of gdbranchfit. */
+    @MDDescription("The relative error assumed of a Jaccard index arrived at by estimation throughout, which `gd.branchFitWeighted` turns into the weight of the pair. Without that option it is not used.")
+    GD_BRANCH_FIT_ESTIMATED_ERROR("branchFitEstimatedError", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.1, true),
+            GDistGoalKey.GD_BRANCH_FIT),
+
     /** The least Jaccard index of a pair gdjaccardcsv writes. */
     @MDDescription("The least Jaccard index of a pair of genomes that `gdjaccardcsv` writes.")
     GD_JACCARD_CSV_MIN("jaccardCSVMin", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0),
@@ -86,8 +94,8 @@ public enum GDistConfigKey implements ConfigKey {
     GD_TOPIC_ITERATIONS("topicIterations", new ConfigParamInfo.IntConfigParamInfo(1, 100000, 400), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
 
     /** The linkage of the clustering of gdjaccardtree. */
-    @MDDescription("How `gdjaccardtree` merges clusters: the similarity of two clusters is that of their nearest (`SINGLE_LINKAGE`) or farthest (`COMPLETE_LINKAGE`) members, or the mean over the pairs of their members (`UPGMA`, each genome alike; `WPGMA`, each of the two merged clusters alike).")
-    GD_JACCARD_TREE_METHOD("jaccardTreeMethod", new FTConfigKey.MethodConfigParamInfo(SimpleAggloClustering.Method.UPGMA),
+    @MDDescription("How `gdjaccardtree` merges clusters: the similarity of two clusters is that of their nearest (`SINGLE_LINKAGE`) or farthest (`COMPLETE_LINKAGE`) members, or the mean over the pairs of their members (`UPGMA`, each genome alike; `WPGMA`, each of the two merged clusters alike). `NJ` is neighbour joining on the evolutionary distances $1 - j^{1/k}$ instead, which assumes no clock.")
+    GD_JACCARD_TREE_METHOD("jaccardTreeMethod", new TreeMethodConfigParamInfo(TreeMethod.UPGMA),
             GDistGoalKey.GD_JACCARD_TREE),
 
     /** The number of primer pairs the goal primer writes per tax id. */
@@ -300,5 +308,39 @@ public enum GDistConfigKey implements ConfigKey {
             throw new RuntimeException(e);
         }
         return "";
+    }
+
+    /** The values of {@link #GD_JACCARD_TREE_METHOD}: the methods of {@link TreeMethod}. */
+    public static class TreeMethodConfigParamInfo extends ConfigParamInfo<TreeMethod> {
+        /**
+         * Creates the descriptor.
+         *
+         * @param defaultValue the default method
+         */
+        public TreeMethodConfigParamInfo(TreeMethod defaultValue) {
+            super(defaultValue);
+        }
+
+        @Override
+        public boolean isValueInRange(Object o) {
+            return o == null || o instanceof TreeMethod;
+        }
+
+        @Override
+        protected TreeMethod fromString(String s) {
+            return TreeMethod.valueOf(s);
+        }
+
+        @Override
+        public String getMDRangeDescriptor() {
+            StringBuilder builder = new StringBuilder();
+            for (TreeMethod m : TreeMethod.values()) {
+                if (builder.length() > 0) {
+                    builder.append(", ");
+                }
+                builder.append('`').append(m.name()).append('`');
+            }
+            return builder.toString();
+        }
     }
 }

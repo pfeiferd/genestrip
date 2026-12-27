@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
@@ -69,8 +70,9 @@ public class GDistJaccardCSVGoal<P extends GSProject> extends FileGoal<P> {
         GDistJaccard jaccard = (GDistJaccard) GDistDBFile.readEntry(jaccardGoal.getFile(), GDistDBFile.JACCARD_ENTRY);
         SmallTaxTree tree = dbGoal.get().getTaxTree();
         double min = doubleConfigValue(GDistConfigKey.GD_JACCARD_CSV_MIN);
+        int k = intConfigValue(GSConfigKey.KMER_SIZE);
         try (PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(file), 1 << 16))) {
-            out.println("taxid 1;genome 1;name 1;taxid 2;genome 2;name 2;jaccard index;meeting node");
+            out.println("taxid 1;genome 1;name 1;taxid 2;genome 2;name 2;jaccard index;distance;meeting node");
             for (int i = 0; i < jaccard.getGenomes(); i++) {
                 for (int j = i + 1; j < jaccard.getGenomes(); j++) {
                     double value = jaccard.get(i, j);
@@ -79,11 +81,26 @@ public class GDistJaccardCSVGoal<P extends GSProject> extends FileGoal<P> {
                         printGenome(out, tree, jaccard, j);
                         out.print(String.format(Locale.US, "%.6g", value));
                         out.print(';');
+                        out.print(String.format(Locale.US, "%.6g", distance(value, k)));
+                        out.print(';');
                         out.println(GDistJaccard.kindName(jaccard.getKind(i, j)));
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Returns the evolutionary distance of two genomes from their Jaccard index: the k-th root
+     * {@code 1 - j^(1/k)}, the share of differing k-mers over the union of the two read as a rate of
+     * mutations.
+     *
+     * @param jaccard the Jaccard index
+     * @param k       the length of the k-mers
+     * @return the distance
+     */
+    protected double distance(double jaccard, int k) {
+        return 1 - Math.pow(Math.max(0, jaccard), 1.0 / k);
     }
 
     /**

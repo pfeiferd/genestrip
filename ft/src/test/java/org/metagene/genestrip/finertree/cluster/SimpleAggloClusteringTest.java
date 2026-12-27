@@ -203,6 +203,37 @@ public class SimpleAggloClusteringTest {
 	}
 
 	/**
+	 * Reading the values as distances turns the comparison round: the nearest pair is merged rather
+	 * than the most similar one, and the linkages swap their extrema with it. A matrix of distances
+	 * therefore has to give the same tree as the matrix of {@code 1 - d}, read as similarities.
+	 */
+	@Test
+	public void testDistancesGiveTheSameTreeAsTheirComplements() {
+		double[][] distances = { { 0, 0.10, 0.90, 0.60 }, { 0.10, 0, 0.20, 0.55 }, { 0.90, 0.20, 0, 0.80 },
+				{ 0.60, 0.55, 0.80, 0 } };
+		double[][] similarities = new double[distances.length][distances.length];
+		for (int i = 0; i < distances.length; i++) {
+			for (int j = 0; j < distances.length; j++) {
+				similarities[i][j] = 1 - distances[i][j];
+			}
+		}
+		for (Method method : Method.values()) {
+			Set<Set<Integer>> asDistances = new HashSet<>();
+			for (DendrogramNode node : allNodes(
+					new SimpleAggloClustering(method, true).cluster(matrix(distances)))) {
+				asDistances.add(leavesOf(node));
+			}
+			Set<Set<Integer>> asSimilarities = new HashSet<>();
+			for (DendrogramNode node : allNodes(
+					new SimpleAggloClustering(method).cluster(matrix(similarities)))) {
+				asSimilarities.add(leavesOf(node));
+			}
+			assertEquals("the clusters of " + method + " should not depend on which way the values are read",
+					asSimilarities, asDistances);
+		}
+	}
+
+	/**
 	 * Merging proceeds from the most similar pair to the least, so a cluster can never be more
 	 * similar within than the one it was merged into. A dendrogram that broke this could not be cut
 	 * at a similarity threshold, which is how the refinement reads it.

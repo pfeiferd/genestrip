@@ -156,7 +156,7 @@ public abstract class TaxTreePainter {
         boolean[] drawLines = new boolean[indentNodeWidths.length];
 
         int[] c = new int[1];
-        Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> distances = new EvoDistanceEstimator().computeDistances(tree, stats, k);
+        Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> distances = computeDistances();
 
         GSProgressUpdate update = new GSProgressUpdate() {
             @Override
@@ -318,6 +318,18 @@ public abstract class TaxTreePainter {
         return false;
     }
 
+
+    /**
+     * Returns the distance of every node of the tree, which the drawing indents and labels by: the
+     * estimate of {@link EvoDistanceEstimator} over the database's own counters by default. A caller with
+     * distances arrived at otherwise --- fitted branch lengths, for instance --- returns those instead,
+     * and the drawing is of those.
+     *
+     * @return the distance of every node, by the node
+     */
+    protected Map<SmallTaxTree.SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> computeDistances() {
+        return new EvoDistanceEstimator().computeDistances(tree, stats, k);
+    }
     /**
      * Returns the extra horizontal indent for a node, derived either from its distance
      * portion or from its k-mer count relative to the maximum, depending on configuration.

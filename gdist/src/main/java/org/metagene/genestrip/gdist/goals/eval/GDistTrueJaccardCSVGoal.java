@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
@@ -110,6 +111,7 @@ public class GDistTrueJaccardCSVGoal<P extends GSProject> extends FileGoal<P> {
         List<SmallTaxIdNode> genomes = new ArrayList<>(genomeFiles.keySet());
         GDistJaccard estimate = (GDistJaccard) GDistDBFile.readEntry(jaccardGoal.getFile(), GDistDBFile.JACCARD_ENTRY);
         double min = doubleConfigValue(GDistConfigKey.GD_JACCARD_CSV_MIN);
+        int k = intConfigValue(GSConfigKey.KMER_SIZE);
         if (getLogger().isInfoEnabled()) {
             getLogger().info("True Jaccard indices of " + genomes.size() + " genomes, from " + accessions.size()
                     + " contigs extracted and the isolates.");
@@ -117,7 +119,7 @@ public class GDistTrueJaccardCSVGoal<P extends GSProject> extends FileGoal<P> {
         long[] sizes = new long[genomes.size()];
         try (PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(file), 1 << 16))) {
             out.println("taxid 1;name 1;taxid 2;name 2;kmers 1;kmers 2;shared kmers;true jaccard index;"
-                    + "estimated jaccard index;meeting node");
+                    + "estimated jaccard index;true distance;estimated distance;meeting node");
             for (int a = 0; a < genomes.size(); a++) {
                 long[] kmersA = reader.kmers(genomeFiles.get(genomes.get(a)));
                 sizes[a] = kmersA.length;
@@ -145,6 +147,12 @@ public class GDistTrueJaccardCSVGoal<P extends GSProject> extends FileGoal<P> {
                             out.print(String.format(Locale.US, "%.6g", est));
                         }
                         out.print(';');
+                        out.print(String.format(Locale.US, "%.6g", distance(truth, k)));
+                        out.print(';');
+                        if (!Double.isNaN(est)) {
+                            out.print(String.format(Locale.US, "%.6g", distance(est, k)));
+                        }
+                        out.print(';');
                         if (!Double.isNaN(est)) {
                             out.print(GDistJaccard.kindName(estimate.getKind(ea, eb)));
                         }
@@ -153,6 +161,18 @@ public class GDistTrueJaccardCSVGoal<P extends GSProject> extends FileGoal<P> {
                 }
             }
         }
+    }
+
+    /**
+     * Returns the evolutionary distance of two genomes from their Jaccard index, {@code 1 - j^(1/k)}, as
+     * {@code gdjaccardcsv} gives it.
+     *
+     * @param jaccard the Jaccard index
+     * @param k       the length of the k-mers
+     * @return the distance
+     */
+    protected double distance(double jaccard, int k) {
+        return 1 - Math.pow(Math.max(0, jaccard), 1.0 / k);
     }
 
     protected void printGenome(PrintStream out, SmallTaxIdNode genome) {

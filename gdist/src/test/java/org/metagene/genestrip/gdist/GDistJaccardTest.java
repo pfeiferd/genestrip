@@ -134,7 +134,7 @@ public class GDistJaccardTest {
         List<String> lines = Files.readAllLines(
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSProject.GSFileType.CSV, false).toPath());
         assertEquals(lines.toString(), 4, lines.size());
-        assertTrue(lines.get(0), lines.get(0).endsWith("jaccard index;meeting node"));
+        assertTrue(lines.get(0), lines.get(0).endsWith("jaccard index;distance;meeting node"));
 
         Database db = ((ObjectGoal<Database, GDistProject>) maker.getGoal(GSGoalKey.LOAD_DB)).get();
         KMerStore<SmallTaxTree.SmallTaxIdNode> store = db.convertKMerStore();

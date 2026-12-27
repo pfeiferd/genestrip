@@ -19,7 +19,10 @@ import org.metagene.genestrip.finertree.FinerTreeMaker;
 import org.metagene.genestrip.gdist.goals.GDistComputeGoal;
 import org.metagene.genestrip.gdist.goals.GDistDBInfoGoal;
 import org.metagene.genestrip.finertree.goals.KMerIntersectCountGoal;
+import org.metagene.genestrip.gdist.goals.GDistBranchFitGoal;
+import org.metagene.genestrip.gdist.goals.GDistBranchFitSVGGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardCSVGoal;
+import org.metagene.genestrip.gdist.goals.GDistPlacementCSVGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeDBGoal;
@@ -150,6 +153,14 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardTreeSVGGoal<P>(project, GDistGoalKey.GD_JACCARD_TREE_SVG, jaccardRankTreeGoal,
                 getGoal(FTGoalKey.FTSETUP)));
+        registerGoal(new GDistBranchFitGoal<>(project, GDistGoalKey.GD_BRANCH_FIT,
+                project.getOutputFile(GDistGoalKey.GD_BRANCH_FIT.getName(), GSFileType.CSV, false), jaccardGoal,
+                baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
+        registerGoal(new GDistBranchFitSVGGoal<>(project, GDistGoalKey.GD_BRANCH_FIT_SVG, jaccardGoal, baseDBGoal,
+                getGoal(FTGoalKey.FTSETUP)));
+        registerGoal(new GDistPlacementCSVGoal<>(project, GDistGoalKey.GD_PLACEMENT_CSV,
+                project.getOutputFile(GDistGoalKey.GD_PLACEMENT_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
+                baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
                 baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
