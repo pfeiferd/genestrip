@@ -692,6 +692,53 @@ public class SmallTaxTree implements Serializable, Iterable<SmallTaxTree.SmallTa
 			return null;
 		}
 
+		/**
+		 * Returns a descendant named by the given key, taking a name that begins with the key and goes on
+		 * with a space for the key as well. A tree built over another one may give a node the key and
+		 * something more for a reader to go by --- the accession of a genome and the species it belongs
+		 * to, for instance --- and a pass resolving a sequence to its node has the key alone.
+		 *
+		 * @param array the bytes holding the key
+		 * @param start the first byte of the key
+		 * @param end   the byte after the key
+		 * @return the descendant, or {@code null} where none is named by the key
+		 */
+		public SmallTaxIdNode getDescendantWithKey(byte[] array, int start, int end) {
+			SmallTaxIdNode res = getDescendantWithName(array, start, end);
+			return res != null ? res : getDescendantStartingWith(array, start, end);
+		}
+
+		// Whether a name is the key and goes on with a space, without copying either of them.
+		private boolean startsWithKey(String name, byte[] array, int start, int length) {
+			if (name == null || name.length() <= length || name.charAt(length) != ' ') {
+				return false;
+			}
+			for (int i = 0; i < length; i++) {
+				if (name.charAt(i) != (char) (array[start + i] & 0xFF)) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private SmallTaxIdNode getDescendantStartingWith(byte[] array, int start, int end) {
+			if (subNodes == null) {
+				return null;
+			}
+			int length = end - start;
+			for (int i = 0; i < subNodes.length; i++) {
+				SmallTaxIdNode descendant = subNodes[i];
+				if (startsWithKey(descendant.getName(), array, start, length)) {
+					return descendant;
+				}
+				descendant = descendant.getDescendantStartingWith(array, start, end);
+				if (descendant != null) {
+					return descendant;
+				}
+			}
+			return null;
+		}
+
 		private final void initTrie(DigitTrie<SmallTaxIdNode> trie, int depth) {
 			this.depth = depth;
 			trie.set(taxId, this);

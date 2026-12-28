@@ -51,6 +51,15 @@ public enum GDistConfigKey implements ConfigKey {
     @MDDescription("The most genomes `gdjaccard` computes a Jaccard field for. The field holds five bytes per pair of genomes, about 250 MB for 10000 genomes; with more genomes than this the goal fails instead.")
     GD_JACCARD_MAX_GENOMES("jaccardMaxGenomes", new ConfigParamInfo.IntConfigParamInfo(2, 60000, 10000),
             GDistGoalKey.GD_JACCARD),
+    /** Which tree the branch lengths are fitted to. */
+    @MDDescription("Which database's tree `gdbranchfit`, `gdbranchfitsvg` and `gdplacementcsv` fit the branch lengths to: that of the database itself (`DB`), of the refined one of Genestrip-FT (`FTDB`, i.e. `loadftdb`) or of the one built on the tree estimated from the distances (`JACCARD_TREE_DB`, i.e. `loadgdjaccardtreedb`). Only the database chosen is loaded. On every one of them the system is overdetermined and the residuals say how tree-like the distances are; on `DB` and `FTDB` they also say something the distances did not go into, the tree being no product of them, whereas on `JACCARD_TREE_DB` the tree is, and what the fit adds there are the branch lengths that tree has none of.")
+    GD_BRANCH_FIT_TREE("branchFitTree", new BranchFitTreeConfigParamInfo(BranchFitTree.DB),
+            GDistGoalKey.GD_BRANCH_FIT, GDistGoalKey.GD_BRANCH_FIT_SVG, GDistGoalKey.GD_PLACEMENT_CSV),
+    /** Whether the exact Jaccard index is taken instead of the estimate. */
+    @MDDescription("Whether `gdjaccardtree`, `gdbranchfit`, `gdbranchfitsvg` and `gdplacementcsv` take the exact Jaccard index of every pair, as `gdtruejaccardcsv` computes it, instead of the estimate of `gdjaccard`. For evaluation: the same tree fitted to both says how much of the residual belongs to the estimate rather than to the sequences not being tree-like, and a tree clustered from the exact indices says the same of the topology --- with the database of `gdjaccardtreedb` and its quality following from it, so that the exact indices need no goals of their own. Off, `gdtruejaccardcsv` is not made.")
+    GD_EXACT_JACCARD("exactJaccard", new ConfigParamInfo.BooleanConfigParamInfo(false),
+            GDistGoalKey.GD_JACCARD_TREE, GDistGoalKey.GD_BRANCH_FIT, GDistGoalKey.GD_BRANCH_FIT_SVG,
+            GDistGoalKey.GD_PLACEMENT_CSV),
     /** Whether gdbranchfit weights the pairs by how much of each was counted. */
     @MDDescription("Whether `gdbranchfit` weights each pair by the reciprocal variance its Jaccard index carries into the distance, rather than weighting every pair alike. What is known of that variance is how much of the pair was counted at its meeting node and how much estimated above it, which `gdjaccardcsv` reports as `meeting node`: the relative error of the index is taken as `gd.branchFitEstimatedError` for a pair estimated throughout, half of it where a share of a subtree was taken, and a tenth where the pair was counted, and the distance inherits it through its derivative in the index. A model of the error and not a measurement of it, but one that orders the pairs as they ought to be ordered.")
     GD_BRANCH_FIT_WEIGHTED("branchFitWeighted", new ConfigParamInfo.BooleanConfigParamInfo(false),
@@ -96,6 +105,12 @@ public enum GDistConfigKey implements ConfigKey {
     /** The linkage of the clustering of gdjaccardtree. */
     @MDDescription("How `gdjaccardtree` merges clusters: the similarity of two clusters is that of their nearest (`SINGLE_LINKAGE`) or farthest (`COMPLETE_LINKAGE`) members, or the mean over the pairs of their members (`UPGMA`, each genome alike; `WPGMA`, each of the two merged clusters alike). `NJ` is neighbour joining on the evolutionary distances $1 - j^{1/k}$ instead, which assumes no clock.")
     GD_JACCARD_TREE_METHOD("jaccardTreeMethod", new TreeMethodConfigParamInfo(TreeMethod.UPGMA),
+            GDistGoalKey.GD_JACCARD_TREE),
+    /** Whether gdjaccardtree clusters the evolutionary distances rather than the Jaccard indices. */
+    @MDDescription("Whether `gdjaccardtree` clusters the evolutionary distance $1 - j^{1/k}$ of a pair, as `gdjaccardcsv` reports it, rather than the Jaccard index $j$ itself. "
+            + "The root is monotone in the index, so `SINGLE_LINKAGE` and `COMPLETE_LINKAGE` give the same tree either way, comparing values as they do and nothing else. `UPGMA` and `WPGMA` do not: they average, and the average of the distances is not the distance of the average --- being convex, the root makes a merged cluster look nearer than it is when the indices are averaged, so the two scales can order the next merge differently. `NJ` needs the distances, additivity being what it rests on, and clusters them whatever this says. "
+            + "The distance is the scale the rest of the model is in --- the branch lengths of `gdbranchfit` and the placement of `gdplacementcsv` --- and the value of a cluster of `UPGMA` is meant to be the mean distance between its members, which the mean of the indices is not.")
+    GD_JACCARD_TREE_DISTANCES("jaccardTreeDistances", new ConfigParamInfo.BooleanConfigParamInfo(true),
             GDistGoalKey.GD_JACCARD_TREE),
 
     /** The number of primer pairs the goal primer writes per tax id. */
@@ -339,6 +354,50 @@ public enum GDistConfigKey implements ConfigKey {
                     builder.append(", ");
                 }
                 builder.append('`').append(m.name()).append('`');
+            }
+            return builder.toString();
+        }
+    }
+
+    /** Which database's tree the branch lengths are fitted to, for {@link #GD_BRANCH_FIT_TREE}. */
+    public enum BranchFitTree {
+        /** The tree of the database itself, i.e. the reference collection's own. */
+        DB,
+        /** The tree of the refined database of Genestrip-FT. */
+        FTDB,
+        /** The tree of the database built on the tree estimated from the distances. */
+        JACCARD_TREE_DB
+    }
+
+    /** The values of {@link #GD_BRANCH_FIT_TREE}. */
+    public static class BranchFitTreeConfigParamInfo extends ConfigParamInfo<BranchFitTree> {
+        /**
+         * Creates the descriptor.
+         *
+         * @param defaultValue the default tree
+         */
+        public BranchFitTreeConfigParamInfo(BranchFitTree defaultValue) {
+            super(defaultValue);
+        }
+
+        @Override
+        public boolean isValueInRange(Object o) {
+            return o == null || o instanceof BranchFitTree;
+        }
+
+        @Override
+        protected BranchFitTree fromString(String s) {
+            return BranchFitTree.valueOf(s);
+        }
+
+        @Override
+        public String getMDRangeDescriptor() {
+            StringBuilder builder = new StringBuilder();
+            for (BranchFitTree t : BranchFitTree.values()) {
+                if (builder.length() > 0) {
+                    builder.append(", ");
+                }
+                builder.append('`').append(t.name()).append('`');
             }
             return builder.toString();
         }

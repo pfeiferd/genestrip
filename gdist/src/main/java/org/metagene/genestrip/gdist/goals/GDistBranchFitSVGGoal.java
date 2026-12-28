@@ -20,10 +20,12 @@ import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
 import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.fit.BranchFit;
+import org.metagene.genestrip.gdist.goals.eval.ExactJaccard;
 import org.metagene.genestrip.gdist.fit.JaccardBranchFit;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
 import org.metagene.genestrip.goals.refseq.SVGTaxTreeGoal;
+import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -51,6 +53,9 @@ import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 public class GDistBranchFitSVGGoal<P extends GSProject> extends SVGTaxTreeGoal<P> {
     private final GDistJaccardGoal<P> jaccardGoal;
     private final ObjectGoal<Database, P> dbGoal;
+    private final ObjectGoal<Database, P> ftDBGoal;
+    private final ObjectGoal<Database, P> jaccardTreeDBGoal;
+    private final ObjectGoal<ExactJaccard, P> exactGoal;
     // Computed once per drawing: the indentation needs it before the distances are asked for.
     private BranchFit fit;
 
@@ -61,15 +66,96 @@ public class GDistBranchFitSVGGoal<P extends GSProject> extends SVGTaxTreeGoal<P
      * @param key         the key of the goal
      * @param jaccardGoal the goal of the Jaccard field
      * @param dbGoal      the goal loading the database, for its tree
+     * @param ftDBGoal    the goal loading the refined database of Genestrip-FT, for its tree
+     * @param jaccardTreeDBGoal the goal loading the database built on the estimated tree, for its tree
+     * @param exactGoal   the goal of the exact Jaccard indices, for {@code gd.branchFitExact}
      * @param deps        further goals this goal depends on
      */
     @SafeVarargs
     public GDistBranchFitSVGGoal(P project, GoalKey key, GDistJaccardGoal<P> jaccardGoal,
-                                 ObjectGoal<Database, P> dbGoal, Goal<P>... deps) {
-        super(project, key, dbGoal, Goal.append(deps, jaccardGoal));
+                                 ObjectGoal<Database, P> dbGoal, ObjectGoal<Database, P> ftDBGoal,
+                                 ObjectGoal<Database, P> jaccardTreeDBGoal, ObjectGoal<ExactJaccard, P> exactGoal, Goal<P>... deps) {
+        super(project, key, dbGoal, Goal.append(deps, jaccardGoal, ftDBGoal, jaccardTreeDBGoal, exactGoal));
         this.jaccardGoal = jaccardGoal;
         this.dbGoal = dbGoal;
+        this.ftDBGoal = ftDBGoal;
+        this.jaccardTreeDBGoal = jaccardTreeDBGoal;
+        this.exactGoal = exactGoal;
     }
+
+
+    /**
+     * Returns the exact Jaccard indices to fit instead of the estimated ones, or {@code null} where
+     * {@code gd.branchFitExact} is off.
+     *
+     * @return the indices, or {@code null}
+     */
+    protected ExactJaccard getExact() {
+        if (!booleanConfigValue(GDistConfigKey.GD_EXACT_JACCARD)) {
+            return null;
+        }
+        ExactJaccard res = exactGoal.get();
+        if (getLogger().isInfoEnabled()) {
+            getLogger().info("Fitting the exact Jaccard index of " + res.getPairs()
+                    + " pairs in place of the estimate.");
+        }
+        return res;
+    }
+
+    @Override
+    public boolean isWeakDependency(Goal<P> toGoal) {
+        // The exact indices are computed only where they are asked for.
+        return super.isWeakDependency(toGoal)
+                || (toGoal == exactGoal && !booleanConfigValue(GDistConfigKey.GD_EXACT_JACCARD));
+    }
+
+    /**
+     * Returns the database whose tree the branch lengths are fitted to, which
+     * {@code gd.branchFitTree} chooses. Being object goals, only the one asked for is loaded.
+     *
+     * @return the database
+     */
+    protected Database getFitDatabase() {
+        switch ((GDistConfigKey.BranchFitTree) configValue(GDistConfigKey.GD_BRANCH_FIT_TREE)) {
+            case FTDB:
+                return ftDBGoal.get();
+            case JACCARD_TREE_DB:
+                return jaccardTreeDBGoal.get();
+            default:
+                return dbGoal.get();
+        }
+    }
+
+    /**
+     * Returns the tree the branch lengths are fitted to, that of {@link #getFitDatabase()}.
+     *
+     * @return the tree
+     */
+    protected SmallTaxTree getFitTree() {
+        return getFitDatabase().getTaxTree();
+    }
+
+    /**
+     * Returns the tree drawn, which is the one the lengths are fitted to.
+     *
+     * @return the tree
+     */
+    @Override
+    protected SmallTaxTree getTaxTree() {
+        return getFitTree();
+    }
+
+    /**
+     * Returns the k-mers per tax id of the database drawn, so that the counts beside the nodes are those
+     * of the tree shown and not of another database's.
+     *
+     * @return the k-mers per tax id
+     */
+    @Override
+    protected it.unimi.dsi.fastutil.objects.Object2LongMap<String> getStats() {
+        return getFitDatabase().getStats();
+    }
+
 
     /**
      * Returns {@code true}: the drawing is of the fitted lengths, so the indentation follows them and not
@@ -103,7 +189,7 @@ public class GDistBranchFitSVGGoal<P extends GSProject> extends SVGTaxTreeGoal<P
     @Override
     protected Map<SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> getDistances() {
         BranchFit fit = getFit();
-        SmallTaxTree tree = dbGoal.get().getTaxTree();
+        SmallTaxTree tree = getFitTree();
         Map<SmallTaxIdNode, Double> deepest = deepest(fit);
         Map<SmallTaxIdNode, EvoDistanceEstimator.DistanceInfo> res = new HashMap<>();
         for (SmallTaxIdNode node : tree) {
@@ -133,7 +219,8 @@ public class GDistBranchFitSVGGoal<P extends GSProject> extends SVGTaxTreeGoal<P
             JaccardBranchFit jaccardFit = new JaccardBranchFit(intConfigValue(GSConfigKey.KMER_SIZE),
                     booleanConfigValue(GDistConfigKey.GD_BRANCH_FIT_WEIGHTED),
                     doubleConfigValue(GDistConfigKey.GD_BRANCH_FIT_ESTIMATED_ERROR));
-            fit = jaccardFit.fit(dbGoal.get().getTaxTree(), jaccard);
+            jaccardFit.setExact(getExact());
+            fit = jaccardFit.fit(getFitTree(), jaccard);
             if (getLogger().isInfoEnabled()) {
                 getLogger().info("Drawing " + fit.getUnknowns() + " fitted branch lengths of "
                         + fit.getNodes().size() + " nodes; the distances leave a root-mean-square residual of "

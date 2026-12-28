@@ -30,11 +30,13 @@ import org.metagene.genestrip.finertree.cluster.Similarity;
 import org.metagene.genestrip.finertree.cluster.SimpleAggloClustering;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.gdist.GDistConfigKey;
+import org.metagene.genestrip.gdist.goals.eval.ExactJaccard;
 import org.metagene.genestrip.gdist.jaccard.DendrogramRooting;
 import org.metagene.genestrip.gdist.jaccard.NeighbourJoining;
 import org.metagene.genestrip.gdist.jaccard.TreeMethod;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
+import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -47,7 +49,8 @@ import org.metagene.genestrip.tax.SmallTaxTree;
  * Estimates a tree of the genomes of the database from the Jaccard field by agglomerative clustering
  * ({@link SimpleAggloClustering} of Genestrip-FT, or {@link NeighbourJoining}; {@code gd.jaccardTreeMethod}). The result is a
  * tree only, with no k-mers: k-mers at the inner nodes of the taxonomy have no place in it without
- * counting anew which genomes carry them. Below the root the clusters, named by the Jaccard index at which their parts merge, and below them
+ * counting anew which genomes carry them. What is clustered is the evolutionary distance of a pair, or
+ * the Jaccard index itself where {@code gd.jaccardTreeDistances} is off. Below the root the clusters, named by the Jaccard index at which their parts merge, and below them
  * the genomes, named by their accession and their species. Drawn by {@code gdjaccardtreesvg}.
  * <p>
  * The genomes are those of the Jaccard field that sit at a genome node, one per node.
@@ -59,6 +62,7 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
 
     private final ObjectGoal<Database, P> dbGoal;
     private final GDistJaccardGoal<P> jaccardGoal;
+    private final ObjectGoal<ExactJaccard, P> exactGoal;
 
     /**
      * Creates the goal.
@@ -67,14 +71,41 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
      * @param key         the key of the goal
      * @param dbGoal      the goal loading the database of Genestrip
      * @param jaccardGoal the goal of the Jaccard field
+     * @param exactGoal   the goal counting the exact Jaccard indices, for {@code gd.exactJaccard}
      * @param deps        further goals this goal depends on
      */
     @SafeVarargs
     public GDistJaccardTreeGoal(P project, GoalKey key, ObjectGoal<Database, P> dbGoal,
-                                GDistJaccardGoal<P> jaccardGoal, Goal<P>... deps) {
-        super(project, key, append(deps, dbGoal, jaccardGoal));
+                                GDistJaccardGoal<P> jaccardGoal, ObjectGoal<ExactJaccard, P> exactGoal, Goal<P>... deps) {
+        super(project, key, append(deps, dbGoal, jaccardGoal, exactGoal));
         this.dbGoal = dbGoal;
         this.jaccardGoal = jaccardGoal;
+        this.exactGoal = exactGoal;
+    }
+
+    /**
+     * Returns the exact Jaccard indices to cluster instead of the estimated ones, or {@code null} where
+     * {@code gd.exactJaccard} is off.
+     *
+     * @return the indices, or {@code null}
+     */
+    protected ExactJaccard getExact() {
+        if (!booleanConfigValue(GDistConfigKey.GD_EXACT_JACCARD)) {
+            return null;
+        }
+        ExactJaccard res = exactGoal.get();
+        if (getLogger().isInfoEnabled()) {
+            getLogger().info("Clustering the exact Jaccard index of " + res.getPairs()
+                    + " pairs in place of the estimate.");
+        }
+        return res;
+    }
+
+    @Override
+    public boolean isWeakDependency(Goal<P> toGoal) {
+        // The exact indices are computed only where they are asked for.
+        return super.isWeakDependency(toGoal)
+                || (toGoal == exactGoal && !booleanConfigValue(GDistConfigKey.GD_EXACT_JACCARD));
     }
 
     @Override
@@ -103,11 +134,15 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
             throw new IllegalStateException("Fewer than two genomes at genome nodes in the Jaccard field");
         }
         TreeMethod method = (TreeMethod) configValue(GDistConfigKey.GD_JACCARD_TREE_METHOD);
+        // Neighbour joining works on the distances whatever the configuration says, additivity being what
+        // it rests on; a linkage works on whichever scale gd.jaccardTreeDistances asks for. The clusterer
+        // has to be told which it is given: read as similarities, distances would merge the farthest pair.
+        boolean asDistances = method == TreeMethod.NJ
+                || booleanConfigValue(GDistConfigKey.GD_JACCARD_TREE_DISTANCES);
         SimpleAggloClustering clusterer = method == TreeMethod.NJ ? new NeighbourJoining()
-                : new SimpleAggloClustering(method.getLinkage());
-        // Neighbour joining works on the distances; a linkage on the indices themselves.
-        boolean asDistances = clusterer.isDistances();
+                : new SimpleAggloClustering(method.getLinkage(), asDistances);
         int k = intConfigValue(GSConfigKey.KMER_SIZE);
+        ExactJaccard exact = getExact();
         Similarity similarity = new Similarity() {
             @Override
             public int values() {
@@ -116,7 +151,7 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
 
             @Override
             public double getSimilarity(int i, int j) {
-                double value = jaccard.get(genomes.get(i), genomes.get(j));
+                double value = index(jaccard, exact, genomes.get(i), genomes.get(j));
                 return asDistances ? distance(value, k) : value;
             }
         };
@@ -168,6 +203,26 @@ public class GDistJaccardTreeGoal<P extends GSProject> extends ObjectGoal<SmallT
             taxId = "99" + (++counter[0]);
         } while (tree.getNodeByTaxId(taxId) != null);
         return new SmallTaxIdNode(taxId, name, Rank.REFINED, children);
+    }
+
+    /**
+     * Returns the Jaccard index of two genomes of the field: the exact one where it is given and to hand,
+     * and the estimate otherwise.
+     *
+     * @param jaccard the field of estimated indices
+     * @param exact   the exact indices, or {@code null}
+     * @param i       the one genome, by its index in the field
+     * @param j       the other genome
+     * @return the index
+     */
+    protected double index(GDistJaccard jaccard, ExactJaccard exact, int i, int j) {
+        if (exact != null) {
+            Double own = exact.get(jaccard.getNodeTaxId(i), jaccard.getNodeTaxId(j));
+            if (own != null) {
+                return own;
+            }
+        }
+        return jaccard.get(i, j);
     }
 
     /**

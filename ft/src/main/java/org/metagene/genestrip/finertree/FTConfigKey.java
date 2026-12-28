@@ -90,6 +90,11 @@ public enum FTConfigKey implements ConfigKey {
             + "reads the sequences once more to sketch the pairs. `auto` uses that estimate and falls back to the "
             + "bound, reading a second time, should the estimate turn out to have fallen short.")
     FT_BLOOM_FILTER_SIZING("ftBloomFilterSizing", new GSConfigKey.BloomFilterSizingConfigParamInfo(GSConfigKey.BloomFilterSizing.AUTO), FTGoalKey.KMER_INDEX_BLOOM),
+    /** Whether the quality goals resolve a contig to its genome node from the root of the tree. */
+    @MDDescription("Whether `dbqualcounts`, `ftqualcounts` and the like resolve a contig to its genome node, searched for by the contig's key from the root of the tree, instead of to its taxon and the refinements below it. "
+            + "Off, which is how a database of Genestrip is read everywhere else, the quality can only be measured on a tree that holds the taxa of the reference collection. On, it can be measured on any tree holding the genomes --- one estimated from measured distances, for instance, which groups the genomes its own way and holds few of the taxa. It needs `genomeNodes`, and refuses to run without them.")
+    DB_QUALITY_BY_GENOME_NODE("dbQualityByGenomeNode", new ConfigParamInfo.BooleanConfigParamInfo(false),
+            FTGoalKey.DB_QUALITY_COUNTS, FTGoalKey.FT_QUALITY_COUNTS),
     /** How the deduplication filter of {@code dbqualcounts} is sized. */
     @MDDescription("How the filter is sized through which `dbqualcounts` deduplicates its (*k*-mer, leaf) pairs. "
             + "The values mean what they mean for `ft.ftBloomFilterSizing`, and for the same reason: `upperBound` sums, "

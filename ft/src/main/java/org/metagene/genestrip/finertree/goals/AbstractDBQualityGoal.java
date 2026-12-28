@@ -27,6 +27,7 @@ package org.metagene.genestrip.finertree.goals;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
+import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.finertree.FTProject;
 import org.metagene.genestrip.goals.refseq.RefSeqFnaFilesDownloadGoal;
 import org.metagene.genestrip.make.Goal;
@@ -37,6 +38,7 @@ import org.metagene.genestrip.refseq.AccessionMap;
 import org.metagene.genestrip.refseq.RefSeqCategory;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.store.RadixKMerStore;
+import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.tax.TaxNodeSelection;
@@ -114,10 +116,57 @@ public abstract class AbstractDBQualityGoal<T, P extends FTProject> extends Abst
      * it was read in and checks whether the database holds the *k*-mer at all. Every *k*-mer it does
      * hold is handed to {@link #count}, which each goal answers for itself.
      */
+    /**
+     * Prepares the pass and, with {@code ft.dbQualityByGenomeNode}, makes sure the tree has the genome
+     * nodes the pass then resolves every contig to: without them nothing would be resolved and every
+     * count would come out nought, which is a failure worth stopping for rather than reporting as a
+     * measurement.
+     */
+    @Override
+    protected void prepare() {
+        super.prepare();
+        if (booleanConfigValue(FTConfigKey.DB_QUALITY_BY_GENOME_NODE)) {
+            if (!booleanConfigValue(GSConfigKey.GENOME_NODES)) {
+                throw new IllegalStateException("'" + FTConfigKey.DB_QUALITY_BY_GENOME_NODE.getName()
+                        + "' resolves every contig to its genome node and therefore needs genome nodes,"
+                        + " but 'genomeNodes' is off.");
+            }
+            int genomes = 0;
+            for (SmallTaxTree.SmallTaxIdNode node : tree) {
+                if (node.getRankOrdinal() == Rank.GENOME.ordinal()) {
+                    genomes++;
+                }
+            }
+            if (genomes == 0) {
+                throw new IllegalStateException("'" + FTConfigKey.DB_QUALITY_BY_GENOME_NODE.getName()
+                        + "' resolves every contig to its genome node, but the tree of the database holds no"
+                        + " node of rank " + Rank.GENOME + " at all, so nothing would be resolved and every"
+                        + " count would come out nought.");
+            }
+            if (getLogger().isInfoEnabled()) {
+                getLogger().info("Resolving every contig to one of the " + genomes + " genome nodes of the"
+                        + " tree, by its key from the root, as '"
+                        + FTConfigKey.DB_QUALITY_BY_GENOME_NODE.getName() + "' asks for.");
+            }
+        }
+    }
+
     protected abstract class MyFastaReader extends GenomeStoreReader
             implements RadixKMerStore.BatchValueConsumer<SmallTaxTree.SmallTaxIdNode> {
         /** Number of (k-mer, leaf node) pairs this reader formed. */
         protected long entries;
+
+        /**
+         * Returns whether a contig is resolved to its genome node from the root of the tree, which
+         * {@code ft.dbQualityByGenomeNode} says: the way to measure a tree that does not hold the taxa of
+         * the reference collection.
+         *
+         * @return whether it is
+         */
+        @Override
+        protected boolean isGenomeNodeFromRoot() {
+            return booleanConfigValue(FTConfigKey.DB_QUALITY_BY_GENOME_NODE);
+        }
 
         /**
          * Buffers for the batched store lookup, or {@code null} when it cannot be used. The store

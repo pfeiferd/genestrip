@@ -8,7 +8,7 @@
  * You should have received a copy of the CC0 Public Domain Dedication along with this software
  * (LICENSE.txt in the module). If not, see <https://creativecommons.org/publicdomain/zero/1.0/>.
  */
-package org.metagene.genestrip.gdist.jaccard;
+package org.metagene.genestrip.gdist.goals.eval;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -24,17 +24,14 @@ import java.util.Map;
 
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
-import org.metagene.genestrip.fasta.AbstractFastaReader;
 import org.metagene.genestrip.io.StreamProvider;
+import org.metagene.genestrip.refseq.AbstractKMerFastaReader;
 import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.GenomeKeyTrie;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
-import org.metagene.genestrip.util.CGAT;
-import org.metagene.genestrip.util.CGATLongBuffer;
-import org.metagene.genestrip.util.KMerSampling;
 
 /**
  * Reads the true k-mer sets of the genomes of a database, for exact Jaccard indices: finds the files of
@@ -237,52 +234,36 @@ public class GenomeKMers {
      * Collects the canonical k-mers of a fasta or FASTQ file as the database takes them, starting afresh
      * at every contig and read.
      */
-    public static class KMerReader extends AbstractFastaReader {
-        private final CGATLongBuffer buffer;
-        private final long samplingThreshold;
-        private final boolean lowerCase;
-        private final AdapterKMers adapters;
+    /**
+     * Reads the k-mers of a file as the database reads them, through
+     * {@link AbstractKMerFastaReader}, and gathers them into an array.
+     */
+    public static class KMerReader extends AbstractKMerFastaReader {
         private long[] kmers = new long[1 << 16];
         private int n;
 
+        /**
+         * Creates the reader.
+         *
+         * @param bufferSize   the size of the line buffer
+         * @param k            the length of the k-mers
+         * @param maxDust      the dust filter
+         * @param kMerSampling the sampling
+         * @param lowerCase    whether lower case bases count as bases
+         * @param adapters     the adapter k-mers to leave out, or {@code null}
+         */
         public KMerReader(int bufferSize, int k, int maxDust, int kMerSampling, boolean lowerCase,
                           AdapterKMers adapters) {
-            super(bufferSize);
-            buffer = new CGATLongBuffer(k, maxDust);
-            samplingThreshold = KMerSampling.thresholdForOneIn(kMerSampling);
-            this.lowerCase = lowerCase;
-            this.adapters = adapters;
+            super(bufferSize, k, maxDust, kMerSampling, lowerCase);
+            setAdapterKMers(adapters);
         }
 
         @Override
-        protected void infoLine() {
-            buffer.reset();
-        }
-
-        @Override
-        protected void startRead() {
-            buffer.reset();
-        }
-
-        @Override
-        protected void dataLine() {
-            int end = size;
-            while (end > 0 && (target[end - 1] == '\n' || target[end - 1] == '\r')) {
-                end--;
+        protected void handleKMer(long kmer) {
+            if (n == kmers.length) {
+                kmers = Arrays.copyOf(kmers, 2 * n);
             }
-            for (int i = 0; i < end; i++) {
-                buffer.put(lowerCase ? CGAT.cgatToUpperCase(target[i]) : target[i]);
-                if (buffer.isFilled()) {
-                    long kmer = buffer.getStandardKMer();
-                    if (KMerSampling.isSampled(kmer, samplingThreshold) && !buffer.isDust()
-                            && (adapters == null || !adapters.contains(kmer))) {
-                        if (n == kmers.length) {
-                            kmers = Arrays.copyOf(kmers, 2 * n);
-                        }
-                        kmers[n++] = kmer;
-                    }
-                }
-            }
+            kmers[n++] = kmer;
         }
 
         /**

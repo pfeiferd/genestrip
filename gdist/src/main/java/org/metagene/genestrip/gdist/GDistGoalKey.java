@@ -85,6 +85,16 @@ public enum GDistGoalKey implements GoalKey {
     @MDDescription("Draw the database's tree as `svgtaxtree` does, but with the branch lengths `gdbranchfit` fits to the measured distances of the genomes in place of the distance portions estimated from the database's own counters: the indentation of a node is the fitted length of its branch, and the distance printed beside it its distance from the root. Set beside `gdjaccardtreesvg`, which draws the tree the distances imply, this draws the same distances on the tree the reference collection gives.")
     GD_BRANCH_FIT_SVG("gdbranchfitsvg", true),
 
+    /** Estimates how many pairs gdjaccardtreequalcounts will produce. */
+    @MDDescription("As `dbqualsize`, for the database of `gdjaccardtreedb`.")
+    GD_JACCARD_TREE_QUALITY_SIZE("gdjaccardtreequalsize"),
+    /** Counts the k-mers per taxid of the database on the estimated tree from the genomic files. */
+    @MDDescription("As `dbqualcounts`, for the database of `gdjaccardtreedb`.")
+    GD_JACCARD_TREE_QUALITY_COUNTS("gdjaccardtreequalcounts"),
+    /** Writes the per-taxid quality metrics of the database on the estimated tree to a CSV file. */
+    @MDDescription("As `dbquality`, for the database of `gdjaccardtreedb`: the *k*-mer precision and recall per tax id of the tree estimated from the distances. Measured the same way for all three trees --- `dbquality` for the database's own, `ftquality` for the refined one of Genestrip-FT and this one for the estimated one --- it compares them by what the *k*-mers say rather than by how well the same distances fit the same tree again, which is a comparison the differing numbers of free branch lengths make hard to read.")
+    GD_JACCARD_TREE_QUALITY("gdjaccardtreequality", true),
+
     /** Place every genome on the tree of the others and write where the distances put it. */
     @MDDescription("Place every genome of the database on the tree of the others and write where its measured distances put it, one line per genome: the genome is left out, the branch lengths of what remains are fitted as in `gdbranchfit`, and the genome is then attached to the edge its own distances support --- the candidates being the edges from the nearest genome by distance up to the root, and the cost of a candidate the residual over the new genome's own pairs when its branch and the division of the candidate edge are fitted to them. The column `steps` gives the number of edges between where it was placed and where the tree has it, nought meaning the two agree. Leaving each genome out in turn measures the placement; the use is the same procedure with a genome the collection does not contain.")
     GD_PLACEMENT_CSV("gdplacementcsv", true),
@@ -96,6 +106,10 @@ public enum GDistGoalKey implements GoalKey {
     /** Write true and estimated Jaccard indices of the genome pairs as a CSV file. */
     @MDDescription("For evaluation: compute the true Jaccard index of every pair of genomes at genome nodes from the fasta files of `extractrefseqfasta`, as `extractrefseqcsv` lists them, and write it as a CSV file beside the estimate of `gdjaccard`, each also as the evolutionary distance $1 - j^{1/k}$, one line per pair with either index of at least `gd.jaccardCSVMin`. A genome's *k*-mers are taken as the database takes them: canonical, with `maxDust` and `kMerSampling`, without the adapter *k*-mers. For each genome the sorted array of its *k*-mers is made and the *k*-mers of each genome after it are looked up in it, so the goal reads every genome about as often as there are genomes.")
     GD_TRUE_JACCARD_CSV("gdtruejaccardcsv", true),
+
+    /** Counts the exact Jaccard index of every pair of genomes, in memory. */
+    @MDDescription("For evaluation: count the exact Jaccard index of every pair of genomes at genome nodes, by reading every genome against every other, and hold it in memory. `gdtruejaccardcsv` writes it beside the estimate of `gdjaccard`, and with `gd.exactJaccard` the tree of `gdjaccardtree` and the fits of `gdbranchfit` and `gdplacementcsv` take it in place of the estimate. It is counted once however many of them ask for it.")
+    GD_TRUE_JACCARD("gdtruejaccard"),
 
     /** Give the clusters of gdjaccardtree back the taxa of the database's tree. */
     @MDDescription("Give the clusters of `gdjaccardtree` back the taxa of the database's tree as far as possible: each node becomes the smallest taxon of the old tree holding all its genomes, with its name and rank and the taxon's tax id with `000` in front. Above it come, as a chain, the taxa above it in the old tree that hold the same genomes of the new tree. Where several nodes would become the same taxon, the top one does, and those below it are left with `no rank`, keeping their names. The genomes stay as they are.")

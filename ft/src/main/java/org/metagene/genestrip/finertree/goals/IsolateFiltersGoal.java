@@ -47,7 +47,6 @@ import java.util.zip.ZipOutputStream;
 import org.metagene.genestrip.ExecutionContext;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSProject;
-import org.metagene.genestrip.fasta.AbstractFastaReader;
 import org.metagene.genestrip.finertree.FTConfigKey;
 import org.metagene.genestrip.goals.AdditionalFastasGoal;
 import org.metagene.genestrip.io.StreamProvider;
@@ -56,14 +55,12 @@ import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
 import org.metagene.genestrip.probfilter.BloomFilter;
+import org.metagene.genestrip.refseq.AbstractKMerFastaReader;
 import org.metagene.genestrip.refseq.AdapterKMers;
 import org.metagene.genestrip.refseq.StoreKMerFilter;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.TaxTree;
 import org.metagene.genestrip.tax.TaxTree.TaxIdNode;
-import org.metagene.genestrip.util.CGAT;
-import org.metagene.genestrip.util.CGATLongBuffer;
-import org.metagene.genestrip.util.KMerSampling;
 import org.metagene.genestrip.util.MurmurHash3DropIn;
 
 import net.agkn.hll.HLL;
@@ -370,7 +367,7 @@ public class IsolateFiltersGoal<P extends GSProject> extends FileGoal<P> {
     private void read(List<File> files, LongConsumer sink, AdapterKMers adapters, StoreKMerFilter errors)
             throws IOException {
         for (File f : files) {
-            new KMerReader(f, sink, adapters, errors).readFasta(f);
+            new KMerReader(sink, adapters, errors).readFasta(f);
         }
     }
 
@@ -393,61 +390,32 @@ public class IsolateFiltersGoal<P extends GSProject> extends FileGoal<P> {
         return res;
     }
 
-    /** Reads the k-mers of a fasta or FASTQ file as the database reads them and hands them on. */
-    protected class KMerReader extends AbstractFastaReader {
-        private final File file;
+    /**
+     * Reads the k-mers of a fasta or FASTQ file as the database reads them, through
+     * {@link AbstractKMerFastaReader}, and hands them on.
+     */
+    protected class KMerReader extends AbstractKMerFastaReader {
         private final LongConsumer sink;
-        private final AdapterKMers adapters;
-        private final StoreKMerFilter errors;
-        private final CGATLongBuffer buffer;
-        private final long samplingThreshold;
-        private final boolean lowerCase;
 
-        public KMerReader(File file, LongConsumer sink, AdapterKMers adapters, StoreKMerFilter errors) {
-            super(intConfigValue(GSConfigKey.FASTA_LINE_SIZE_BYTES));
-            this.file = file;
+        /**
+         * Creates the reader.
+         *
+         * @param sink     what the k-mers are handed to
+         * @param adapters the adapter k-mers to leave out, or {@code null}
+         * @param errors   the filter against sequencing errors, or {@code null}
+         */
+        public KMerReader(LongConsumer sink, AdapterKMers adapters, StoreKMerFilter errors) {
+            super(intConfigValue(GSConfigKey.FASTA_LINE_SIZE_BYTES), intConfigValue(GSConfigKey.KMER_SIZE),
+                    intConfigValue(GSConfigKey.MAX_DUST), intConfigValue(GSConfigKey.KMER_SAMPLING),
+                    booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES));
             this.sink = sink;
-            this.adapters = adapters;
-            this.errors = errors;
-            buffer = new CGATLongBuffer(intConfigValue(GSConfigKey.KMER_SIZE), intConfigValue(GSConfigKey.MAX_DUST));
-            samplingThreshold = KMerSampling.thresholdForOneIn(intConfigValue(GSConfigKey.KMER_SAMPLING));
-            lowerCase = booleanConfigValue(GSConfigKey.ENABLE_LOWERCASE_BASES);
+            setAdapterKMers(adapters);
+            setStoreKMerFilter(errors);
         }
 
         @Override
-        protected void start() {
-            if (errors != null) {
-                errors.startFile(file, isFastq());
-            }
-        }
-
-        @Override
-        protected void infoLine() {
-            buffer.reset();
-        }
-
-        @Override
-        protected void startRead() {
-            buffer.reset();
-        }
-
-        @Override
-        protected void dataLine() {
-            int end = size;
-            while (end > 0 && (target[end - 1] == '\n' || target[end - 1] == '\r')) {
-                end--;
-            }
-            for (int i = 0; i < end; i++) {
-                buffer.put(lowerCase ? CGAT.cgatToUpperCase(target[i]) : target[i]);
-                if (buffer.isFilled()) {
-                    long kmer = buffer.getStandardKMer();
-                    if (KMerSampling.isSampled(kmer, samplingThreshold) && !buffer.isDust()
-                            && (adapters == null || !adapters.contains(kmer))
-                            && (errors == null || !errors.exclude(kmer))) {
-                        sink.accept(kmer);
-                    }
-                }
-            }
+        protected void handleKMer(long kmer) {
+            sink.accept(kmer);
         }
     }
 }

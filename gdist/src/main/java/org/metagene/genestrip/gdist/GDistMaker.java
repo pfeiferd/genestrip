@@ -14,6 +14,9 @@ import org.metagene.genestrip.goals.refseq.AssemblyMetadataGoal;
 import org.metagene.genestrip.GSProject.GSFileType;
 import org.metagene.genestrip.GSConfigKey;
 import org.metagene.genestrip.GSGoalKey;
+import org.metagene.genestrip.finertree.goals.DBQualityCSVGoal;
+import org.metagene.genestrip.finertree.goals.DBQualityCountsGoal;
+import org.metagene.genestrip.finertree.goals.DBQualitySizeGoal;
 import org.metagene.genestrip.finertree.FTGoalKey;
 import org.metagene.genestrip.finertree.FinerTreeMaker;
 import org.metagene.genestrip.gdist.goals.GDistComputeGoal;
@@ -27,6 +30,7 @@ import org.metagene.genestrip.gdist.goals.GDistJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardTreeDBGoal;
 import org.metagene.genestrip.gdist.goals.eval.GDistTrueJaccardCSVGoal;
+import org.metagene.genestrip.gdist.goals.eval.GDistTrueJaccardGoal;
 import org.metagene.genestrip.gdist.goals.GDistJaccardRankTreeGoal;
 import org.metagene.genestrip.goals.LoadDBGoal;
 import org.metagene.genestrip.goals.refseq.StoreDBGoal;
@@ -126,13 +130,17 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         registerGoal(jaccardGoal);
         createMatchGoals(gdDBGoal, GDistGoalKey.LOAD_GD, GDistGoalKey.GD_MATCHMAP, GDistGoalKey.GD_MATCHRES,
                 GDistGoalKey.GD_TOPICS, GDistGoalKey.GD_MATCH, GDistGoalKey.GD_DBINFO, baseDBGoal, jaccardGoal);
+        // The exact indices, for evaluation: counted once and taken from memory by whatever asks for
+        // them, the CSV file being one output of them rather than the way they travel.
+        GDistTrueJaccardGoal<P> trueJaccardGoal = new GDistTrueJaccardGoal<>(project,
+                GDistGoalKey.GD_TRUE_JACCARD, (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV), baseDBGoal,
+                (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS), additionalGoal);
+        registerGoal(trueJaccardGoal);
         registerGoal(new GDistTrueJaccardCSVGoal<>(project, GDistGoalKey.GD_TRUE_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_TRUE_JACCARD_CSV.getName(), GSFileType.CSV, false),
-                (FileGoal<P>) getGoal(GSGoalKey.EXTRACT_REFSEQ_CSV), baseDBGoal, jaccardGoal,
-                (ObjectGoal<AdapterKMers, P>) getGoal(GSGoalKey.ADAPTER_KMERS), additionalGoal,
-                getGoal(FTGoalKey.FTSETUP)));
+                trueJaccardGoal, baseDBGoal, jaccardGoal, getGoal(FTGoalKey.FTSETUP)));
         GDistJaccardTreeGoal<P> jaccardTreeGoal = new GDistJaccardTreeGoal<>(project, GDistGoalKey.GD_JACCARD_TREE,
-                baseDBGoal, jaccardGoal, getGoal(FTGoalKey.FTSETUP));
+                baseDBGoal, jaccardGoal, trueJaccardGoal, getGoal(FTGoalKey.FTSETUP));
         registerGoal(jaccardTreeGoal);
         GDistJaccardRankTreeGoal<P> jaccardRankTreeGoal = new GDistJaccardRankTreeGoal<>(project,
                 GDistGoalKey.GD_JACCARD_RANK_TREE, baseDBGoal, jaccardTreeGoal);
@@ -153,14 +161,23 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
                 getGoal(FTGoalKey.FTSETUP)));
         registerGoal(new GDistJaccardTreeSVGGoal<P>(project, GDistGoalKey.GD_JACCARD_TREE_SVG, jaccardRankTreeGoal,
                 getGoal(FTGoalKey.FTSETUP)));
-        registerGoal(new GDistBranchFitGoal<>(project, GDistGoalKey.GD_BRANCH_FIT,
-                project.getOutputFile(GDistGoalKey.GD_BRANCH_FIT.getName(), GSFileType.CSV, false), jaccardGoal,
-                baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
-        registerGoal(new GDistBranchFitSVGGoal<>(project, GDistGoalKey.GD_BRANCH_FIT_SVG, jaccardGoal, baseDBGoal,
-                getGoal(FTGoalKey.FTSETUP)));
-        registerGoal(new GDistPlacementCSVGoal<>(project, GDistGoalKey.GD_PLACEMENT_CSV,
-                project.getOutputFile(GDistGoalKey.GD_PLACEMENT_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
-                baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
+
+        // The k-mer quality of the estimated tree, measured as Genestrip-FT measures that of a database:
+        // an independent yardstick for the three trees, where the residuals of gdbranchfit are not, the
+        // trees differing in how many branch lengths they leave free.
+        ObjectGoal<Long, P> jaccardTreeQualitySizeGoal = new DBQualitySizeGoal<>(project,
+                GDistGoalKey.GD_JACCARD_TREE_QUALITY_SIZE, getExecutionContext(project), categoriesGoal, taxNodesGoal,
+                fnaFilesGoal, additionalGoal, accessionMapGoal, loadJaccardTreeDBGoal, taxTreeGoal);
+        registerGoal(jaccardTreeQualitySizeGoal);
+        ObjectGoal<Map<String, DBQualityCountsGoal.Counts>, P> jaccardTreeQualityCountsGoal =
+                new DBQualityCountsGoal<>(project, GDistGoalKey.GD_JACCARD_TREE_QUALITY_COUNTS,
+                        getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
+                        accessionMapGoal, loadJaccardTreeDBGoal, jaccardTreeQualitySizeGoal,
+                        // Only so that the tree is not dropped too early, as in Genestrip-FT.
+                        taxTreeGoal);
+        registerGoal(jaccardTreeQualityCountsGoal);
+        registerGoal(new DBQualityCSVGoal<>(project, GDistGoalKey.GD_JACCARD_TREE_QUALITY, loadJaccardTreeDBGoal,
+                jaccardTreeQualityCountsGoal));
         registerGoal(new GDistJaccardCSVGoal<>(project, GDistGoalKey.GD_JACCARD_CSV,
                 project.getOutputFile(GDistGoalKey.GD_JACCARD_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
                 baseDBGoal, getGoal(FTGoalKey.FTSETUP)));
@@ -170,6 +187,15 @@ public class GDistMaker<P extends GDistProject> extends FinerTreeMaker<P> {
         // otherwise. The k-mers per part and the rows are computed on the FT database, whose update moves
         // k-mers to other nodes.
         ObjectGoal<Database, P> loadFTDBGoal = (ObjectGoal<Database, P>) getGoal(FTGoalKey.LOAD_FTDB);
+        registerGoal(new GDistBranchFitGoal<>(project, GDistGoalKey.GD_BRANCH_FIT,
+                project.getOutputFile(GDistGoalKey.GD_BRANCH_FIT.getName(), GSFileType.CSV, false), jaccardGoal,
+                baseDBGoal, loadFTDBGoal, loadJaccardTreeDBGoal, trueJaccardGoal, getGoal(FTGoalKey.FTSETUP)));
+        registerGoal(new GDistBranchFitSVGGoal<>(project, GDistGoalKey.GD_BRANCH_FIT_SVG, jaccardGoal, baseDBGoal,
+                loadFTDBGoal, loadJaccardTreeDBGoal, trueJaccardGoal, getGoal(FTGoalKey.FTSETUP)));
+        registerGoal(new GDistPlacementCSVGoal<>(project, GDistGoalKey.GD_PLACEMENT_CSV,
+                project.getOutputFile(GDistGoalKey.GD_PLACEMENT_CSV.getName(), GSFileType.CSV, false), jaccardGoal,
+                baseDBGoal, loadFTDBGoal, loadJaccardTreeDBGoal, trueJaccardGoal, getGoal(FTGoalKey.FTSETUP)));
+
         GDistComputeGoal<P> ftComputeGoal = new GDistComputeGoal<>(project, GDistGoalKey.GDFT_COMPUTE,
                 getExecutionContext(project), categoriesGoal, taxNodesGoal, fnaFilesGoal, additionalGoal,
                 accessionMapGoal, loadFTDBGoal, layoutGoal, assemblyMetaGoal, gdDBGoal.getFile(), computeGoal,

@@ -13,6 +13,7 @@ package org.metagene.genestrip.gdist.fit;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.metagene.genestrip.gdist.goals.eval.ExactJaccard;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
 import org.metagene.genestrip.tax.Rank;
 import org.metagene.genestrip.tax.SmallTaxTree;
@@ -30,6 +31,9 @@ public class JaccardBranchFit {
 
     private final List<Integer> fieldIndices = new ArrayList<>();
     private final List<SmallTaxIdNode> genomes = new ArrayList<>();
+    // The exact indices to fit instead of the estimated ones, or null.
+    private ExactJaccard exact;
+    private int estimatedInstead;
 
     /**
      * Creates the fit.
@@ -43,6 +47,47 @@ public class JaccardBranchFit {
         this.k = k;
         this.weighted = weighted;
         this.estimatedError = estimatedError;
+    }
+
+    /**
+     * Has the exact Jaccard index of a pair fitted in place of the estimate wherever the given indices
+     * hold that pair. For evaluation: it says how much of the residual belongs to the estimate rather
+     * than to the sequences.
+     *
+     * @param exact the exact indices, or {@code null} for the estimate throughout
+     */
+    public void setExact(ExactJaccard exact) {
+        this.exact = exact;
+    }
+
+    /**
+     * Returns how many pairs the last fit took the estimate for although the exact indices were given,
+     * i.e. how many of them those indices did not hold.
+     *
+     * @return the number of pairs
+     */
+    public int getEstimatedInstead() {
+        return estimatedInstead;
+    }
+
+    /**
+     * Returns the Jaccard index of two genomes as the fit takes it: the exact one where it is to hand and
+     * the estimate otherwise.
+     *
+     * @param jaccard the field of estimated indices
+     * @param i       the one genome, by its index among those of the fit
+     * @param j       the other genome
+     * @return the index
+     */
+    protected double index(GDistJaccard jaccard, int i, int j) {
+        if (exact != null) {
+            Double own = exact.get(genomes.get(i).getTaxId(), genomes.get(j).getTaxId());
+            if (own != null) {
+                return own;
+            }
+            estimatedInstead++;
+        }
+        return jaccard.get(fieldIndices.get(i), fieldIndices.get(j));
     }
 
     /**
@@ -77,11 +122,12 @@ public class JaccardBranchFit {
                     + " Jaccard field holds " + genomes.size() + ": with fewer, the branch lengths are read off"
                     + " the distances rather than fitted to them and no residual arises.");
         }
+        estimatedInstead = 0;
         BranchFit res = new BranchFit(tree, genomes);
         res.fit(new BranchFit.Distances() {
             @Override
             public double getDistance(int i, int j) {
-                return distance(jaccard.get(fieldIndices.get(i), fieldIndices.get(j)));
+                return distance(index(jaccard, i, j));
             }
 
             @Override

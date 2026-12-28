@@ -97,6 +97,41 @@ public abstract class AbstractUpdateFastaReader extends AbstractStoreFastaReader
     }
 
     /**
+     * Returns whether a contig is resolved to its genome node, searched for by the contig's key from the
+     * root of the tree, instead of to its taxon and the refinements below that. No by default, which is
+     * how every pass over a database of Genestrip reads it.
+     * <p>
+     * It is the way out where the tree does not hold the contig's taxon at all: a tree estimated from
+     * measured distances groups the genomes its own way, so the taxa of the reference collection are
+     * mostly not in it, while the genomes are --- with the names and tax ids they have everywhere. A pass
+     * that is to measure such a tree therefore resolves the genome and nothing above it.
+     *
+     * @return whether the genome node is searched for from the root
+     */
+    protected boolean isGenomeNodeFromRoot() {
+        return false;
+    }
+
+    /**
+     * Returns the genome node of the current contig, searched for by its key from the root of the tree,
+     * taking a node named by the key and something more for the genome as well --- a tree built over the
+     * taxonomy may name a genome by its accession and its species.
+     *
+     * @return the genome node, or {@code null} where the tree holds no such genome
+     */
+    protected SmallTaxTree.SmallTaxIdNode genomeNodeFromRoot() {
+        if (getTree().getRoot() == null) {
+            return null;
+        }
+        int pos = ByteArrayUtil.indexOf(target, 0, size, ' ');
+        if (pos < 0) {
+            pos = size;
+        }
+        int keyEnd = 1 + GenomeKeyTrie.genomeKeyLength(target, 1, pos);
+        return getTree().getRoot().getDescendantWithKey(target, 1, keyEnd);
+    }
+
+    /**
      * Resolves {@link #leafNode} to the most specific refined node for the current read, starting from
      * the plain tax node and descending, in order, into an id node (matched by the accession in the
      * info line), a file node (matched by the source file name) and finally the data child node, as
@@ -105,7 +140,8 @@ public abstract class AbstractUpdateFastaReader extends AbstractStoreFastaReader
      */
     protected void updateLeafNode() {
         if (includeContig) {
-            leafNode = getTree().getNodeByTaxId(node.getTaxId());
+            leafNode = isGenomeNodeFromRoot() ? genomeNodeFromRoot()
+                    : getTree().getNodeByTaxId(node.getTaxId());
             if (leafNode != null) {
                 // Try to find id node first:
                 // If we first try the file node via the file's name we may end up at the wrong node...
