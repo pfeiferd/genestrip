@@ -13,6 +13,8 @@ GSV.viewer = (function() {
 		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance", "evo distance low", "evo distance high",
 		// dbinfo files
 		"stored kmers", "requested", "distance", "distance portion",
+		// the fit of the branch lengths
+		"chain", "branch length", "depth", "pairs", "rms residual",
 		// gdmatch
 		"genome distribution", "genome shared fraction", "genome evo distance", "genome evo distance low",
 		"genome evo distance high",
@@ -20,6 +22,10 @@ GSV.viewer = (function() {
 		"topic weight", "topic weight low", "topic weight high", "topic abundance", "topic abundance low",
 		"topic abundance high", "topic fit p-value", "topic error share"];
 	var INDENT = 16;
+	// The least a node is indented beyond its parent where the indentation follows a column: without it,
+	// nodes the column says nothing about - those above the root of a fit, which has no branch length -
+	// would all fall to the left edge and the nesting there would be invisible.
+	var MIN_INDENT = 4;
 
 	var state = {
 		lan: "en",
@@ -30,6 +36,8 @@ GSV.viewer = (function() {
 		colorBy: "",
 		log: false,
 		subtree: true,
+		indentBy: "level",
+		minIndent: true,
 		subsearch: true,
 		// Whether the nodes of the tree are open unless opened or closed one by one.
 		expanded: true,
@@ -84,6 +92,8 @@ GSV.viewer = (function() {
 		state.colorBy = typeof s.colorBy === "string" ? s.colorBy : "";
 		state.log = !!s.log;
 		state.subtree = s.subtree !== false;
+		state.indentBy = INDENT_MODES.hasOwnProperty(s.indentBy) ? s.indentBy : "level";
+		state.minIndent = s.minIndent !== false;
 		state.subsearch = s.subsearch !== false;
 		state.expanded = s.expanded !== false;
 		state.search = typeof s.search === "string" ? s.search : "";
@@ -108,6 +118,8 @@ GSV.viewer = (function() {
 			colorBy: state.colorBy,
 			log: state.log,
 			subtree: state.subtree,
+			indentBy: state.indentBy,
+			minIndent: state.minIndent,
 			subsearch: state.subsearch,
 			expanded: state.expanded,
 			search: state.search,
@@ -128,6 +140,8 @@ GSV.viewer = (function() {
 		state.colorBy = "";
 		state.log = false;
 		state.subtree = true;
+		state.indentBy = "level";
+		state.minIndent = true;
 		state.subsearch = true;
 		state.expanded = true;
 		state.search = "";
@@ -381,6 +395,8 @@ GSV.viewer = (function() {
 		}
 		$("logscale").checked = state.log;
 		$("subtreesort").checked = state.subtree;
+		updateIndentModes();
+		$("minindent").checked = state.minIndent;
 		$("subsearch").checked = state.subsearch;
 	}
 
@@ -411,7 +427,99 @@ GSV.viewer = (function() {
 		return html + "</tr>";
 	}
 
-	function renderRow(item, columns, treeColumn, scale, f) {
+	// How a node may be indented: by nothing, by its level in the tree, or by a column of the file summed
+	// along the path to the root. The sum is what keeps a child to the right of its parent whatever the
+	// column does, and a node whose own value is empty then sits exactly where its parent sits.
+	var INDENT_MODES = {
+		none: { label: "indentnone", column: null },
+		level: { label: "indentlevel", column: null },
+		kmers: { label: "indentkmers", column: "stored kmers" },
+		branch: { label: "indentbranch", column: "branch length" },
+		distance: { label: "indentdistance", column: "distance portion" }
+	};
+
+	// The modes the file allows: the first two always, the others where their column is there and numeric.
+	function indentModes() {
+		var res = [];
+		for (var key in INDENT_MODES) {
+			if (INDENT_MODES.hasOwnProperty(key)) {
+				var column = INDENT_MODES[key].column;
+				var ci = column === null ? -1 : columnIndex(column);
+				if (column === null || (ci >= 0 && data && data.columns[ci].numeric)) {
+					res.push(key);
+				}
+			}
+		}
+		return res;
+	}
+
+	// Fills the list of modes with those the file allows, keeping the one chosen where it is still there.
+	function updateIndentModes() {
+		var modes = indentModes();
+		if (modes.indexOf(state.indentBy) < 0) {
+			state.indentBy = "level";
+		}
+		var html = "";
+		modes.forEach(function(key) {
+			html += '<option value="' + key + '">' + esc(t(INDENT_MODES[key].label)) + "</option>";
+		});
+		$("indentby").innerHTML = html;
+		$("indentby").value = state.indentBy;
+	}
+
+	// The sum of a column along the path from a node to the root, empty values counting as nothing.
+	function columnSum(node, column) {
+		var res = 0;
+		for (var n = node; n; n = n.parent) {
+			var value = n.row.values[column];
+			if (value !== null && value !== "") {
+				res += Number(value);
+			}
+		}
+		return res;
+	}
+
+	// How far a node is indented, in pixels.
+	function indentWidth(node, indent) {
+		if (indent.column < 0) {
+			return indent.perLevel ? node.depth * INDENT : 0;
+		}
+		return node.depth * indent.minimum + columnSum(node, indent.column) * indent.scale;
+	}
+
+	// What indentWidth needs, worked out once per rendering: the column and a factor that puts the
+	// farthest node where the deepest level would, so that the table keeps its width whatever is chosen.
+	function indentSetting(tree) {
+		var mode = INDENT_MODES[state.indentBy] || INDENT_MODES.level;
+		var minimum = state.minIndent ? MIN_INDENT : 0;
+		var res = { column: -1, perLevel: state.indentBy === "level", scale: 0, minimum: minimum };
+		if (mode.column === null || !tree) {
+			return res;
+		}
+		res.column = columnIndex(mode.column);
+		if (res.column < 0) {
+			return { column: -1, perLevel: true, scale: 0, minimum: minimum };
+		}
+		var maxSum = 0;
+		var maxDepth = 0;
+		tree.nodes.forEach(function(node) {
+			if (node) {
+				var sum = columnSum(node, res.column);
+				if (sum > maxSum) {
+					maxSum = sum;
+				}
+				if (node.depth > maxDepth) {
+					maxDepth = node.depth;
+				}
+			}
+		});
+		// The column fills what the minimum per level leaves, so that the table keeps the width it has by
+		// level whichever quantity is chosen.
+		res.scale = maxSum > 0 ? maxDepth * (INDENT - minimum) / maxSum : 0;
+		return res;
+	}
+
+	function renderRow(item, columns, treeColumn, scale, f, indent) {
 		var row = item.row;
 		var node = item.node;
 		var style = "";
@@ -433,7 +541,8 @@ GSV.viewer = (function() {
 			var title = value !== null && String(value) !== text ? ' title="' + esc(value) + '"' : "";
 			html += "<td" + (c.numeric ? ' class="num"' : "") + title + ">";
 			if (node && c.name === treeColumn) {
-				html += '<span style="display: inline-block; width: ' + (node.depth * INDENT) + 'px;"></span>';
+				html += '<span style="display: inline-block; width: ' + Math.round(indentWidth(node, indent))
+					+ 'px;"></span>';
 				if (node.children.length > 0) {
 					var open = isShownOpen(node);
 					html += '<span class="toggle" data-node="' + node.id + '">' + GSV.icon(open ? "down" : "right") + "</span>";
@@ -476,9 +585,10 @@ GSV.viewer = (function() {
 		var treeColumn = columns.some(function(c) { return c.name === "name"; }) ? "name"
 			: (columns.length > 0 ? columns[0].name : null);
 		var f = searchText();
+		var indent = indentSetting(tree);
 		var html = "";
 		rows.forEach(function(item) {
-			html += renderRow(item, columns, treeColumn, scale, f);
+			html += renderRow(item, columns, treeColumn, scale, f, indent);
 		});
 		table.tBodies[0].innerHTML = html;
 		var dataRows = data.rows.length - shown.extras;
@@ -673,6 +783,9 @@ GSV.viewer = (function() {
 		["searchfield", "clearsearch", "colorby", "logscale", "columnsbutton", "viewtable", "expanded",
 			"subtreesort", "subsearch"]
 			.forEach(function(id) { $(id).disabled = disabled; });
+		$("indentby").disabled = disabled;
+		// Of no effect where the indentation follows no column.
+		$("minindent").disabled = disabled || INDENT_MODES[state.indentBy].column === null;
 		if (disabled) {
 			$("viewtree").disabled = true;
 		}
@@ -983,6 +1096,14 @@ GSV.viewer = (function() {
 		};
 		$("subtreesort").onchange = function() {
 			state.subtree = this.checked;
+			update();
+		};
+		$("indentby").onchange = function() {
+			state.indentBy = this.value;
+			update();
+		};
+		$("minindent").onchange = function() {
+			state.minIndent = this.checked;
 			update();
 		};
 		$("showall").onclick = function() {

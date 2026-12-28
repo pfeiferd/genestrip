@@ -86,9 +86,19 @@ public class DBInfoGoal<P extends GSProject> extends FileListGoal<P> {
         return new ResultReporter();
     }
 
+    /**
+     * Returns the database the report is about, the one of the store goal by default. A subclass
+     * reporting on another one --- a tree built over this one, for instance --- returns that instead.
+     *
+     * @return the database
+     */
+    protected Database getDatabase() {
+        return storeGoal.get();
+    }
+
     @Override
     protected void makeFile(File file) throws IOException {
-        Database wrapper = storeGoal.get();
+        Database wrapper = getDatabase();
         try (PrintStream out = new PrintStream(StreamProvider.getOutputStreamForFile(file), false, StandardCharsets.UTF_8)) {
             createReporter().printStoreInfo(wrapper, out,
                     booleanConfigValue(GSConfigKey.DB_INFO_WITH_DISTANCE));

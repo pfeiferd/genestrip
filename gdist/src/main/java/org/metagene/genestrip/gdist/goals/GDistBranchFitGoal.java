@@ -25,12 +25,15 @@ import org.metagene.genestrip.gdist.GDistConfigKey;
 import org.metagene.genestrip.gdist.fit.BranchFit;
 import org.metagene.genestrip.gdist.goals.eval.ExactJaccard;
 import org.metagene.genestrip.gdist.fit.JaccardBranchFit;
+import org.metagene.genestrip.gdist.match.BranchFitReporter;
 import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
+import org.metagene.genestrip.goals.DBInfoGoal;
 import org.metagene.genestrip.make.FileGoal;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
+import org.metagene.genestrip.match.ResultReporter;
 import org.metagene.genestrip.store.Database;
 import org.metagene.genestrip.tax.SmallTaxTree;
 import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
@@ -47,8 +50,7 @@ import org.metagene.genestrip.tax.SmallTaxTree.SmallTaxIdNode;
  *
  * @param <P> the project type
  */
-public class GDistBranchFitGoal<P extends GSProject> extends FileGoal<P> {
-    private final File csvFile;
+public class GDistBranchFitGoal<P extends GSProject> extends DBInfoGoal<P> {
     private final GDistJaccardGoal<P> jaccardGoal;
     private final ObjectGoal<Database, P> dbGoal;
     private final ObjectGoal<Database, P> ftDBGoal;
@@ -72,8 +74,7 @@ public class GDistBranchFitGoal<P extends GSProject> extends FileGoal<P> {
     public GDistBranchFitGoal(P project, GoalKey key, File csvFile, GDistJaccardGoal<P> jaccardGoal,
                               ObjectGoal<Database, P> dbGoal, ObjectGoal<Database, P> ftDBGoal,
                               ObjectGoal<Database, P> jaccardTreeDBGoal, ObjectGoal<ExactJaccard, P> exactGoal, Goal<P>... deps) {
-        super(project, key, Goal.append(deps, jaccardGoal, dbGoal, ftDBGoal, jaccardTreeDBGoal, exactGoal));
-        this.csvFile = csvFile;
+        super(project, key, csvFile, dbGoal, Goal.append(deps, jaccardGoal, ftDBGoal, jaccardTreeDBGoal, exactGoal));
         this.jaccardGoal = jaccardGoal;
         this.dbGoal = dbGoal;
         this.ftDBGoal = ftDBGoal;
@@ -134,81 +135,46 @@ public class GDistBranchFitGoal<P extends GSProject> extends FileGoal<P> {
     }
 
 
+    /**
+     * Returns the database the report is about, which is also the one whose tree the lengths are fitted
+     * to: the stored k-mers of a node and the fitted length of its branch then belong to one and the same
+     * tree, which is the whole point of reporting them side by side.
+     *
+     * @return the database
+     */
     @Override
-    public List<File> getFiles() {
-        return Collections.singletonList(csvFile);
+    protected Database getDatabase() {
+        return getFitDatabase();
     }
 
+    /**
+     * Fits the branch lengths and returns the reporter that writes them beside the stored k-mers.
+     *
+     * @return the reporter
+     */
     @Override
-    protected void makeFile(File file) throws IOException {
-        GDistJaccard jaccard = (GDistJaccard) GDistDBFile.readEntry(jaccardGoal.getFile(),
-                GDistDBFile.JACCARD_ENTRY);
+    protected ResultReporter createReporter() {
+        GDistJaccard jaccard;
+        try {
+            jaccard = (GDistJaccard) GDistDBFile.readEntry(jaccardGoal.getFile(), GDistDBFile.JACCARD_ENTRY);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
         if (jaccard == null) {
             throw new IllegalStateException("No Jaccard field in " + jaccardGoal.getFile());
         }
-        SmallTaxTree tree = getFitTree();
         JaccardBranchFit jaccardFit = new JaccardBranchFit(intConfigValue(GSConfigKey.KMER_SIZE),
                 booleanConfigValue(GDistConfigKey.GD_BRANCH_FIT_WEIGHTED),
                 doubleConfigValue(GDistConfigKey.GD_BRANCH_FIT_ESTIMATED_ERROR));
         jaccardFit.setExact(getExact());
-        BranchFit fit = jaccardFit.fit(tree, jaccard);
+        BranchFit fit = jaccardFit.fit(getDatabase().getTaxTree(), jaccard);
         if (getLogger().isInfoEnabled()) {
             getLogger().info("Fitted " + fit.getUnknowns() + " branch lengths of " + fit.getNodes().size()
                     + " nodes to the distances of " + jaccardFit.getGenomes().size() + " genomes: they leave a"
                     + " root-mean-square residual of " + String.format(Locale.US, "%.6g", fit.getResidual())
                     + " over " + fit.getPairs() + " pairs.");
         }
-        write(file, fit, tree);
-    }
-
-    /**
-     * Writes the fit as a CSV file: a first line for the tree as a whole, then one per node of it below
-     * the root.
-     *
-     * @param file the file to write
-     * @param fit  the fit
-     * @param tree the tree of the database
-     * @throws IOException if the file cannot be written
-     */
-    protected void write(File file, BranchFit fit, SmallTaxTree tree) throws IOException {
-        try (PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(file), 1 << 16))) {
-            out.println("taxid;name;rank;parent taxid;chain;length;depth;pairs;rms residual;");
-            out.print("TOTAL;;;;");
-            out.print(fit.getUnknowns());
-            out.print(";;;");
-            out.print(fit.getPairs());
-            out.print(';');
-            out.print(String.format(Locale.US, "%.6g", fit.getResidual()));
-            out.println(';');
-            for (SmallTaxIdNode node : fit.getNodes()) {
-                if (node == fit.getRoot()) {
-                    continue;
-                }
-                out.print(node.getTaxId());
-                out.print(';');
-                out.print(node.getName() == null ? "" : node.getName().replace(';', ','));
-                out.print(';');
-                out.print(node.getRank() == null ? "" : node.getRank().getName());
-                out.print(';');
-                out.print(node.getParent() == null ? "" : node.getParent().getTaxId());
-                out.print(';');
-                out.print(fit.getChainLength(node));
-                out.print(';');
-                // The length belongs to the chain, so it is written at one edge of the chain only.
-                if (fit.isChainRepresentative(node)) {
-                    out.print(String.format(Locale.US, "%.6g", fit.getLength(node)));
-                }
-                out.print(';');
-                if (fit.isDepthDetermined(node)) {
-                    out.print(String.format(Locale.US, "%.6g", fit.getDepth(node)));
-                }
-                out.print(';');
-                out.print(fit.getPairs(node));
-                out.print(';');
-                out.print(String.format(Locale.US, "%.6g", fit.getResidual(node)));
-                out.println(';');
-            }
-        }
+        return new BranchFitReporter(fit);
     }
 
 }
