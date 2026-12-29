@@ -37,7 +37,9 @@ import java.util.Map;
  * split: the k-mers stored at a node are the ones its two strongest branches share, those along
  * each of the two branches are private to it, and the Jaccard distance that follows from the three
  * counts is the distance between the branches, half of which is the height. The per-node portion is
- * the drop from the node to its strongest child branch, which is the length of that edge.
+ * the drop from the node's parent to the node, which is the length of the edge above it: summed
+ * along the path to the root it gives the node's distance from the root exactly, and every edge of
+ * the tree carries one, leaves included.
  * <p>
  * A node whose split says nothing --- no stored k-mers of its own, or fewer than two branches that
  * carry any --- takes the height of its children, and no node is lower than a child of it, so that
@@ -75,40 +77,79 @@ public class EvoDistanceEstimator {
      */
     public Map<SmallTaxTree.SmallTaxIdNode, DistanceInfo> computeDistances(SmallTaxTree tree,
                                                                           Object2LongMap<String> stats, int k) {
+        Map<SmallTaxTree.SmallTaxIdNode, Long> belows = new HashMap<>();
+        below(tree.getRoot(), stats, belows);
         Map<SmallTaxTree.SmallTaxIdNode, Double> heights = new HashMap<>();
-        height(tree.getRoot(), stats, k, heights);
+        height(tree.getRoot(), stats, k, belows, maxSplitHeight(tree.getRoot(), stats, k, belows), heights);
         Map<SmallTaxTree.SmallTaxIdNode, DistanceInfo> distances = new HashMap<>();
         for (SmallTaxTree.SmallTaxIdNode node : tree) {
             distances.put(node, new DistanceInfo(node, heights.getOrDefault(node, 0d), 0,
-                    strongestChild(node, stats)));
+                    strongestChild(node, belows)));
         }
         for (DistanceInfo distanceInfo : distances.values()) {
-            distanceInfo.updateDistancePortion(distances.get(distanceInfo.getBranch()));
+            distanceInfo.updateDistancePortion(distances.get(distanceInfo.getNode().getParent()));
         }
         return distances;
     }
 
     /**
-     * Computes the height of a node and of every node below it, bottom up, and puts them into the
-     * given map.
+     * Returns the largest height any split at or below a node gives, which is the height the nodes
+     * above the topmost split take: they have no split of their own to be read from, and the tree
+     * can be no lower than its deepest split.
+     *
+     * @param node   the node
+     * @param stats  the number of k-mers per tax id
+     * @param k      the k-mer size
+     * @param belows the k-mers along the strongest path below each node
+     * @return the largest split height at or below the node
+     */
+    protected double maxSplitHeight(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats, int k,
+                                    Map<SmallTaxTree.SmallTaxIdNode, Long> belows) {
+        double res = splitHeight(node, stats, k, belows);
+        SmallTaxTree.SmallTaxIdNode[] children = node.getSubNodes();
+        if (children != null) {
+            for (SmallTaxTree.SmallTaxIdNode child : children) {
+                res = Math.max(res, maxSplitHeight(child, stats, k, belows));
+            }
+        }
+        return res;
+    }
+
+    /**
+     * Computes the height of a node and of every node below it, top down, and puts them into the
+     * given map: a node takes the height its own split gives it, but no more than its parent's, and
+     * a node whose split says nothing takes its parent's. A leaf is at {@code 0}.
+     * <p>
+     * Capping downwards rather than lifting upwards is what the measurements favour. A split read
+     * off few k-mers of its own against large branches comes out close to the maximum whether the
+     * branches are far apart or not, and lifting would let one such node set the height of every
+     * node above it; capping holds it to what its ancestors measured from more k-mers. The price is
+     * the mirror image: a narrow split high up flattens the finer splits below it.
      *
      * @param node    the node
      * @param stats   the number of k-mers per tax id
      * @param k       the k-mer size
+     * @param belows  the k-mers along the strongest path below each node
+     * @param cap     the height of the node's parent, or that of the deepest split for the root
      * @param heights the heights so far, added to
-     * @return the height of the node
      */
-    protected double height(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats, int k,
-                            Map<SmallTaxTree.SmallTaxIdNode, Double> heights) {
-        double res = splitHeight(node, stats, k);
+    protected void height(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats, int k,
+                          Map<SmallTaxTree.SmallTaxIdNode, Long> belows, double cap,
+                          Map<SmallTaxTree.SmallTaxIdNode, Double> heights) {
         SmallTaxTree.SmallTaxIdNode[] children = node.getSubNodes();
-        if (children != null) {
-            for (SmallTaxTree.SmallTaxIdNode child : children) {
-                res = Math.max(res, height(child, stats, k, heights));
-            }
+        double res;
+        if (children == null || children.length == 0) {
+            res = 0;
+        } else {
+            double own = splitHeight(node, stats, k, belows);
+            res = own == 0 ? cap : Math.min(own, cap);
         }
         heights.put(node, res);
-        return res;
+        if (children != null) {
+            for (SmallTaxTree.SmallTaxIdNode child : children) {
+                height(child, stats, k, belows, res, heights);
+            }
+        }
     }
 
     /**
@@ -117,12 +158,14 @@ public class EvoDistanceEstimator {
      * than two branches carrying k-mers, or with none of its own, gets {@code 0}: its split says
      * nothing, and the height of its children stands.
      *
-     * @param node  the node
-     * @param stats the number of k-mers per tax id
-     * @param k     the k-mer size
+     * @param node   the node
+     * @param stats  the number of k-mers per tax id
+     * @param k      the k-mer size
+     * @param belows the k-mers along the strongest path below each node
      * @return the height from the split
      */
-    protected double splitHeight(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats, int k) {
+    protected double splitHeight(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats, int k,
+                                 Map<SmallTaxTree.SmallTaxIdNode, Long> belows) {
         long shared = stats.getOrDefault(node.getTaxId(), 0L);
         if (shared == 0) {
             return 0;
@@ -132,7 +175,7 @@ public class EvoDistanceEstimator {
         SmallTaxTree.SmallTaxIdNode[] children = node.getSubNodes();
         if (children != null) {
             for (SmallTaxTree.SmallTaxIdNode child : children) {
-                long own = below(child, stats);
+                long own = belows.getOrDefault(child, 0L);
                 if (own > first) {
                     second = first;
                     first = own;
@@ -152,18 +195,18 @@ public class EvoDistanceEstimator {
      * Returns the child of a node carrying the most k-mers below it, the branch its distance
      * portion is measured along, or {@code null} for a leaf.
      *
-     * @param node  the node
-     * @param stats the number of k-mers per tax id
+     * @param node   the node
+     * @param belows the k-mers along the strongest path below each node
      * @return the strongest child, or {@code null}
      */
     protected SmallTaxTree.SmallTaxIdNode strongestChild(SmallTaxTree.SmallTaxIdNode node,
-                                                         Object2LongMap<String> stats) {
+                                                         Map<SmallTaxTree.SmallTaxIdNode, Long> belows) {
         SmallTaxTree.SmallTaxIdNode res = null;
         long max = 0;
         SmallTaxTree.SmallTaxIdNode[] children = node.getSubNodes();
         if (children != null) {
             for (SmallTaxTree.SmallTaxIdNode child : children) {
-                long own = below(child, stats);
+                long own = belows.getOrDefault(child, 0L);
                 if (own > max) {
                     max = own;
                     res = child;
@@ -178,19 +221,23 @@ public class EvoDistanceEstimator {
      * of its children carries below it --- what a branch of a split holds privately, in the terms
      * of {@link #splitHeight}.
      *
-     * @param node  the node
-     * @param stats the number of k-mers per tax id
+     * @param node   the node
+     * @param stats  the number of k-mers per tax id
+     * @param belows the counts so far, added to for the node and every node below it
      * @return the k-mers along the strongest path below the node, the node's own included
      */
-    protected long below(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats) {
+    protected long below(SmallTaxTree.SmallTaxIdNode node, Object2LongMap<String> stats,
+                         Map<SmallTaxTree.SmallTaxIdNode, Long> belows) {
         long childMax = 0;
         SmallTaxTree.SmallTaxIdNode[] children = node.getSubNodes();
         if (children != null) {
             for (SmallTaxTree.SmallTaxIdNode child : children) {
-                childMax = Math.max(childMax, below(child, stats));
+                childMax = Math.max(childMax, below(child, stats, belows));
             }
         }
-        return childMax + stats.getOrDefault(node.getTaxId(), 0L);
+        long res = childMax + stats.getOrDefault(node.getTaxId(), 0L);
+        belows.put(node, res);
+        return res;
     }
 
     /**
@@ -215,7 +262,7 @@ public class EvoDistanceEstimator {
          *
          * @param node            the node
          * @param distance        the distance of the node from the root of the tree
-         * @param distancePortion the part of it belonging to the branch from its parent to itself
+         * @param distancePortion the part of it belonging to the edge from its parent to itself
          * @param branch          the child of the node the distance is measured along, or {@code null}
          */
         public DistanceInfo(SmallTaxTree.SmallTaxIdNode node, double distance, double distancePortion,
@@ -230,8 +277,8 @@ public class EvoDistanceEstimator {
             return node;
         }
 
-        private void updateDistancePortion(DistanceInfo childInfo) {
-            distancePortion = distance - (childInfo == null ? 0 : childInfo.distance);
+        private void updateDistancePortion(DistanceInfo parentInfo) {
+            distancePortion = parentInfo == null ? 0 : parentInfo.distance - distance;
         }
 
         /**
@@ -244,10 +291,10 @@ public class EvoDistanceEstimator {
         }
 
         /**
-         * Returns the portion of the distance belonging to the edge from this node down to its
-         * strongest child branch, that edge's length.
+         * Returns the portion of the distance belonging to the edge from this node's parent down to
+         * it, that edge's length, and {@code 0} at the root.
          *
-         * @return the portion of the distance belonging to the edge below this node
+         * @return the portion of the distance belonging to the edge above this node
          */
         public double getDistancePortion() {
             return distancePortion;

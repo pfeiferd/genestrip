@@ -74,8 +74,6 @@ public abstract class TaxTreePainter {
      * indentation instead of the distance-based one; {@code null} to distance-indent all nodes.
      */
     protected Rank distanceIndentBelowRank;
-    /** The distance above which a node's connector line is drawn dashed. */
-    protected double largeDistanceThreshold;
     /** Whether the longest evolutionary path is highlighted (in red). */
     protected boolean markLongestPath;
     /** Whether a node's taxonomic rank is included in its label. */
@@ -90,7 +88,6 @@ public abstract class TaxTreePainter {
      */
     protected boolean textAsShapes;
 
-    private BasicStroke dashed;
 
     /**
      * Creates a painter for the taxonomy tree of the given database.
@@ -134,8 +131,6 @@ public abstract class TaxTreePainter {
         int lineHeight = (int) Math.round(spacingFactor * fontHeight);
         int stdIndentWidth = (int) Math.round(indentFactor * lineHeight);
 
-        dashed = new BasicStroke(fontHeight / 10f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
-                5.0f, new float[]{ 5.0f }, 0.0f);
 
         graphics.setColor(Color.black);
         graphics.setStroke(new BasicStroke(fontHeight / 10f));
@@ -209,14 +204,7 @@ public abstract class TaxTreePainter {
                         if (node == parentBranch) {
                             graphics.setColor(Color.RED);
                         }
-                        if (distanceInfo.getDistance() > largeDistanceThreshold) {
-                            Stroke oldStroke = graphics.getStroke();
-                            graphics.setStroke(dashed);
-                            graphics.drawLine(xPos, yBottom, xEnd, yBottom);
-                            graphics.setStroke(oldStroke);
-                        } else {
-                            graphics.drawLine(xPos, yBottom, xEnd, yBottom);
-                        }
+                        graphics.drawLine(xPos, yBottom, xEnd, yBottom);
                         graphics.setColor(oldColor);
                     }
                 }

@@ -193,7 +193,6 @@ public class SVGTaxTreeGoal<P extends GSProject> extends FileGoal<P> {
                 showDistance = booleanConfigValue(GSConfigKey.SVG_SHOW_DISTANCE);
                 showDistancePortion = booleanConfigValue(GSConfigKey.SVG_SHOW_DISTANCE_PORTION);
                 textAsShapes = booleanConfigValue(GSConfigKey.SVG_TEXT_AS_SHAPES);
-                largeDistanceThreshold = doubleConfigValue(GSConfigKey.SVG_TOO_LARGE_DISTANCE);
             }
 
             @Override

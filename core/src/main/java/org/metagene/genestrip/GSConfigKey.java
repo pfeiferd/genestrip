@@ -167,8 +167,9 @@ public enum GSConfigKey implements ConfigKey {
 
 	// DB info report
 	/** Whether the DB info CSV carries the evolutionary distance columns. */
-	@MDDescription("Whether the `dbinfo` and `ftdbinfo` CSV files carry the two columns `distance` and `distance portion`, "
-			+ "the per-node evolutionary distance `EvoDistanceEstimator` derives from the distribution of stored *k*-mers. "
+	@MDDescription("Whether the `dbinfo` and `ftdbinfo` CSV files carry the column `distance portion`, "
+			+ "the length `EvoDistanceEstimator` derives from the distribution of stored *k*-mers for the edge above a node. "
+			+ "Summed along the path to the root it gives the node's own evolutionary distance, so the one column holds both. "
 			+ "It is off by default because the estimate is not settled: it is reported here to be looked at, not to be relied on, "
 			+ "and a column in a result file invites the second. Turning it off also spares the pass that computes it.")
 	DB_INFO_WITH_DISTANCE("dbInfoWithDistance", new BooleanConfigParamInfo(false)),
@@ -554,9 +555,6 @@ public enum GSConfigKey implements ConfigKey {
 	/** Whether the rank is shown in the node text. */
 	@MDDescription("Whether to add the rank in the node text.")
 	SVG_SHOW_RANK("svgShowRank", new BooleanConfigParamInfo(true), false, GSGoalKey.SVG_TAX_TREE),
-	/** Distance threshold above which a dashed line indicates unreliable measurement. */
-	@MDDescription("Indicates a too large distance for reliable measuring via a dashed horizontal line")
-	SVG_TOO_LARGE_DISTANCE("svgTooLargeDistance", new DoubleConfigParamInfo(0, 1, 1), false, GSGoalKey.SVG_TAX_TREE),
 	/** Whether the longest-distance path branch is marked in red. */
 	@MDDescription("Marks the branch of the longest distance path from a node, as used to compute distance-based indentation in red.")
 	SVG_MARK_LONGEST_PATH("svgMarkLongestPath", new BooleanConfigParamInfo(false), false, GSGoalKey.SVG_TAX_TREE),

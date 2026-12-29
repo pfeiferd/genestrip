@@ -57,14 +57,17 @@ public class ResultReporter {
 
     /**
      * Prints one CSV row per taxonomy node describing the database: level, name, rank,
-     * tax id, stored k-mer count, requested flag and, if asked for, the evolutionary distances.
+     * tax id, stored k-mer count, requested flag and, if asked for, the evolutionary distance
+     * portion.
      * <p>
-     * The distance columns are off unless {@code dbInfoWithDistance} says otherwise, the estimate
-     * behind them not being settled yet; with them off nothing computes them either.
+     * The distance column is off unless {@code dbInfoWithDistance} says otherwise, the estimate
+     * behind it not being settled yet; with it off nothing computes it either. What is written is
+     * the portion belonging to the edge above a node, from which the node's own distance follows by
+     * summing along the path to the root.
      *
      * @param database     the database whose store information is reported
      * @param out          the stream to write the CSV rows to
-     * @param withDistance whether to compute and write the distance columns
+     * @param withDistance whether to compute and write the distance column
      */
     public void printStoreInfo(Database database, PrintStream out, boolean withDistance) {
         Object2LongMap<String> stats = database.getStats();
@@ -72,7 +75,7 @@ public class ResultReporter {
                 withDistance ? new EvoDistanceEstimator().computeDistances(database) : null;
 
         out.print("pos;level;name;rank;taxid;stored kmers;requested;");
-        out.print(withDistance ? "distance;distance portion;" : "");
+        out.print(withDistance ? "distance portion;" : "");
         printStoreHeaderEnd(out);
         out.println();
 
@@ -85,7 +88,7 @@ public class ResultReporter {
         }
         out.print(';');
         out.print(stats.getLong(null));
-        out.print(withDistance ? ";false;0;0;" : ";false;");
+        out.print(withDistance ? ";false;0;" : ";false;");
         printStoreRowEnd(null, out);
         out.println();
 
@@ -108,10 +111,7 @@ public class ResultReporter {
             out.print(taxNode.isRequested());
             out.print(';');
             if (withDistance) {
-                EvoDistanceEstimator.DistanceInfo distanceInfo = distanceInfoMap.get(taxNode);
-                out.print(DF.format(distanceInfo.getDistance()));
-                out.print(';');
-                out.print(DF.format(distanceInfo.getDistancePortion()));
+                out.print(DF.format(distanceInfoMap.get(taxNode).getDistancePortion()));
                 out.print(';');
             }
             printStoreRowEnd(taxNode, out);

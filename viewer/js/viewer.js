@@ -12,7 +12,7 @@ GSV.viewer = (function() {
 		"unique kmers", "max contig length", "avg. read length", "db coverage", "unique kmers / exp.", "db kmers",
 		"mean error", "shared fraction", "shared fraction low", "shared fraction high", "evo distance", "evo distance low", "evo distance high",
 		// dbinfo files
-		"stored kmers", "requested", "distance", "distance portion",
+		"stored kmers", "requested", "distance portion",
 		// the fit of the branch lengths
 		"chain", "branch length", "depth", "pairs", "rms residual",
 		// gdmatch
