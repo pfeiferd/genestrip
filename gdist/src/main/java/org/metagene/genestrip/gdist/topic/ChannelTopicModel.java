@@ -57,6 +57,9 @@ public class ChannelTopicModel {
     private final int[] genomeIndexAtNode;
     private final Row[] genomeRows;
     private final Row[] fieldRows;
+    // The Jaccard field, kept for the pair rows, which not every form asks for.
+    private final GDistJaccard jaccard;
+    private Row[] pairRows;
 
     private final int[] inner;
     private final Map<Integer, int[]> members;
@@ -149,6 +152,7 @@ public class ChannelTopicModel {
         genomeLeaf = leaves.stream().mapToInt(Integer::intValue).toArray();
         genomeIndexAtNode = atNode.stream().mapToInt(Integer::intValue).toArray();
         genomeRows = genomeRowList.toArray(new Row[0]);
+        this.jaccard = jaccard;
         fieldRows = computeFieldRows(jaccard);
 
         // The unknown members: inner nodes of the taxonomy with genomes below.
@@ -303,6 +307,109 @@ public class ChannelTopicModel {
         }
     }
 
+    /**
+     * Returns the pair row of a genome: at every node, the weight $w(g,g')$ of the genomes $g'$ whose
+     * lowest common ancestor with $g$ that node is, summed. It says where the sequence a genome shares
+     * with its relatives is kept, so what travels the field from $g$ can be credited by it. The rows
+     * are built when first asked for, since only the pair form of the model needs them.
+     *
+     * @param g the genome
+     * @return the row, which sums to one where the genome has a field
+     */
+    public synchronized Row getPairRow(int g) {
+        if (pairRows == null) {
+            pairRows = computePairRows();
+        }
+        return pairRows[g];
+    }
+
+    /**
+     * Returns the weights $w(g,g')$ of the field of a genome over all genomes, which sum to one, or all
+     * zero where the genome has no field.
+     *
+     * @param g the genome
+     * @return the weights, zero at the genome itself
+     */
+    public double[] getFieldWeights(int g) {
+        double[] w = new double[genomeCount];
+        int jg = jaccard == null ? -1 : jaccard.getGenome(nodes[genomeLeaf[g]].getTaxId(), genomeIndexAtNode[g]);
+        if (jg < 0) {
+            return w;
+        }
+        double sum = 0;
+        for (int h = 0; h < genomeCount; h++) {
+            if (h != g) {
+                int jh = jaccard.getGenome(nodes[genomeLeaf[h]].getTaxId(), genomeIndexAtNode[h]);
+                if (jh >= 0) {
+                    w[h] = jaccard.get(jg, jh);
+                    sum += w[h];
+                }
+            }
+        }
+        for (int h = 0; h < genomeCount && sum > 0; h++) {
+            w[h] /= sum;
+        }
+        return w;
+    }
+
+    /**
+     * Returns the lowest node holding two genomes.
+     *
+     * @param g the one genome
+     * @param h the other
+     * @return the node
+     */
+    public int getMeetingNode(int g, int h) {
+        return meetingNode(genomeLeaf[g], genomeLeaf[h]);
+    }
+
+    // The pair rows of all genomes.
+    private Row[] computePairRows() {
+        Row[] res = new Row[genomeCount];
+        int[] jIndex = new int[genomeCount];
+        for (int g = 0; g < genomeCount; g++) {
+            jIndex[g] = jaccard == null ? -1 : jaccard.getGenome(nodes[genomeLeaf[g]].getTaxId(),
+                    genomeIndexAtNode[g]);
+        }
+        for (int g = 0; g < genomeCount; g++) {
+            Int2DoubleOpenHashMap row = new Int2DoubleOpenHashMap();
+            if (jIndex[g] >= 0) {
+                double sum = 0;
+                double[] w = new double[genomeCount];
+                for (int h = 0; h < genomeCount; h++) {
+                    if (h != g && jIndex[h] >= 0) {
+                        w[h] = jaccard.get(jIndex[g], jIndex[h]);
+                        sum += w[h];
+                    }
+                }
+                if (sum > 0) {
+                    for (int h = 0; h < genomeCount; h++) {
+                        if (w[h] > 0) {
+                            row.addTo(meetingNode(genomeLeaf[g], genomeLeaf[h]), w[h] / sum);
+                        }
+                    }
+                }
+            }
+            res[g] = new Row(row);
+        }
+        return res;
+    }
+
+    /**
+     * Returns the lowest node holding two nodes, where the database keeps what the two share.
+     *
+     * @param a the one node
+     * @param b the other
+     * @return the node
+     */
+    protected int meetingNode(int a, int b) {
+        int x = a;
+        while (x >= 0 && !isAtOrBelow(b, x)) {
+            x = parent[x];
+        }
+        return x < 0 ? a : x;
+    }
+
     // The field row of every genome: sum_g' w(g,g') p(n|g'), with w the Jaccard index normalised over g'.
     private Row[] computeFieldRows(GDistJaccard jaccard) {
         Row[] res = new Row[genomeCount];
@@ -414,6 +521,16 @@ public class ChannelTopicModel {
 
     public int getNodeCount() {
         return nodes.length;
+    }
+
+    /**
+     * Returns whether a node was inserted by a refinement of the tree rather than being a taxon.
+     *
+     * @param i the node
+     * @return whether it was inserted
+     */
+    public boolean isInserted(int i) {
+        return inserted[i];
     }
 
     public SmallTaxIdNode getNode(int i) {

@@ -79,7 +79,7 @@ public enum GDistConfigKey implements ConfigKey {
     GD_TOPICS("topics", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_MATCH, GDistGoalKey.GDFT_MATCH),
 
     /** Which form of the topic model gdtopics and gdfttopics fit. */
-    @MDDescription("Which form of the topic model `gdtopics` and `gdfttopics` fit. `channel`: the topic model with binomial channels, the reads as the draws of the intervals. `contig`: the same with the contigs as the draws: the hits of a node come in runs, the contigs of `gdmatch`, of mean length `b = sum l^2 / sum l` for a hit *k*-mer, so they are worth `hits / b` draws. The reads stay the draws of the sample, as a read spreads its *k*-mers over several nodes, but the intervals of the weights and abundances divide them over the nodes in proportion to the expected hits over `b` rather than to the expected hits; in the weights of the unknown members the *k*-mers of a node count with `1 / b`.")
+    @MDDescription("Which form of the topic model `gdtopics` and `gdfttopics` fit. `channel`: the topic model with binomial channels, the reads as the draws of the intervals. `contig`: the same with the contigs as the draws: the hits of a node come in runs, the contigs of `gdmatch`, of mean length `b = sum l^2 / sum l` for a hit *k*-mer, so they are worth `hits / b` draws. The reads stay the draws of the sample, as a read spreads its *k*-mers over several nodes, but the intervals of the weights and abundances divide them over the nodes in proportion to the expected hits over `b` rather than to the expected hits; in the weights of the unknown members the *k*-mers of a node count with `1 / b`. `pair`: one topic per genome and none at an ancestor. The hits of a genome topic are split by the cover `f` of the genome's own node, the share of its *k*-mers the organism in the sample holds as the endpoint estimate of `shared fraction` gives it from the hits and the distinct *k*-mers hit there: the share `f` lies on the genome's own row, the rest on the field row of `gdjaccard`, where the errors lie too. The share is fitted, starting from the cover. The form has no priors: `gd.topicTau` is unused as well. The weight of an ancestor is not fitted but read off the result, as the share that travelled the field summed over the pairs of genomes whose lowest common ancestor it is. `gd.topicTauV` is then unused. `basic`: the topic model without channels, errors and priors. The hits over the nodes are a mixture of the rows of the topics, a genome's own row and for an inner node the mean row of the genomes below it at the node and above, and the weights maximise the likelihood. The columns but `topic weight` stay empty.")
     GD_TOPIC_MODEL("topicModel", new TopicModelConfigParamInfo(TopicModel.CHANNEL), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
 
     /** The scale of the priors on the weights of the topic model and on its error share. */
@@ -89,6 +89,34 @@ public enum GDistConfigKey implements ConfigKey {
     /** The scale of the prior on the share of an unknown member below its level. */
     @MDDescription("The scale `tauV` of the prior on the share `share below` of an unknown member's hits that lie below its level: a Beta prior with `tauV C / 2` hits on either side.")
     GD_TOPIC_TAU_V("topicTauV", new ConfigParamInfo.DoubleConfigParamInfo(0, 1, 0.02), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** Whether the pair form fits a topic at every inner node as well. */
+    @MDDescription("Whether the `pair` form of `gd.topicModel` fits a topic at every inner node with hits beside the genome topics, as the `channel` form does, but with a row at its level and above only: what lies at the nodes of genomes is left to the genome topics. The weight reported at an inner node is then what was fitted there plus what the genome topics were credited with. `false`: no topic is fitted at an inner node.")
+    GD_TOPIC_PAIR_ANCESTORS("topicPairAncestors", new ConfigParamInfo.BooleanConfigParamInfo(true), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** Whether the pair form serves the genome topics before the topics at the inner nodes. */
+    @MDDescription("Whether the `pair` form of `gd.topicModel`, with topics at the inner nodes (`gd.topicPairAncestors`), gives the hits of a node to the genome topics first: each takes the hits its own row lets it expect there, all of them scaled down alike where the node has fewer, and the topics at inner nodes share what is left in the proportions the fit gave them. A genome's weight then follows from the hits at its own node, where no topic at an inner node emits. `false`: all topics share the hits of a node as the fit assigns them.")
+    GD_TOPIC_PAIR_GENOMES_FIRST("topicPairGenomesFirst", new ConfigParamInfo.BooleanConfigParamInfo(true), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** Whether a genome topic of the pair form takes all hits at the genome's own node. */
+    @MDDescription("Whether a genome topic of the `pair` form of `gd.topicModel` takes all hits at the genome's own node, so that what travels from other topics gets none there. `false`: they share the hits of the node as the fit assigns them.")
+    GD_TOPIC_PAIR_OWN_NODE("topicPairOwnNode", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** Whether the pair form serves a genome first only as far as its own node carries its row. */
+    @MDDescription("How far the `pair` form of `gd.topicModel` serves a genome topic first at an inner node (`gd.topicPairGenomesFirst`). `false`: in full. `true`: with the share of the genome's row that lies at its own node; with the rest it takes what the fit assigns it there, so that a genome with little sequence of its own is weighed by its whole row.")
+    GD_TOPIC_PAIR_BY_ROW("topicPairByRow", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** Whether the pair form serves a genome first only with what its own node lets it expect. */
+    @MDDescription("How much the `pair` form of `gd.topicModel` serves a genome topic first at an inner node (`gd.topicPairGenomesFirst`). `false`: what its weight in the fit lets it expect there. `true`: what the hits at its own node let it expect, the hits per *k*-mer there times its *k*-mers at the inner node; for what its weight lets it expect beyond that it competes with the topics at the inner nodes. Takes precedence over `gd.topicPairByRow`.")
+    GD_TOPIC_PAIR_OWN_CLAIM("topicPairOwnClaim", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** Whether the claim of a genome from its own node is cut to the cover of that node. */
+    @MDDescription("Whether the claim of `gd.topicPairOwnClaim` is multiplied by the cover of the genome's own node, the share of its *k*-mers the organism in the sample holds.")
+    GD_TOPIC_PAIR_CLAIM_BY_COVER("topicPairClaimByCover", new ConfigParamInfo.BooleanConfigParamInfo(false), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
+
+    /** The error share of the topic model, if it is given rather than fitted. */
+    @MDDescription("The error share of the topic model taken as given, the share of the hits that are errors stored in the database; the fit then does not estimate it and its prior is unused. A negative value: the error share is fitted.")
+    GD_TOPIC_ERROR_SHARE("topicErrorShare", new ConfigParamInfo.DoubleConfigParamInfo(-1, 1, -1), GDistGoalKey.GD_TOPICS, GDistGoalKey.GDFT_TOPICS),
 
     /** The share of a genome's k-mers changed in one base that the database stores. */
     @MDDescription("The share `sigma` of the *k*-mers of a genome changed in one base that the database stores, for the centre of the prior on the error share of the topic model. rsimu measures it per genome with `rssigma`.")
@@ -146,7 +174,15 @@ public enum GDistConfigKey implements ConfigKey {
         /** Binomial channels, the reads as the draws. */
         CHANNEL("channel"),
         /** Binomial channels, the contigs as the draws. */
-        CONTIG("contig");
+        CONTIG("contig"),
+        /**
+         * One topic per genome, its hits split by the spread between its own row and the field row,
+         * with no topic at an ancestor: the weight of an ancestor is read off the fit afterwards,
+         * from the pairs of genomes that meet at it.
+         */
+        PAIR("pair"),
+        /** The basic topic model without channels: a mixture of the rows of the topics. */
+        BASIC("basic");
 
         private final String name;
 

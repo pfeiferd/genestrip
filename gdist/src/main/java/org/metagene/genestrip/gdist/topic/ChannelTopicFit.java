@@ -42,6 +42,8 @@ public class ChannelTopicFit {
     private final int iterations;
     private final int k;
     private final double z;
+    // The error share to take as given, or a negative value to fit it.
+    private double givenErrorShare = -1;
 
     /**
      * Creates the fit.
@@ -63,6 +65,142 @@ public class ChannelTopicFit {
         this.iterations = iterations;
         this.k = k;
         this.z = SharedFractionEstimator.normalQuantile(1 - (1 - confidence) / 2);
+    }
+
+    /**
+     * Sets the error share of a sample to a given value, which the fit then does not estimate.
+     *
+     * @param errorShare the error share, or a negative value to have it fitted
+     */
+    public void setGivenErrorShare(double errorShare) {
+        this.givenErrorShare = errorShare;
+    }
+
+    /**
+     * Returns whether the fit has a topic at every inner node with hits, the unknown member of that
+     * node. A form that reads the ancestors off the result instead says no.
+     *
+     * @return whether the ancestors are topics of the fit
+     */
+    protected boolean withAncestorTopics() {
+        return true;
+    }
+
+    /**
+     * Returns the row by which a genome topic emits its hits without errors: the genome's own row here.
+     * The topic carries a share of the k-mers of every node of the row, at its own depth.
+     *
+     * @param s      the sample
+     * @param genome the genome
+     * @return the row, which need not sum to one
+     */
+    protected ChannelTopicModel.Row cleanRow(Sample s, int genome) {
+        return model.getGenomeRow(genome);
+    }
+
+    /**
+     * Returns the field row of a genome topic: where its errors lie, and what its own row does not
+     * keep. The field of the database here, whatever the sample.
+     *
+     * @param s      the sample
+     * @param genome the genome
+     * @return the row
+     */
+    protected ChannelTopicModel.Row fieldRow(Sample s, int genome) {
+        return model.getFieldRow(genome);
+    }
+
+    /**
+     * Settles the hits the E step gave the topics at a node among them. Nothing to settle here: they
+     * stay as assigned.
+     *
+     * @param node   the node
+     * @param from   the first entry of the node
+     * @param to     the entry behind its last
+     * @param eTopic the topic of each entry
+     * @param nG     the number of the topics that are genomes, the first ones
+     * @param mu     the hits each entry expects
+     * @param hits   the hits each entry was assigned, changed in place
+     * @param hitsE  per node, the hits the field component was assigned, changed in place at the node
+     * @param own    per topic, the share of its hits without errors that lies on its own row
+     */
+    protected void settle(int node, int from, int to, int[] eTopic, int nG, double[] mu, double[] hits,
+                          double[] hitsE, double[] own) {
+    }
+
+    /**
+     * Returns the part of the row of an unknown member below its level: as the model has it here.
+     *
+     * @param down the part below the level as the model has it
+     * @return the part to use, empty for none
+     */
+    protected ChannelTopicModel.Row ancestorRowBelow(ChannelTopicModel.Row down) {
+        return down;
+    }
+
+    /**
+     * Returns the number of EM iterations.
+     *
+     * @return the number
+     */
+    protected int getIterations() {
+        return iterations;
+    }
+
+    /**
+     * Returns a result that holds weights only: no depth, no share below, no error share, no intervals,
+     * no abundances and no fit test. For a form that estimates none of these.
+     *
+     * @param taxIds  the tax ids of the nodes of the topics
+     * @param root    the tax id of the root of the tree
+     * @param nodes   the nodes of the topics
+     * @param genomes the genome of each topic, -1 for a topic at an inner node
+     * @param weights the weights
+     * @param hits    the hits of the sample
+     * @return the result
+     */
+    protected Result plainResult(String[] taxIds, String root, int[] nodes, int[] genomes, double[] weights,
+                                 double hits) {
+        int topics = nodes.length;
+        double[] none = new double[topics];
+        Arrays.fill(none, Double.NaN);
+        Result res = new Result(taxIds, root, nodes, genomes, weights, none.clone(), new double[topics], 0, hits);
+        res.weightLow = none.clone();
+        res.weightHigh = none.clone();
+        res.abundance = none.clone();
+        res.abundanceLow = none.clone();
+        res.abundanceHigh = none.clone();
+        res.fitPValue = none.clone();
+        res.ownRowShare = new double[topics];
+        Arrays.fill(res.ownRowShare, 1);
+        return res;
+    }
+
+    /**
+     * Returns the model of the database the fit works on.
+     *
+     * @return the model
+     */
+    protected ChannelTopicModel getModel() {
+        return model;
+    }
+
+    /**
+     * Returns, per topic, the share of its hits without errors that lies on its own row; the rest lies
+     * on the field row, where the errors lie. One for every topic here: a topic emits by its own row
+     * and nothing but an error travels the field.
+     *
+     * @param s     the sample
+     * @param tNode the node of each topic
+     * @param nG    the number of the topics that are genomes, the first ones
+     * @param rho   the spread of each genome topic
+     * @param c     the hits of the sample
+     * @return the shares
+     */
+    protected double[] ownRowShares(Sample s, int[] tNode, int nG, double[] rho, double c) {
+        double[] res = new double[tNode.length];
+        Arrays.fill(res, 1);
+        return res;
     }
 
     /**
@@ -192,6 +330,14 @@ public class ChannelTopicFit {
         private double[] abundanceLow;
         private double[] abundanceHigh;
         private double[] fitPValue;
+        // Per topic, the share of its hits without errors that lay on its own row.
+        private double[] ownRowShare;
+
+        // The same, with the root behind the arrays: the two differ in their order alone.
+        private Result(String[] taxIds, int[] node, int[] genome, double[] weight, double[] depth,
+                       double[] shareBelow, String rootTaxId, double errorShare, double hits) {
+            this(taxIds, rootTaxId, node, genome, weight, depth, shareBelow, errorShare, hits);
+        }
 
         Result(String[] taxIds, String rootTaxId, int[] node, int[] genome, double[] weight, double[] depth,
                double[] shareBelow, double errorShare, double hits) {
@@ -208,6 +354,57 @@ public class ChannelTopicFit {
 
         public int getTopics() {
             return node.length;
+        }
+
+        /**
+         * Returns a copy of this result with the weights of its topics replaced and further topics
+         * appended, for a form that does not fit the topics at the ancestors but reads them off the
+         * result. The appended topics have no depth, no share below and no interval.
+         *
+         * @param weights   the weights of the topics of this result, as many as it has
+         * @param addTaxIds the tax ids of the topics to append
+         * @param addNodes  their nodes
+         * @param addWeight their weights
+         * @return the result
+         */
+        Result append(double[] weights, String[] addTaxIds, int[] addNodes, double[] addWeight) {
+            int T = node.length;
+            int a = addNodes.length;
+            String[] ids = Arrays.copyOf(taxIds, T + a);
+            int[] nodes = Arrays.copyOf(node, T + a);
+            int[] genomes = Arrays.copyOf(genome, T + a);
+            double[] w = Arrays.copyOf(weights, T + a);
+            double[] d = Arrays.copyOf(depth, T + a);
+            double[] sb = Arrays.copyOf(shareBelow, T + a);
+            for (int i = 0; i < a; i++) {
+                ids[T + i] = addTaxIds[i];
+                nodes[T + i] = addNodes[i];
+                genomes[T + i] = -1;
+                w[T + i] = addWeight[i];
+                d[T + i] = Double.NaN;
+                sb[T + i] = 0;
+            }
+            Result res = new Result(ids, nodes, genomes, w, d, sb, rootTaxId, errorShare, hits);
+            res.ownRowShare = Arrays.copyOf(ownRowShare, T + a);
+            Arrays.fill(res.ownRowShare, T, T + a, 1);
+            res.weightLow = grow(weightLow, T + a);
+            res.weightHigh = grow(weightHigh, T + a);
+            res.abundance = grow(abundance, T + a);
+            res.abundanceLow = grow(abundanceLow, T + a);
+            res.abundanceHigh = grow(abundanceHigh, T + a);
+            res.fitPValue = grow(fitPValue, T + a);
+            return res;
+        }
+
+        // An array grown to a length, the new entries not a number.
+        private double[] grow(double[] v, int len) {
+            if (v == null) {
+                return null;
+            }
+            int was = v.length;
+            double[] res = Arrays.copyOf(v, len);
+            Arrays.fill(res, was, len, Double.NaN);
+            return res;
         }
 
         /** @return the tax id of the node of a topic */
@@ -310,6 +507,17 @@ public class ChannelTopicFit {
         public double getHits() {
             return hits;
         }
+
+        /**
+         * Returns the share of a topic's hits without errors that lay on its own row, the rest having
+         * lain on the field row.
+         *
+         * @param t the topic
+         * @return the share
+         */
+        public double getOwnRowShare(int t) {
+            return ownRowShare[t];
+        }
     }
 
     /**
@@ -356,7 +564,7 @@ public class ChannelTopicFit {
         }
         int nG = topicNode.size();
         List<ChannelTopicModel.AncestorRows> ancRows = new ArrayList<>();
-        for (int a : model.getInner()) {
+        for (int a : withAncestorTopics() ? model.getInner() : new int[0]) {
             double atLevel = 0;
             for (int x : model.getLevel(a)) {
                 atLevel += s.kmers[x];
@@ -398,6 +606,9 @@ public class ChannelTopicFit {
             }
         }
 
+        // The share of a topic's hits without errors that stays on its own row.
+        final double[] own = ownRowShares(s, tNode, nG, rhoG, C);
+
         // The entries of the rows without errors: per topic, its nodes with the part at its level and
         // above (ru) and the part below (dl). A genome's row is all ru.
         List<int[]> entNodes = new ArrayList<>();
@@ -408,22 +619,25 @@ public class ChannelTopicFit {
         double[] ownShare = new double[nG];
         for (int t = 0; t < T; t++) {
             if (t < nG) {
-                ChannelTopicModel.Row row = model.getGenomeRow(tGenome[t]);
+                ChannelTopicModel.Row genomeRow = model.getGenomeRow(tGenome[t]);
+                ChannelTopicModel.Row row = cleanRow(s, tGenome[t]);
                 int[] nodes = new int[row.size()];
                 double[] ru = new double[row.size()];
                 for (int q = 0; q < row.size(); q++) {
                     nodes[q] = row.node(q);
                     ru[q] = row.sum() > 0 ? row.value(q) / row.sum() : 0;
                 }
-                ownShare[t] = row.sum() > 0 ? row.get(tNode[t]) / row.sum() : 0;
+                // The depth of a genome topic is that of the k-mers it carries at its own node: its
+                // hits there over them, which is the share of the genome's own row at the node.
+                ownShare[t] = genomeRow.sum() > 0 ? genomeRow.get(tNode[t]) / genomeRow.sum() : 0;
                 entNodes.add(nodes);
                 entRu.add(ru);
                 entDl.add(new double[nodes.length]);
-                errRows[t] = model.getFieldRow(tGenome[t]);
+                errRows[t] = fieldRow(s, tGenome[t]);
             } else {
                 ChannelTopicModel.AncestorRows rows = ancRows.get(t - nG);
                 ChannelTopicModel.Row up = levelBlock(rows.getUp(), model.getLevel(tNode[t]), s.kmers);
-                ChannelTopicModel.Row down = rows.getDown();
+                ChannelTopicModel.Row down = ancestorRowBelow(rows.getDown());
                 int[] nodes = new int[up.size() + down.size()];
                 double[] ru = new double[nodes.length];
                 double[] dl = new double[nodes.length];
@@ -492,7 +706,7 @@ public class ChannelTopicFit {
             }
         }
 
-        double e = 0.001;
+        double e = givenErrorShare >= 0 ? givenErrorShare : 0.001;
         double[] v = new double[T];
         double[] th = new double[T];
         double[] lam = new double[T];
@@ -559,12 +773,12 @@ public class ChannelTopicFit {
             for (int q = 0; q < E; q++) {
                 int t = eTopic[q];
                 r0[q] = (1 - v[t]) * eRu[q] + v[t] * eDl[q];
-                mu[q] = (1 - e) * th[t] * C * r0[q];
+                mu[q] = (1 - e) * own[t] * th[t] * C * r0[q];
             }
             Arrays.fill(mue, 0);
             for (int t = 0; t < T; t++) {
                 ChannelTopicModel.Row re = errRows[t];
-                double f = e * th[t] * C;
+                double f = fieldShare(e, own[t]) * th[t] * C;
                 for (int q = 0; q < re.size(); q++) {
                     mue[re.node(q)] += f * re.value(q);
                 }
@@ -584,6 +798,7 @@ public class ChannelTopicFit {
                 }
                 eStep(i, from, to, eTopic, mu, lam, dn[i], mue[i], s.once[i], s.twice[i], s3[i], n0[i], n3[i],
                         hits, carried, hitsE);
+                settle(i, from, to, eTopic, nG, mu, hits, hitsE, own);
             }
             // Hits per topic, the error hits back to the topics by their share of the error rows.
             double[] H = new double[T];
@@ -607,9 +822,10 @@ public class ChannelTopicFit {
             for (int i = 0; i < n; i++) {
                 totalE += hitsE[i];
             }
+            double[] travelled = new double[T];
             for (int t = 0; t < T; t++) {
                 ChannelTopicModel.Row re = errRows[t];
-                double f = e * th[t] * C;
+                double f = fieldShare(e, own[t]) * th[t] * C;
                 double add = 0;
                 for (int q = 0; q < re.size(); q++) {
                     int x = re.node(q);
@@ -618,13 +834,20 @@ public class ChannelTopicFit {
                     }
                 }
                 H[t] += f * add;
+                // Of the hits on the field row only the errors count for the error share, not what the
+                // topic's own row did not keep.
+                if (own[t] < 1) {
+                    travelled[t] = f * add * (1 - e / Math.max(fieldShare(e, own[t]), TINY));
+                    totalE -= travelled[t];
+                }
             }
+            totalE = Math.max(totalE, 0);
             // Depths: an unknown member's hits over its carried k-mers; a genome carries its own node in
             // full, so its depth is its hits there over the node's k-mers.
             for (int t = 0; t < T; t++) {
                 if (t < nG) {
-                    double own = (1 - e) * th[t] * C * ownShare[t] / Math.max(dn[tNode[t]], 1);
-                    lam[t] = Math.max(own, 1e-3);
+                    double atOwn = (1 - e) * own[t] * th[t] * C * ownShare[t] / Math.max(dn[tNode[t]], 1);
+                    lam[t] = Math.max(atOwn, 1e-3);
                 } else {
                     if (sumCarried[t] > 0) {
                         lam[t] = sumHits[t] / Math.max(sumCarried[t], TINY);
@@ -654,6 +877,10 @@ public class ChannelTopicFit {
             } else {
                 e = Math.min(0.5, totalE / C);
             }
+            if (givenErrorShare >= 0) {
+                e = givenErrorShare;
+            }
+            updateOwnRowShares(own, sumHits, travelled, nG, C);
         }
         String[] taxIds = new String[T];
         for (int t = 0; t < T; t++) {
@@ -666,12 +893,13 @@ public class ChannelTopicFit {
             }
         }
         Result result = new Result(taxIds, root, tNode, tGenome, th, lam, v, e, C);
+        result.ownRowShare = own;
         // The rows with errors at the fitted shares: psi = (1 - e) psi_0 + e psi_e.
         for (int q = 0; q < E; q++) {
             int t = eTopic[q];
             r0[q] = (1 - v[t]) * eRu[q] + v[t] * eDl[q];
         }
-        intervals(result, s, eTopic, eNode, r0, errRows, e, tNode);
+        intervals(result, s, eTopic, eNode, r0, errRows, e, tNode, own);
         fitTests(result, s, eTopic, eRu, hits, nG);
         return result;
     }
@@ -779,10 +1007,35 @@ public class ChannelTopicFit {
         return new ChannelTopicModel.Row(map);
     }
 
+    /**
+     * Updates, after an iteration, the share of each topic's hits without errors that lies on its own
+     * row. They stay as they are here.
+     *
+     * @param own       the shares, changed in place
+     * @param ownHits   the hits the iteration gave each topic on its own row
+     * @param travelled the hits it gave each topic on the field row that are not errors
+     * @param nG        the number of the topics that are genomes, the first ones
+     * @param c         the hits of the sample
+     */
+    protected void updateOwnRowShares(double[] own, double[] ownHits, double[] travelled, int nG, double c) {
+    }
+
+    /**
+     * Returns the share of a topic's hits that lies on the field row: its errors, and what its own row
+     * does not keep.
+     *
+     * @param e   the error share of the sample
+     * @param own the share of the hits without errors that lies on the topic's own row
+     * @return the share
+     */
+    protected double fieldShare(double e, double own) {
+        return e + (1 - e) * (1 - own);
+    }
+
     // The intervals of the weights by the Fisher information over the reads (Equations smoothyinfo and
     // smoothyci of the paper), and the abundances theta / E with intervals by the delta method.
     private void intervals(Result result, Sample s, int[] eTopic, int[] eNode, double[] r0,
-                           ChannelTopicModel.Row[] errRows, double e, int[] tNode) {
+                           ChannelTopicModel.Row[] errRows, double e, int[] tNode, double[] own) {
         int T = result.getTopics();
         double[] th = result.weight;
         result.weightLow = new double[T];
@@ -826,7 +1079,7 @@ public class ChannelTopicFit {
         for (int q = 0; q < eTopic.length; q++) {
             int j = keep[eTopic[q]];
             if (j >= 0 && r0[q] > 0) {
-                psi.get(j).addTo(eNode[q], (1 - e) * r0[q]);
+                psi.get(j).addTo(eNode[q], (1 - e) * own[eTopic[q]] * r0[q]);
             }
         }
         for (int t = 0; t < T; t++) {
@@ -837,7 +1090,7 @@ public class ChannelTopicFit {
             ChannelTopicModel.Row re = errRows[t];
             for (int q = 0; q < re.size(); q++) {
                 if (re.value(q) > 0) {
-                    psi.get(j).addTo(re.node(q), e * re.value(q));
+                    psi.get(j).addTo(re.node(q), fieldShare(e, own[t]) * re.value(q));
                 }
             }
         }

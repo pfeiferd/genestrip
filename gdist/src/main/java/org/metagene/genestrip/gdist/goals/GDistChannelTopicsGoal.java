@@ -23,7 +23,9 @@ import org.metagene.genestrip.gdist.store.GDistDBFile;
 import org.metagene.genestrip.gdist.store.GDistJaccard;
 import org.metagene.genestrip.gdist.topic.ChannelTopicFit;
 import org.metagene.genestrip.gdist.topic.ChannelTopicModel;
+import org.metagene.genestrip.gdist.topic.BasicTopicFit;
 import org.metagene.genestrip.gdist.topic.ContigChannelTopicFit;
+import org.metagene.genestrip.gdist.topic.PairChannelTopicFit;
 import org.metagene.genestrip.make.Goal;
 import org.metagene.genestrip.make.GoalKey;
 import org.metagene.genestrip.make.ObjectGoal;
@@ -121,9 +123,38 @@ public class GDistChannelTopicsGoal<P extends GSProject> extends ObjectGoal<Map<
      * @return the fit
      */
     protected ChannelTopicFit createFit(ChannelTopicModel model, int k) {
+        ChannelTopicFit fit = createFitOfModel(model, k);
+        fit.setGivenErrorShare(doubleConfigValue(GDistConfigKey.GD_TOPIC_ERROR_SHARE));
+        return fit;
+    }
+
+    /**
+     * Creates the fit of the form of the topic model that is configured.
+     *
+     * @param model the model
+     * @param k     the k-mer size of the result
+     * @return the fit
+     */
+    protected ChannelTopicFit createFitOfModel(ChannelTopicModel model, int k) {
         if (configValue(GDistConfigKey.GD_TOPIC_MODEL) == GDistConfigKey.TopicModel.CONTIG) {
             return new ContigChannelTopicFit(model, doubleConfigValue(GDistConfigKey.GD_TOPIC_TAU),
                     doubleConfigValue(GDistConfigKey.GD_TOPIC_TAU_V), doubleConfigValue(GDistConfigKey.GD_TOPIC_SIGMA),
+                    intConfigValue(GDistConfigKey.GD_TOPIC_ITERATIONS), k,
+                    doubleConfigValue(GDistConfigKey.GD_TOPIC_CONFIDENCE));
+        }
+        if (configValue(GDistConfigKey.GD_TOPIC_MODEL) == GDistConfigKey.TopicModel.BASIC) {
+            return new BasicTopicFit(model, intConfigValue(GDistConfigKey.GD_TOPIC_ITERATIONS), k,
+                    doubleConfigValue(GDistConfigKey.GD_TOPIC_CONFIDENCE));
+        }
+        if (configValue(GDistConfigKey.GD_TOPIC_MODEL) == GDistConfigKey.TopicModel.PAIR) {
+            return new PairChannelTopicFit(model,
+                    booleanConfigValue(GDistConfigKey.GD_TOPIC_PAIR_ANCESTORS),
+                    booleanConfigValue(GDistConfigKey.GD_TOPIC_PAIR_GENOMES_FIRST),
+                    booleanConfigValue(GDistConfigKey.GD_TOPIC_PAIR_OWN_NODE),
+                    booleanConfigValue(GDistConfigKey.GD_TOPIC_PAIR_BY_ROW),
+                    booleanConfigValue(GDistConfigKey.GD_TOPIC_PAIR_OWN_CLAIM),
+                    booleanConfigValue(GDistConfigKey.GD_TOPIC_PAIR_CLAIM_BY_COVER),
+                    doubleConfigValue(GDistConfigKey.GD_TOPIC_SIGMA),
                     intConfigValue(GDistConfigKey.GD_TOPIC_ITERATIONS), k,
                     doubleConfigValue(GDistConfigKey.GD_TOPIC_CONFIDENCE));
         }
